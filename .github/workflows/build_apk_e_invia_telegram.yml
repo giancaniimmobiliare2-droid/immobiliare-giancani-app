@@ -44,7 +44,7 @@ jobs:
         working-directory: android_app/android
         run: |
           chmod +x gradlew
-          ./gradlew assembleDebug
+          ./gradlew assembleDebug -PappVersionCode=${APP_VERSION_CODE} -PappVersionName=${APP_VERSION_NAME}
 
       - name: "7. Rinomina e Invia APK compilato su Telegram"
         env:

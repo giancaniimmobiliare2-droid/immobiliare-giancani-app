@@ -23,7 +23,16 @@ jobs:
           distribution: 'temurin'
           java-version: '21'
 
-      - name: "4. Sincronizza Capacitor Android"
+      - name: "4. Calcola Versione da Data e Numero Build"
+        run: |
+          VER_DATE=$(TZ=Europe/Rome date +'%Y.%m.%d')
+          VER_NAME="${VER_DATE}-b${{ github.run_number }}"
+          VER_CODE="$(TZ=Europe/Rome date +'%y%m%d')$(printf '%02d' $(( ${{ github.run_number }} % 100 )))"
+          echo "APP_VERSION_NAME=${VER_NAME}" >> $GITHUB_ENV
+          echo "APP_VERSION_CODE=${VER_CODE}" >> $GITHUB_ENV
+          echo "Versione: ${VER_NAME} (Code: ${VER_CODE})"
+
+      - name: "5. Sincronizza Capacitor Android"
         run: |
           mkdir -p pwa_android
           cp -r index.html manifest.json sw.js assets css data docs_agenda docs_diretta js pwa_android/ 2>/dev/null || true
@@ -31,20 +40,22 @@ jobs:
           npm ci || npm install
           npx cap sync android
 
-      - name: "5. Compila APK Android (assembleDebug)"
+      - name: "6. Compila APK Android (assembleDebug)"
         working-directory: android_app/android
         run: |
           chmod +x gradlew
           ./gradlew assembleDebug
 
-      - name: "6. Invia APK compilato su Telegram"
+      - name: "7. Rinomina e Invia APK compilato su Telegram"
         env:
           TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN || '8671578336:AAEHI-s-2g3dY9qnIIVc_hWzDdOuHm-MS6M' }}
           TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID || '1723292483' }}
         run: |
-          APK_PATH=$(find android_app/android/app/build/outputs/apk/debug -name "*.apk" | head -n 1)
-          echo "APK trovato: $APK_PATH"
+          RAW_APK=$(find android_app/android/app/build/outputs/apk/debug -name "*.apk" | head -n 1)
+          NAMED_APK="Immobiliare_Giancani_v${APP_VERSION_NAME}.apk"
+          cp "$RAW_APK" "$NAMED_APK"
+          echo "APK pronto: $NAMED_APK"
           curl -s -X POST "https://api.telegram.org/bot${TELEGRAM_BOT_TOKEN}/sendDocument" \
             -F "chat_id=${TELEGRAM_CHAT_ID}" \
-            -F "document=@${APK_PATH}" \
-            -F "caption=📱 App Android Immobiliare Giancani aggiornata (Notifiche 08:40, Badge Annunci, Controllo Drive)! — Immobiliare Giancani"
+            -F "document=@${NAMED_APK}" \
+            -F "caption=📱 App Android Immobiliare Giancani — Versione v${APP_VERSION_NAME} (Build #${{ github.run_number }})%0ANovità: Notifiche 08:40, Badge Annunci, Controllo Drive — Immobiliare Giancani"

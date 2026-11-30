@@ -43,7 +43,8 @@
         <img id="imgLogoDrawer" src="./assets/logo_default.png" alt="Logo Giancani" style="height:42px; width:auto;">
         <div>
           <div style="font-weight:900; font-size:15px; color:#92400e;">Immobiliare Giancani</div>
-          <div style="font-size:11.5px; color:#475569;">Menu Rapido Aree &amp; Strumenti</div>
+          <div style="font-size:11.5px; color:#475569;">Menu Rapido Aree &amp; Strumenti <span id="appVersionBadge" style="font-weight:700; color:#b45309;"></span></div>
+          <script>try{if(window.GiancaniNative&&window.GiancaniNative.getAppVersion){document.getElementById('appVersionBadge').textContent='• v'+window.GiancaniNative.getAppVersion();}}catch(e){}</script>
         </div>
       </div>
       <button id="btnCloseDrawer" type="button" class="btn btn-outline btn-sm">✕</button>
@@ -1394,7 +1395,326 @@
         <div id="sectorDocsDiretta" class="sector-docs-grid"></div>
       </div>
     </section>
+
+    <!-- STEP 6: ANNUNCI PUBBLICATI (FEED XML LIVE & PORTALI) -->
+    <section class="step-panel" data-step="6" id="step-annunci-pubblicati" style="display:none;">
+      <div class="card">
+        <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px;margin-bottom:12px;">
+          <div>
+            <h2 style="margin:0;">📢 Annunci Pubblicati (Feed XML Live)</h2>
+            <p style="font-size:12px;color:#94a3b8;margin:4px 0 0;">Sincronizzati con Google Sheet (Colonna F) e Portali — <strong>Immobiliare Giancani</strong></p>
+          </div>
+          <button type="button" class="btn btn-gold" onclick="caricaAnnunciPubblicatiXML(true)" style="padding:8px 14px;font-size:12px;">🔄 Aggiorna</button>
+        </div>
+        <div style="display:flex;flex-wrap:wrap;gap:6px;margin-bottom:14px;font-size:11px;">
+          <span style="background:rgba(16,185,129,0.15);color:#34d399;border:1px solid rgba(16,185,129,0.4);padding:4px 10px;border-radius:999px;font-weight:700;">✅ OffroCasa.com</span>
+          <span style="background:rgba(16,185,129,0.15);color:#34d399;border:1px solid rgba(16,185,129,0.4);padding:4px 10px;border-radius:999px;font-weight:700;">✅ BancaDelleCase.it</span>
+          <span style="background:rgba(59,130,246,0.15);color:#60a5fa;border:1px solid rgba(59,130,246,0.4);padding:4px 10px;border-radius:999px;font-weight:700;">🗺️ Caasa.it (Sitemap)</span>
+          <span style="background:rgba(245,158,11,0.15);color:#fbbf24;border:1px solid rgba(245,158,11,0.4);padding:4px 10px;border-radius:999px;font-weight:700;">📡 Thribee / Trovit / Mitula</span>
+        </div>
+
+        <!-- CENTRO NOTIFICHE LIVE: PORTALI ITALIANI & NUOVI PRIVATI -->
+        <div style="background:rgba(15,23,42,0.75);border:1px solid rgba(212,168,83,0.35);border-radius:14px;padding:12px 14px;margin-bottom:14px;">
+          <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;margin-bottom:10px;">
+            <div>
+              <strong style="font-size:13.5px;color:#fbbf24;">🔔 Centro Notifiche Live (Portali Italiani &amp; Nuovi Privati)</strong>
+              <div id="notifPermStatus" style="font-size:11px;color:#94a3b8;margin-top:2px;">Stato notifiche browser: verifica in corso...</div>
+            </div>
+            <div style="display:flex;gap:6px;flex-wrap:wrap;">
+              <button type="button" id="btnAttivaNotifiche" onclick="attivaNotifichePortali()" class="btn btn-outline btn-sm" style="font-size:11px;padding:6px 10px;">🔔 Attiva Notifiche</button>
+              <button type="button" onclick="controllaNovitaPortaliEPrivati(true)" class="btn btn-gold btn-sm" style="font-size:11px;padding:6px 10px;">🔍 Controlla Ora</button>
+            </div>
+          </div>
+          <div style="display:flex;gap:14px;flex-wrap:wrap;font-size:12px;color:#cbd5e1;margin-bottom:8px;">
+            <label style="display:flex;align-items:center;gap:6px;cursor:pointer;">
+              <input type="checkbox" id="chkNotifPortaliIta" checked onchange="salvaPreferenzeNotifiche()">
+              <span>📢 Avvisa su nuovi annunci / variazioni <strong>Portali Italiani (XML)</strong></span>
+            </label>
+            <label style="display:flex;align-items:center;gap:6px;cursor:pointer;">
+              <input type="checkbox" id="chkNotifPrivati" checked onchange="salvaPreferenzeNotifiche()">
+              <span>🏠 Avvisa su nuovi <strong>Immobili da Privati</strong> sui portali</span>
+            </label>
+          </div>
+          <div id="notifFeedLog" style="font-size:11.5px;color:#94a3b8;background:rgba(2,6,23,0.55);border-radius:8px;padding:8px 10px;max-height:150px;overflow-y:auto;">
+            Premi <strong>Controlla Ora</strong> per verificare l'elenco dei portali italiani e gli ultimi immobili da privati.
+          </div>
+        </div>
+
+        <!-- MONITORAGGIO 6 PORTALI EUROPEI (FEED XML) -->
+        <div style="background:rgba(15,23,42,0.75);border:1px solid rgba(59,130,246,0.35);border-radius:14px;padding:12px 14px;margin-bottom:14px;">
+          <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;margin-bottom:10px;">
+            <strong style="font-size:13.5px;color:#60a5fa;">🌍 Monitoraggio 6 Portali Europei (Feed XML)</strong>
+            <span style="font-size:11px;color:#94a3b8;">Feed: <code>feed-trovit.xml</code></span>
+          </div>
+          <div id="portaliEuropeiGrid" style="display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:10px;"></div>
+        </div>
+
+        <!-- ELENCO PORTALI ITALIANI -->
+        <div style="background:rgba(15,23,42,0.75);border:1px solid rgba(16,185,129,0.35);border-radius:14px;padding:12px 14px;margin-bottom:14px;">
+          <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;margin-bottom:10px;">
+            <strong style="font-size:13.5px;color:#34d399;">🇮🇹 Elenco Portali Italiani &amp; Stato Pubblicazione</strong>
+            <span style="font-size:11px;color:#94a3b8;">Monitoraggio pubblicazione immobili</span>
+          </div>
+          <div id="portaliItalianiGrid" style="display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:8px;"></div>
+        </div>
+
+        <div id="annunciPubblicatiStatus" style="font-size:12px;color:#cbd5e1;margin-bottom:10px;">Caricamento annunci dal feed XML in corso...</div>
+        <div id="annunciPubblicatiGrid" style="display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:14px;"></div>
+      </div>
+    </section>
   </main>
+
+  <script>
+    (function() {
+      var annunciCaricati = false;
+      window.caricaAnnunciPubblicatiXML = function(force) {
+        var grid = document.getElementById('annunciPubblicatiGrid');
+        var status = document.getElementById('annunciPubblicatiStatus');
+        if (!grid || !status) return;
+        if (annunciCaricati && !force) return;
+        status.textContent = 'Caricamento annunci da immobiliaregiancani.it/feed-trovit.xml...';
+        fetch('https://www.immobiliaregiancani.it/feed-trovit.xml?t=' + Date.now())
+          .then(function(r) { return r.text(); })
+          .then(function(xmlText) {
+            var doc = new DOMParser().parseFromString(xmlText, 'text/xml');
+            var ads = doc.querySelectorAll('ad');
+            grid.innerHTML = '';
+            if (!ads || ads.length === 0) {
+              status.textContent = 'Nessun annuncio attivo trovato nel feed XML.';
+              return;
+            }
+            annunciCaricati = true;
+            status.innerHTML = '✅ <strong>' + ads.length + ' annunci attivi</strong> online nel Feed XML — <strong>Immobiliare Giancani</strong>';
+            ads.forEach(function(ad) {
+              var getTxt = function(tag) {
+                var el = ad.querySelector(tag);
+                return el ? (el.textContent || '').trim() : '';
+              };
+              var title = getTxt('title') || 'Immobile';
+              var url = getTxt('url') || 'https://www.immobiliaregiancani.it';
+              var price = getTxt('price');
+              var mq = getTxt('floor_area');
+              var city = getTxt('city');
+              var content = getTxt('content');
+              var picEl = ad.querySelector('picture_url');
+              var pic = picEl ? (picEl.textContent || '').trim() : '';
+              var priceFmt = price ? ('€ ' + Number(price).toLocaleString('it-IT')) : 'Trattativa Riservata';
+              var card = document.createElement('div');
+              card.style.cssText = 'background:rgba(15,23,42,0.85);border:1px solid rgba(212,168,83,0.3);border-radius:14px;overflow:hidden;display:flex;flex-direction:column;';
+              card.innerHTML =
+                (pic ? '<img src="' + pic + '" style="width:100%;height:150px;object-fit:cover;">' : '') +
+                '<div style="padding:12px;display:flex;flex-direction:column;gap:6px;flex:1;">' +
+                  '<div style="font-size:13px;font-weight:800;color:#f8fafc;line-height:1.3;">' + title + '</div>' +
+                  '<div style="font-size:14px;font-weight:900;color:#fbbf24;">' + priceFmt + '</div>' +
+                  '<div style="font-size:11px;color:#94a3b8;">📍 ' + city + (mq ? ' • 📐 ' + mq + ' metri quadri' : '') + '</div>' +
+                  '<div style="font-size:11px;color:#cbd5e1;line-height:1.4;max-height:54px;overflow:hidden;">' + content.substring(0, 130) + '...</div>' +
+                  '<a href="' + url + '" target="_blank" style="margin-top:auto;display:inline-block;text-align:center;background:#d4a853;color:#0f172a;font-weight:800;font-size:11px;padding:7px 10px;border-radius:8px;text-decoration:none;">Apri Scheda Immobile →</a>' +
+                '</div>';
+              grid.appendChild(card);
+            });
+          })
+          .catch(function(err) {
+            status.textContent = '⚠️ Errore caricamento feed XML: ' + err;
+          });
+      };
+      // --- MONITORAGGIO 6 PORTALI EUROPEI + PORTALI ITALIANI + NOTIFICHE ---
+      var LS_EU_KEY = 'giancani_portali_europei_v1';
+      var LS_NOTIF_PREFS = 'giancani_notif_prefs_v1';
+      var LS_SEEN_XML = 'giancani_seen_xml_urls_v1';
+      var LS_SEEN_PRIV = 'giancani_seen_privati_v1';
+
+      var PORTALI_EUROPEI_DEFAULT = [
+        { id: 'agentiz', nome: '1. Agentiz', url: 'https://it.agentiz.com/en/account/ads/import', stato: 'Attivo / XML Collegato', colore: '#34d399', nota: 'Feed Trovit XML configurato' },
+        { id: 'european', nome: '2. European.realestate', url: 'https://it.european.realestate/my-profile/', stato: 'In attesa mapping XML', colore: '#fbbf24', nota: 'Profilo salvato, richiesta email a info@european.realestate' },
+        { id: 'onora', nome: '3. Onora Capital', url: 'https://onoracapital.com/seller/listings/import', stato: 'Verifica KYB (1gg)', colore: '#fbbf24', nota: 'Profilo, accordo e feed XML inseriti' },
+        { id: 'clubproperty', nome: '4. ClubProperty', url: 'https://clubproperty.com/it/import-property/', stato: 'XML Inserito', colore: '#60a5fa', nota: 'Profilo professionale salvato, feed pronto per Extract' },
+        { id: 'listanza', nome: '5. Listanza', url: 'https://accounts.listanza.com/account/?action=feed_manager', stato: 'XML Trovit Inserito', colore: '#60a5fa', nota: 'Profilo salvato, Feed Trovit configurato' },
+        { id: 'globimmo', nome: '6. Globimmo', url: 'https://www.globimmo.net/it/account/imports/request', stato: 'Richiesta Inviata', colore: '#60a5fa', nota: 'Profilo completato, richiesta supporto XML inviata' }
+      ];
+
+      var PORTALI_ITALIANI = [
+        { nome: 'OffroCasa.com', stato: '✅ Attivo (XML)', url: 'https://www.offrocasa.com', colore: '#34d399' },
+        { nome: 'BancaDelleCase.it', stato: '✅ Attivo (XML)', url: 'https://www.bancadellecase.it', colore: '#34d399' },
+        { nome: 'Caasa.it', stato: '🗺️ Sitemap Attiva', url: 'https://www.caasa.it', colore: '#60a5fa' },
+        { nome: 'Thribee / Trovit / Mitula', stato: '📡 Feed Trovit', url: 'https://www.trovit.it', colore: '#fbbf24' },
+        { nome: 'Immobiliare.it', stato: '🏢 Portale Italia', url: 'https://www.immobiliare.it', colore: '#cbd5e1' },
+        { nome: 'Idealista.it', stato: '🏢 Portale Italia', url: 'https://www.idealista.it', colore: '#cbd5e1' },
+        { nome: 'Casa.it', stato: '🏢 Portale Italia', url: 'https://www.casa.it', colore: '#cbd5e1' },
+        { nome: 'Subito.it (Privati)', stato: '🕵️ Monitor Privati', url: 'https://www.subito.it', colore: '#f472b6' },
+        { nome: 'Wikicasa.it', stato: '🏢 Portale Italia', url: 'https://www.wikicasa.it', colore: '#cbd5e1' },
+        { nome: 'Bakeca.it (Privati)', stato: '🕵️ Monitor Privati', url: 'https://www.bakeca.it', colore: '#f472b6' }
+      ];
+
+      function getPortaliEuropei() {
+        try {
+          var saved = JSON.parse(localStorage.getItem(LS_EU_KEY) || 'null');
+          if (Array.isArray(saved) && saved.length === PORTALI_EUROPEI_DEFAULT.length) return saved;
+        } catch (e) {}
+        return PORTALI_EUROPEI_DEFAULT;
+      }
+
+      window.cambiaStatoPortaleEU = function(id) {
+        var lista = getPortaliEuropei();
+        var item = lista.find(function(x) { return x.id === id; });
+        if (!item) return;
+        if (item.stato.indexOf('Attivo') === 0) {
+          item.stato = 'In attesa';
+          item.colore = '#fbbf24';
+        } else {
+          item.stato = 'Attivo / Verificato';
+          item.colore = '#34d399';
+        }
+        localStorage.setItem(LS_EU_KEY, JSON.stringify(lista));
+        renderPortaliMonitor();
+      };
+
+      function renderPortaliMonitor() {
+        var euGrid = document.getElementById('portaliEuropeiGrid');
+        if (euGrid) {
+          euGrid.innerHTML = getPortaliEuropei().map(function(p) {
+            return '<div style="background:rgba(2,6,23,0.65);border:1px solid rgba(148,163,184,0.2);border-radius:10px;padding:10px;display:flex;flex-direction:column;gap:5px;">' +
+              '<div style="display:flex;justify-content:space-between;align-items:center;gap:6px;">' +
+                '<strong style="font-size:12px;color:#f8fafc;">' + p.nome + '</strong>' +
+                '<button type="button" onclick="cambiaStatoPortaleEU(\'' + p.id + '\')" style="background:transparent;border:1px solid ' + p.colore + ';color:' + p.colore + ';font-size:10px;font-weight:700;padding:2px 7px;border-radius:999px;cursor:pointer;">' + p.stato + '</button>' +
+              '</div>' +
+              '<div style="font-size:11px;color:#94a3b8;line-height:1.3;">' + p.nota + '</div>' +
+              '<a href="' + p.url + '" target="_blank" style="font-size:11px;color:#60a5fa;text-decoration:none;font-weight:600;margin-top:auto;">Apri Portale →</a>' +
+            '</div>';
+          }).join('');
+        }
+        var itGrid = document.getElementById('portaliItalianiGrid');
+        if (itGrid) {
+          itGrid.innerHTML = PORTALI_ITALIANI.map(function(p) {
+            return '<a href="' + p.url + '" target="_blank" style="background:rgba(2,6,23,0.65);border:1px solid rgba(148,163,184,0.2);border-radius:10px;padding:8px 10px;text-decoration:none;display:flex;justify-content:space-between;align-items:center;gap:6px;">' +
+              '<span style="font-size:12px;font-weight:700;color:#f8fafc;">' + p.nome + '</span>' +
+              '<span style="font-size:10px;font-weight:700;color:' + p.colore + ';">' + p.stato + '</span>' +
+            '</a>';
+          }).join('');
+        }
+      }
+
+      function aggiornaStatoNotifUI() {
+        var el = document.getElementById('notifPermStatus');
+        var btn = document.getElementById('btnAttivaNotifiche');
+        if (!el) return;
+        if (!('Notification' in window)) {
+          el.textContent = 'Notifiche browser non supportate su questo dispositivo.';
+          return;
+        }
+        if (Notification.permission === 'granted') {
+          el.innerHTML = '✅ <span style="color:#34d399;">Notifiche attive</span> — riceverai avvisi su portali italiani e nuovi privati.';
+          if (btn) btn.textContent = '✅ Notifiche Attive';
+        } else if (Notification.permission === 'denied') {
+          el.innerHTML = '⚠️ <span style="color:#f87171;">Notifiche bloccate</span> dal browser (abilitale dalle impostazioni del sito).';
+        } else {
+          el.textContent = 'Stato notifiche: non ancora attivate. Premi "Attiva Notifiche".';
+        }
+      }
+
+      window.salvaPreferenzeNotifiche = function() {
+        var ita = document.getElementById('chkNotifPortaliIta');
+        var priv = document.getElementById('chkNotifPrivati');
+        localStorage.setItem(LS_NOTIF_PREFS, JSON.stringify({
+          ita: ita ? ita.checked : true,
+          priv: priv ? priv.checked : true
+        }));
+      };
+
+      window.attivaNotifichePortali = function() {
+        if (!('Notification' in window)) {
+          alert('Il browser non supporta le notifiche push locali.');
+          return;
+        }
+        Notification.requestPermission().then(function(perm) {
+          aggiornaStatoNotifUI();
+          if (perm === 'granted') {
+            inviaNotificaLocale('Immobiliare Giancani — Notifiche Attive', 'Monitoraggio portali italiani e nuovi annunci da privati attivato.');
+          }
+        });
+      };
+
+      function inviaNotificaLocale(titolo, corpo) {
+        if (!('Notification' in window) || Notification.permission !== 'granted') return;
+        try {
+          if (navigator.serviceWorker && navigator.serviceWorker.ready) {
+            navigator.serviceWorker.ready.then(function(reg) {
+              reg.showNotification(titolo, { body: corpo, icon: './assets/icon-192.png', tag: 'giancani-portali' });
+            });
+          } else {
+            new Notification(titolo, { body: corpo, icon: './assets/icon-192.png' });
+          }
+        } catch (e) {}
+      }
+
+      window.controllaNovitaPortaliEPrivati = function(manual) {
+        var logEl = document.getElementById('notifFeedLog');
+        if (logEl && manual) logEl.innerHTML = '⏳ Controllo in corso su Feed XML (Portali Italiani) e Annunci Privati...';
+        var chkIta = document.getElementById('chkNotifPortaliIta');
+        var chkPriv = document.getElementById('chkNotifPrivati');
+        var wantIta = !chkIta || chkIta.checked;
+        var wantPriv = !chkPriv || chkPriv.checked;
+
+        Promise.all([
+          fetch('https://www.immobiliaregiancani.it/feed-trovit.xml?t=' + Date.now()).then(function(r) { return r.text(); }).catch(function() { return ''; }),
+          fetch('./data/cacciatori_dataset.json?t=' + Date.now()).then(function(r) { return r.json(); }).catch(function() { return []; })
+        ]).then(function(results) {
+          var xmlText = results[0] || '';
+          var privati = Array.isArray(results[1]) ? results[1] : (results[1] && results[1].items ? results[1].items : []);
+          var righe = [];
+
+          if (wantIta && xmlText) {
+            var doc = new DOMParser().parseFromString(xmlText, 'text/xml');
+            var ads = Array.from(doc.querySelectorAll('ad'));
+            var urls = ads.map(function(a) { var u = a.querySelector('url'); return u ? u.textContent.trim() : ''; }).filter(Boolean);
+            var prevUrls = [];
+            try { prevUrls = JSON.parse(localStorage.getItem(LS_SEEN_XML) || '[]'); } catch (e) {}
+            var nuoviXml = urls.filter(function(u) { return prevUrls.indexOf(u) === -1; });
+            localStorage.setItem(LS_SEEN_XML, JSON.stringify(urls));
+            righe.push('📢 <strong>Portali Italiani (XML)</strong>: ' + urls.length + ' immobili attivi' + (nuoviXml.length > 0 ? ' (<span style="color:#34d399;">+' + nuoviXml.length + ' nuovi</span>)' : ' (nessuna variazione)'));
+            if (nuoviXml.length > 0 && prevUrls.length > 0) {
+              inviaNotificaLocale('Portali Italiani — Nuovi Annunci XML', 'Rilevati ' + nuoviXml.length + ' nuovi immobili pubblicati nel feed XML — Immobiliare Giancani');
+            }
+          }
+
+          if (wantPriv && privati.length > 0) {
+            var privIds = privati.map(function(p, idx) { return String(p.id || p.url || p.link || p.titolo || idx); });
+            var prevPriv = [];
+            try { prevPriv = JSON.parse(localStorage.getItem(LS_SEEN_PRIV) || '[]'); } catch (e) {}
+            var nuoviPriv = privati.filter(function(p, idx) {
+              var k = String(p.id || p.url || p.link || p.titolo || idx);
+              return prevPriv.indexOf(k) === -1;
+            });
+            localStorage.setItem(LS_SEEN_PRIV, JSON.stringify(privIds));
+            righe.push('🏠 <strong>Nuovi Immobili da Privati</strong>: ' + privati.length + ' annunci in archivio' + (nuoviPriv.length > 0 ? ' (<span style="color:#fbbf24;">+' + nuoviPriv.length + ' nuovi</span>)' : ''));
+            if (nuoviPriv.length > 0) {
+              var top3 = nuoviPriv.slice(0, 3).map(function(p) {
+                return '• ' + (p.titolo || p.title || 'Immobile privato') + (p.citta || p.zona ? ' (' + (p.citta || p.zona) + ')' : '');
+              }).join('<br>');
+              righe.push('<div style="margin-top:4px;color:#cbd5e1;">' + top3 + '</div>');
+              if (prevPriv.length > 0) {
+                inviaNotificaLocale('Nuovi Immobili da Privati!', 'Trovati ' + nuoviPriv.length + ' nuovi annunci di privati sui portali — Immobiliare Giancani');
+              }
+            }
+          }
+
+          if (logEl) {
+            logEl.innerHTML = righe.length ? righe.join('<br>') : 'Nessun dato disponibile al momento.';
+          }
+        });
+      };
+
+      document.addEventListener('click', function(e) {
+        var btn = e.target.closest('.nav-btn[data-step="6"]');
+        if (btn) {
+          setTimeout(function() {
+            window.caricaAnnunciPubblicatiXML(false);
+            renderPortaliMonitor();
+            aggiornaStatoNotifUI();
+          }, 100);
+        }
+      });
+    })();
+  </script>
 
   <!-- BARRA INFERIORE COMPATTA CON HOME + AREE PRINCIPALI -->
   <nav class="bottom-nav">
@@ -1404,6 +1724,7 @@
     <button type="button" class="nav-btn" data-step="3"><span>🖼️</span>Galleria</button>
     <button type="button" class="nav-btn" data-step="4"><span>🎬</span>Video</button>
     <button type="button" class="nav-btn" data-step="5"><span>📺</span>Live</button>
+    <button type="button" class="nav-btn" data-step="6"><span>📢</span>Annunci</button>
   </nav>
 
   <!-- MODALE IMPOSTAZIONI -->

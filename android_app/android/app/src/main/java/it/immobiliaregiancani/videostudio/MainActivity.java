@@ -129,5 +129,14 @@ public class MainActivity extends BridgeActivity {
         public void scheduleDailyNovita(int hour, int minute) {
             scheduleDailyNovitaAlarm(hour, minute);
         }
+
+        @JavascriptInterface
+        public String getAppVersion() {
+            try {
+                return getPackageManager().getPackageInfo(getPackageName(), 0).versionName;
+            } catch (Exception e) {
+                return "2026.11.30";
+            }
+        }
     }
 }

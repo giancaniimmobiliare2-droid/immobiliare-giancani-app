@@ -604,13 +604,30 @@ async function avviaUploadSuDriveESheet() {
 
   pBar.style.width = '100%';
   if (pPct) pPct.textContent = '100%';
-  pLbl.textContent = `✅ Elaborazione completata (${successes.length}/${total} caricati su Drive)!`;
+  pLbl.textContent = fails.length === 0
+    ? `✅ OK! Tutti i ${total} file caricati su Drive!`
+    : `⚠️ Attenzione: ${fails.length} su ${total} foto/video NON caricati su Drive!`;
   btn.disabled = false;
+
+  if (fails.length > 0) {
+    showToast(`⚠️ Vedi che ${fails.length} foto/video non sono state caricate su Drive!`);
+  } else {
+    showToast(`✅ Caricamento su Drive completato: ${successes.length}/${total} OK!`);
+  }
 
   const last = successes[successes.length - 1] || {};
   const cleanTabTarget = last.tabName || folderName.replace(/[\[\]\*?:/\\']/g, '').replace(/\s+/g, '_').trim();
+  const failsHtml = fails.length > 0
+    ? `<div style="background:#fef2f2; border:1px solid #ef4444; color:#991b1b; padding:10px; border-radius:8px; margin-bottom:10px;">
+        <strong>⚠️ ATTENZIONE: ${fails.length} su ${total} foto/video NON sono state caricate su Drive!</strong>
+        <ul style="margin:6px 0 0 18px; padding:0; font-size:12px;">
+          ${fails.map(f => `<li><strong>${escapeHtml(f.name)}</strong>: ${escapeHtml(f.err || 'Errore')}</li>`).join('')}
+        </ul>
+      </div>`
+    : '';
   resBox.innerHTML = `<div class="info-banner ${fails.length ? '' : 'gold-banner'}">
-    🎉 <strong>NUOVO IMMOBILE &amp; CARTELLA CREATI SU GOOGLE DRIVE CON SUCCESSO!</strong><br>
+    ${failsHtml}
+    ${fails.length === 0 ? '🎉 <strong>OK! TUTTI I FILE CARICATI SU GOOGLE DRIVE CON SUCCESSO!</strong>' : '⚠️ <strong>CARICAMENTO PARZIALE SU GOOGLE DRIVE</strong>'}<br>
     Caricati <strong>${successes.length}/${total}</strong> file sul Foglio <strong>${escapeHtml(cleanTabTarget)}</strong> con testi descrittivi da Colonna F per DarIA!
     <div style="display:flex; gap:12px; flex-wrap:wrap; margin:8px 0;">
       ${last.cartellaImmobileUrl ? `<a href="${last.cartellaImmobileUrl}" target="_blank" style="color:#0284c7; font-weight:800;">📂 Apri Cartella Immobile Drive ↗</a>` : ''}

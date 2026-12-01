@@ -222,6 +222,7 @@
 
         <div class="annunci-top-tabs">
           <button type="button" class="annunci-top-pill active" data-ann-top="privati">👤 Privati <span class="sub-badge" id="badgeVndPrivatiSwipe">0</span></button>
+          <button type="button" class="annunci-top-pill" data-ann-top="senza_numero">📭 Senza Tel <span class="sub-badge" id="badgeVndSenzaSwipe">0</span></button>
           <button type="button" class="annunci-top-pill" data-ann-top="agenzie">🏢 Agenzie <span class="sub-badge" id="badgeVndAgenzieSwipe">0</span></button>
           <button type="button" class="annunci-top-pill" onclick="window.caricaAnnunciPubblicatiXML(false); if(window.renderPortaliMonitorPublic) window.renderPortaliMonitorPublic(); document.querySelectorAll('.step-panel').forEach(e=>{e.classList.remove('active'); if(e.id==='step-annunci-pubblicati'){e.classList.add('active'); e.style.display='block';}});">📡 Miei XML</button>
         </div>
@@ -475,6 +476,32 @@
 
       <!-- Banner Contesto quando arrivi da "Incrocia con Acquirenti" su un Immobile -->
       <div id="acqMatchContextBanner" class="card gold-banner" style="display:none;"></div>
+
+      <!-- DIRETTA TV IMMOBILIARE PER ACQUIRENTI (CLOUDFLARE) -->
+      <div class="card">
+        <h2>📺 Diretta TV Immobiliare per Acquirenti (Cloudflare)</h2>
+        <p class="muted" style="margin:0 0 10px;">Apri o invia ai clienti acquirenti la diretta TV in formato orizzontale o verticale per smartphone:</p>
+        <div style="display:flex; flex-direction:column; gap:10px;">
+          <div style="background:#f8fafc; border:1px solid #cbd5e1; border-radius:12px; padding:10px;">
+            <strong style="font-size:12.5px; color:#0f172a;">🖥️ Diretta Orizzontale 16:9 (TV / PC)</strong>
+            <div class="muted" style="word-break:break-all; margin:3px 0 8px;">https://tv-immobiliare-giancani.pages.dev/orizzontale.html</div>
+            <div class="row-actions">
+              <a href="https://tv-immobiliare-giancani.pages.dev/orizzontale.html" target="_blank" class="btn btn-cyan btn-sm" style="flex:1;">▶️ Apri</a>
+              <button type="button" class="btn btn-outline btn-sm" style="flex:1;" onclick="navigator.clipboard.writeText('https://tv-immobiliare-giancani.pages.dev/orizzontale.html'); alert('Link copiato!');">📋 Copia</button>
+              <a href="https://api.whatsapp.com/send?text=📺%20Guarda%20la%20Diretta%20TV%20Immobiliare%20Giancani%20(Orizzontale):%20https://tv-immobiliare-giancani.pages.dev/orizzontale.html%20—%20Immobiliare%20Giancani" target="_blank" class="btn btn-emerald btn-sm" style="flex:1;">💬 WhatsApp</a>
+            </div>
+          </div>
+          <div style="background:#fffbeb; border:1px solid #fde68a; border-radius:12px; padding:10px;">
+            <strong style="font-size:12.5px; color:#92400e;">📱 Diretta Verticale 9:16 (Smartphone)</strong>
+            <div class="muted" style="word-break:break-all; margin:3px 0 8px;">https://tv-immobiliare-giancani.pages.dev/verticale.html</div>
+            <div class="row-actions">
+              <a href="https://tv-immobiliare-giancani.pages.dev/verticale.html" target="_blank" class="btn btn-gold btn-sm" style="flex:1;">▶️ Apri</a>
+              <button type="button" class="btn btn-outline btn-sm" style="flex:1;" onclick="navigator.clipboard.writeText('https://tv-immobiliare-giancani.pages.dev/verticale.html'); alert('Link copiato!');">📋 Copia</button>
+              <a href="https://api.whatsapp.com/send?text=📱%20Guarda%20la%20Diretta%20TV%20Immobiliare%20Giancani%20(Smartphone):%20https://tv-immobiliare-giancani.pages.dev/verticale.html%20—%20Immobiliare%20Giancani" target="_blank" class="btn btn-emerald btn-sm" style="flex:1;">💬 WhatsApp</a>
+            </div>
+          </div>
+        </div>
+      </div>
 
       <!-- SIMULATORE MUTUO 80% + MODULI ACQUIRENTI -->
       <div class="card">
@@ -1314,7 +1341,35 @@
         <div id="risultatiContainer" style="margin-top:10px;"></div>
       </div>
 
-      <!-- B. CONTROLLO RAPIDO REGIA LIVE TV 24H -->
+      <!-- B. LINK DIRETTI CLOUDFLARE & CONTROLLO RAPIDO REGIA LIVE TV 24H -->
+      <div class="card">
+        <h2>🔗 Link Dirette &amp; Presentazioni Venditori (Cloudflare)</h2>
+        <div style="display:flex; flex-direction:column; gap:10px;">
+          <div style="background:#fffbeb; border:1.5px solid #f59e0b; border-radius:12px; padding:10px;">
+            <strong style="font-size:12.5px; color:#92400e;">📱 Link Corto Venditori Verticale (Consigliato nei Messaggi)</strong>
+            <div class="muted" style="word-break:break-all; margin:3px 0 8px;">https://tv-immobiliare-giancani.pages.dev/venditoriVistaVerticale.html</div>
+            <div class="row-actions">
+              <a href="https://tv-immobiliare-giancani.pages.dev/venditoriVistaVerticale.html" target="_blank" class="btn btn-gold btn-sm" style="flex:1;">▶️ Apri</a>
+              <button type="button" class="btn btn-outline btn-sm" style="flex:1;" onclick="navigator.clipboard.writeText('https://tv-immobiliare-giancani.pages.dev/venditoriVistaVerticale.html'); alert('Link copiato!');">📋 Copia</button>
+              <a href="https://api.whatsapp.com/send?text=🏡%20Presentazione%20Immobiliare%20Giancani%20per%20Venditori:%20https://tv-immobiliare-giancani.pages.dev/venditoriVistaVerticale.html%20—%20Immobiliare%20Giancani" target="_blank" class="btn btn-emerald btn-sm" style="flex:1;">💬 WhatsApp</a>
+            </div>
+          </div>
+          <div style="background:#f8fafc; border:1px solid #cbd5e1; border-radius:12px; padding:10px;">
+            <strong style="font-size:12.5px; color:#0f172a;">🖥️ Sistema Venditori Orizzontale 16:9</strong>
+            <div class="muted" style="word-break:break-all; margin:3px 0 8px;">https://tv-immobiliare-giancani.pages.dev/venditori.html</div>
+            <div class="row-actions">
+              <a href="https://tv-immobiliare-giancani.pages.dev/venditori.html" target="_blank" class="btn btn-cyan btn-sm" style="flex:1;">▶️ Apri</a>
+              <button type="button" class="btn btn-outline btn-sm" style="flex:1;" onclick="navigator.clipboard.writeText('https://tv-immobiliare-giancani.pages.dev/venditori.html'); alert('Link copiato!');">📋 Copia</button>
+              <a href="https://api.whatsapp.com/send?text=🖥️%20Presentazione%20Immobiliare%20Giancani:%20https://tv-immobiliare-giancani.pages.dev/venditori.html%20—%20Immobiliare%20Giancani" target="_blank" class="btn btn-emerald btn-sm" style="flex:1;">💬 WhatsApp</a>
+            </div>
+          </div>
+          <div class="row-actions">
+            <a href="https://tv-immobiliare-giancani.pages.dev/orizzontale.html" target="_blank" class="btn btn-outline btn-sm" style="flex:1;">🖥️ Live Orizzontale ↗</a>
+            <a href="https://tv-immobiliare-giancani.pages.dev/verticale.html" target="_blank" class="btn btn-outline btn-sm" style="flex:1;">📱 Live Verticale ↗</a>
+          </div>
+        </div>
+      </div>
+
       <div class="card">
         <h2>📺 5B. Controllo Rapido Regia Live TV DarIA 24H</h2>
         <div class="info-banner">

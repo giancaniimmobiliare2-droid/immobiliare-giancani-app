@@ -18,20 +18,20 @@ export const TEMPLATES_BREVI_WA = {
   v1: `☀️ {{SALUTO_ORARIO}}, sono Antonio Giancani dell'agenzia Immobiliare Giancani 📍 (Corso Vittorio Veneto 151, Favara).
 
 🏡 Ho visto il Suo immobile in vendita: a questo link può vedere in un minuto la nostra presentazione interattiva, tutti i servizi che offriamo (anche in collaborazione con 🤝 UniCredit SubitoCasa) e i documenti utili per una vendita sicura al miglior valore per tutti i metri quadri della casa:
-👉 https://tv-immobiliare-giancani.pages.dev/venditoriVistaVerticale
+👉 https://tv-immobiliare-giancani.pages.dev/venditoriVistaVerticale.html
 
 📞 Resto a disposizione al 320 166 7156.
 — Immobiliare Giancani`,
 
   v2: `👋 {{SALUTO_ORARIO}}! Sono Antonio Giancani di Immobiliare Giancani (Corso Vittorio Veneto 151, Favara).
 🏡 Ho visto il Suo immobile in vendita: qui trova in 1 minuto la presentazione interattiva, i nostri servizi (anche con 🏦 UniCredit SubitoCasa) e i documenti utili per vendere in sicurezza valorizzando tutti i metri quadri della casa:
-🔗 https://tv-immobiliare-giancani.pages.dev/venditoriVistaVerticale
+🔗 https://tv-immobiliare-giancani.pages.dev/venditoriVistaVerticale.html
 📱 A disposizione al 320 166 7156. — Immobiliare Giancani`,
 
   v3: `✨ {{SALUTO_ORARIO}}, sono Antonio Giancani dell'agenzia Immobiliare Giancani 📍 (Corso Vittorio Veneto 151, Favara).
 
 🏠 Ho visto il Suo immobile in vendita a {{COMUNE}} ({{METRI_QUADRI}}): a questo link può vedere in un minuto la nostra presentazione interattiva, tutti i servizi che offriamo (anche in collaborazione con 🤝 UniCredit SubitoCasa) e i documenti utili per una vendita sicura al miglior valore per tutti i metri quadri della casa:
-👉 https://tv-immobiliare-giancani.pages.dev/venditoriVistaVerticale
+👉 https://tv-immobiliare-giancani.pages.dev/venditoriVistaVerticale.html
 
 📞 Resto a disposizione al 320 166 7156.
 — Immobiliare Giancani`
@@ -119,9 +119,33 @@ export function caricaMemoria30Giorni(memCloud = {}) {
     if (raw) Object.assign(mem, JSON.parse(raw));
   } catch {}
 
+  let cambiato = false;
+  // Migra eventuali vecchi "visti permanenti" nella coda a scadenza 15 giorni
+  try {
+    const oldVistiRaw = localStorage.getItem('GIANCANI_IMMOBILI_VISTI');
+    if (oldVistiRaw) {
+      const oldIds = JSON.parse(oldVistiRaw);
+      if (Array.isArray(oldIds) && oldIds.length) {
+        const now = new Date();
+        oldIds.forEach((oid) => {
+          if (oid && !mem[oid]) {
+            mem[oid] = {
+              id: oid,
+              canale: 'VISTO',
+              data_invio: `${now.toLocaleDateString('it-IT')} ${now.toLocaleTimeString('it-IT').slice(0, 5)}`,
+              timestamp_ms: now.getTime(),
+              giorni_rimanenti: GIORNI_SCADENZA_MEMORIA
+            };
+          }
+        });
+        cambiato = true;
+      }
+      localStorage.removeItem('GIANCANI_IMMOBILI_VISTI');
+    }
+  } catch {}
+
   const nowMs = Date.now();
   const attiva = {};
-  let cambiato = false;
   for (const k of Object.keys(mem)) {
     const rec = mem[k];
     const ts = Number(rec?.timestamp_ms || 0);
@@ -246,35 +270,49 @@ export async function sincronizzaMemoriaCloud() {
 }
 
 export function caricaVisti() {
-  try { return JSON.parse(localStorage.getItem('GIANCANI_IMMOBILI_VISTI') || '[]'); }
-  catch { return []; }
+  // I visti sono ora gestiti con scadenza automatica 15 giorni dentro GIANCANI_MEMORIA_30GG
+  return [];
 }
 
-export function segnaComeVistoStorage(itemId) {
-  const visti = caricaVisti();
-  if (!visti.includes(itemId)) visti.push(itemId);
-  try { localStorage.setItem('GIANCANI_IMMOBILI_VISTI', JSON.stringify(visti)); } catch {}
-  return visti;
+export function segnaComeVistoStorage(itemOrId, canale = 'VISTO', memCloud = {}) {
+  const item = (itemOrId && typeof itemOrId === 'object') ? itemOrId : { id: String(itemOrId || '') };
+  if (!item.id) return;
+  return registraInvioInMemoria30Giorni(item, canale || 'VISTO', memCloud);
 }
 
-export function rimuoviDaVistiStorage(itemId) {
-  const next = caricaVisti().filter((id) => id !== itemId);
-  try { localStorage.setItem('GIANCANI_IMMOBILI_VISTI', JSON.stringify(next)); } catch {}
-  return next;
+export function rimuoviDaVistiStorage(itemId, telefono = '', email = '', memCloud = {}) {
+  sbloccaContattoMemoria(itemId, telefono, email, memCloud);
+}
+
+export function salvaNumeroManualeVenditore(itemId, telefonoRaw, dataset = []) {
+  const clean = String(telefonoRaw || '').trim();
+  const digits = clean.replace(/\D/g, '');
+  if (!itemId || digits.length < 8) return '';
+  let map = {};
+  try { map = JSON.parse(localStorage.getItem('GIANCANI_NUMERI_AGGIUNTI_MANUALI') || '{}'); } catch {}
+  map[itemId] = clean;
+  try { localStorage.setItem('GIANCANI_NUMERI_AGGIUNTI_MANUALI', JSON.stringify(map)); } catch {}
+  dataset.forEach((it) => {
+    if (it.id === itemId) it.telefono = clean;
+  });
+  return clean;
 }
 
 export function applicaPromossiESegnalazioni(dataset) {
   let promossi = [];
   let segnalateId = [];
   let segnalateTel = ['3284670316'];
+  let numeriManuali = {};
   try {
     promossi = JSON.parse(localStorage.getItem('GIANCANI_PROMOSSI_PRIVATI') || '[]');
     segnalateId = JSON.parse(localStorage.getItem('GIANCANI_AGENZIE_SEGNALATE_ID') || '[]');
     const extraTel = JSON.parse(localStorage.getItem('GIANCANI_AGENZIE_SEGNALATE_TEL') || '[]');
     segnalateTel = Array.from(new Set(segnalateTel.concat(extraTel)));
+    numeriManuali = JSON.parse(localStorage.getItem('GIANCANI_NUMERI_AGGIUNTI_MANUALI') || '{}');
   } catch {}
 
   dataset.forEach((it) => {
+    if (numeriManuali[it.id]) it.telefono = numeriManuali[it.id];
     if (promossi.includes(it.id)) it.cat = 'privato';
     const telClean = normalizzaTelefonoChiave(it.telefono || '');
     if (segnalateId.includes(it.id) || (telClean.length >= 8 && segnalateTel.includes(telClean))) {
@@ -331,7 +369,7 @@ export function compilaMessaggioPresentazione(item) {
   let tpl = DEFAULT_TEMPLATE_PRESENTAZIONE_WA;
   try {
     ytUrl = localStorage.getItem('GIANCANI_YT_URL') || DEFAULT_YT_PRESENTAZIONE;
-    tpl = localStorage.getItem('GIANCANI_MSG_PRESENTAZIONE_V2') || DEFAULT_TEMPLATE_PRESENTAZIONE_WA;
+    tpl = localStorage.getItem('GIANCANI_MSG_PRESENTAZIONE_V3') || DEFAULT_TEMPLATE_PRESENTAZIONE_WA;
   } catch {}
   const nome = (item.nome_privato && item.nome_privato !== 'Proprietario Privato') ? item.nome_privato : 'proprietario';
   const salutoOrario = getSalutoOrario();
@@ -604,6 +642,7 @@ Sono Antonio Giancani di Immobiliare Giancani.
 ${colF}
 
 📅 Mi faccia sapere se desidera fissare un sopralluogo o ricevere il video tour completo!
+📺 Guarda la nostra Diretta TV Live: https://tv-immobiliare-giancani.pages.dev/verticale.html
 📞 Chiamata / WhatsApp: +39 320 166 7156
 
 — Immobiliare Giancani`;

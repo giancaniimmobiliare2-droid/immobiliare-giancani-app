@@ -4,7 +4,7 @@ import {
   WEBHOOK_CACCIATORI, DEFAULT_YT_PRESENTAZIONE, DEFAULT_TEMPLATE_PRESENTAZIONE_WA, TEMPLATES_BREVI_WA,
   INDICE_PORTALI_MINORI, caricaMemoria30Giorni, getStatoMemoriaItem, getStatoScaduto15gg,
   registraInvioInMemoria30Giorni, sbloccaContattoMemoria, sincronizzaMemoriaCloud, normalizzaTelefonoChiave,
-  caricaVisti, segnaComeVistoStorage, rimuoviDaVistiStorage,
+  caricaVisti, segnaComeVistoStorage, rimuoviDaVistiStorage, salvaNumeroManualeVenditore,
   promuoviSospettoAVeroPrivatoStorage, segnaComeAgenziaStorage,
   getIndiceOrdineComune, compilaMessaggioPresentazione, loadCacciatoriDataset,
   aggiungiVenditoreCustom, parseMqNumerico
@@ -166,13 +166,14 @@ function renderCardVenditoreHtml(it, mode, mem) {
         <div class="crm-actions">
           ${!isAgenzia ? `
             <button type="button" class="btn ${hasWa ? (statoMem ? 'btn-outline' : 'btn-emerald') : 'btn-outline'} btn-sm" style="flex:1;${statoMem ? ' background:#cbd5c0; color:#14532d; border-color:#6b8e78; opacity:0.65;' : ''}" data-act="wa">📲 ${hasWa ? (statoMem ? 'Già Contattato' : 'WhatsApp') : 'Wa?'}</button>
+            ${!hasWa ? `<button type="button" class="btn btn-gold btn-sm" style="width:auto;" data-act="addphone">➕ Inserisci Numero</button>` : ''}
             <button type="button" class="btn ${hasEm ? 'btn-cyan' : 'btn-outline'} btn-sm" data-act="email">✉️ Email</button>
-            ${!statoMem ? `<button type="button" class="btn btn-gold btn-sm" style="width:auto;" data-act="done30" title="Segna contattato su qualsiasi canale per 30gg">✅ Contattato 30gg</button>` : `<button type="button" class="btn btn-outline btn-sm" data-act="unlock30">🔓 Sblocca 30gg</button>`}
+            ${!statoMem ? `<button type="button" class="btn btn-gold btn-sm" style="width:auto;" data-act="done30" title="Nascondi per 15 giorni">✅ 15gg</button>` : `<button type="button" class="btn btn-outline btn-sm" data-act="unlock30">🔓 Sblocca 15gg</button>`}
           ` : ''}
           ${isSospetto ? `<button type="button" class="btn btn-emerald btn-sm" data-act="promuovi">✅ È Vero Privato</button>` : ''}
           ${!isAgenzia ? `<button type="button" class="btn btn-danger btn-sm" data-act="agenzia">🏢 Agenzia</button>` : ''}
-          ${isVisto ? `<button type="button" class="btn btn-outline btn-sm" data-act="unvisto">↩️ Ripristina</button>` : `<button type="button" class="btn btn-outline btn-sm" data-act="visto">👁️ Visto</button>`}
-          <a href="${escapeHtml(it.url || '#')}" target="_blank" class="btn btn-outline btn-sm">🌐 Link</a>
+          ${statoMem ? `<button type="button" class="btn btn-outline btn-sm" data-act="unvisto">↩️ Ripristina</button>` : `<button type="button" class="btn btn-outline btn-sm" data-act="visto">👁️ Visto (15gg)</button>`}
+          <button type="button" class="btn btn-outline btn-sm" data-act="link15">🌐 Link (15gg)</button>
         </div>
         <div class="bridge-row">
           <button type="button" class="btn-bridge" data-act="to_ins">🏠 Crea Inserzione</button>
@@ -194,11 +195,18 @@ function bindCardVenditoreEvents(containerEl, list) {
       btn.onclick = () => {
         const act = btn.dataset.act;
         if (act === 'wa') avviaWhatsAppVenditore(item);
+        else if (act === 'addphone') {
+          const inp = prompt('Inserisci il numero preso di presenza (es. da Subito.it):', item.telefono || '');
+          if (inp && salvaNumeroManualeVenditore(item.id, inp, state.cacciatoriList)) {
+            showToast('✅ Numero collegato a WhatsApp normale e monitoraggio!');
+            renderVenditoriAll();
+          }
+        }
         else if (act === 'email') avviaEmailVenditore(item, true);
         else if (act === 'done30') segnaContattatoEBlocca30gg(item, 'CONTATTO_DIRETTO');
         else if (act === 'unlock30') {
           sbloccaContattoMemoria(item.id, item.telefono, item.email_contatto, state.cacciatoriMemCloud);
-          showToast('🔓 Contatto sbloccato dalla memoria 30 giorni!');
+          showToast('🔓 Contatto sbloccato (tornerà visibile subito)!');
           renderVenditoriAll();
         } else if (act === 'promuovi') {
           promuoviSospettoAVeroPrivatoStorage(item.id, state.cacciatoriList);
@@ -209,11 +217,16 @@ function bindCardVenditoreEvents(containerEl, list) {
           showToast('🏢 Segnato come Agenzia!');
           renderVenditoriAll();
         } else if (act === 'visto') {
-          segnaComeVistoStorage(item.id);
-          showToast('👁️ Spostato nei Visti!');
+          segnaComeVistoStorage(item, 'VISTO', state.cacciatoriMemCloud);
+          showToast('👁️ Segnato Visto: riaffiorerà tra 15 giorni!');
+          renderVenditoriAll();
+        } else if (act === 'link15') {
+          if (item.url) window.open(item.url, '_blank');
+          segnaComeVistoStorage(item, 'LINK', state.cacciatoriMemCloud);
+          showToast('🌐 Link aperto: riaffiorerà tra 15 giorni!');
           renderVenditoriAll();
         } else if (act === 'unvisto') {
-          rimuoviDaVistiStorage(item.id);
+          rimuoviDaVistiStorage(item.id, item.telefono, item.email_contatto, state.cacciatoriMemCloud);
           showToast('↩️ Ripristinato tra i Nuovi!');
           renderVenditoriAll();
         } else if (act === 'to_ins') ponteVenditoreAInserzione(item);
@@ -269,6 +282,7 @@ function renderVenditoriAll() {
   if ($('#badgeVndPrivati')) $('#badgeVndPrivati').textContent = String(privVisibili.length);
   if ($('#badgeVndPrivatiSwipe')) $('#badgeVndPrivatiSwipe').textContent = String(privVisibili.length);
   if ($('#badgeVndAgenzieSwipe')) $('#badgeVndAgenzieSwipe').textContent = String(agenzieVisibili.length);
+  if ($('#badgeVndSenzaSwipe')) $('#badgeVndSenzaSwipe').textContent = String(senzaRecapitiList.length);
   if ($('#badgeVndSenzaRecapiti')) $('#badgeVndSenzaRecapiti').textContent = String(senzaRecapitiList.length);
   if ($('#badgeVndSospetti')) $('#badgeVndSospetti').textContent = String(sospettiVisibili.length);
   if ($('#badgeVndAgenzie')) $('#badgeVndAgenzie').textContent = String(agenzieVisibili.length);
@@ -277,7 +291,7 @@ function renderVenditoriAll() {
   if ($('#lblVndCountMem')) $('#lblVndCountMem').textContent = String(inMemoriaList.length);
   if ($('#lblVndCountAll')) $('#lblVndCountAll').textContent = String(privatiAll.length);
 
-  renderSwipeDeckVenditori(privVisibili, agenzieVisibili, mem);
+  renderSwipeDeckVenditori(privVisibili, agenzieVisibili, senzaRecapitiList, mem);
   if ($('#btnVndAskRubrica') && window.GiancaniNative && typeof window.GiancaniNative.hasContactsPermission === 'function') {
     $('#btnVndAskRubrica').style.display = window.GiancaniNative.hasContactsPermission() ? 'none' : 'inline-flex';
   }
@@ -331,7 +345,7 @@ function renderVenditoriAll() {
       if ($('#btnCurWa1Click')) $('#btnCurWa1Click').onclick = () => avviaWhatsAppVenditore(cur);
       if ($('#btnCurEm1Click')) $('#btnCurEm1Click').onclick = () => avviaEmailVenditore(cur, true);
       if ($('#btnCurDone30')) $('#btnCurDone30').onclick = () => segnaContattatoEBlocca30gg(cur, 'CONTATTO_DIRETTO');
-      if ($('#btnCurVisto')) $('#btnCurVisto').onclick = () => { segnaComeVistoStorage(cur.id); renderVenditoriAll(); };
+      if ($('#btnCurVisto')) $('#btnCurVisto').onclick = () => { segnaComeVistoStorage(cur, 'VISTO', state.cacciatoriMemCloud); renderVenditoriAll(); };
       if ($('#btnCurSkip')) $('#btnCurSkip').onclick = () => { state.vndSaltatiIds.push(cur.id); renderVenditoriAll(); };
       if ($('#btnCurSkipCom')) $('#btnCurSkipCom').onclick = () => { state.vndSaltatiComuni.push((cur.comune || '').toLowerCase()); renderVenditoriAll(); };
       if ($('#btnCurBridgeIns')) $('#btnCurBridgeIns').onclick = () => ponteVenditoreAInserzione(cur);
@@ -377,7 +391,7 @@ function renderVenditoriAll() {
   }
 }
 
-function renderSwipeDeckVenditori(privList, agenzieList, mem) {
+function renderSwipeDeckVenditori(privList, agenzieList, senzaList, mem) {
   const deckWrap = $('#vndSwipeDeckContainer');
   const swipeSection = state.vndSwipeSection || 'privati';
   const isSwipeView = (state.vndViewMode || 'swipe') === 'swipe';
@@ -400,18 +414,19 @@ function renderSwipeDeckVenditori(privList, agenzieList, mem) {
   if (!isSwipeView || !deckWrap) return;
 
   const isAgenzie = swipeSection === 'agenzie';
-  const list = isAgenzie ? agenzieList : privList;
+  const isSenza = swipeSection === 'senza_numero';
+  const list = isAgenzie ? agenzieList : (isSenza ? (senzaList || []) : privList);
   if (!list.length) {
     deckWrap.innerHTML = `
       <div class="card" style="text-align:center; padding:24px 16px;">
         <div style="font-size:36px;">✅</div>
-        <h3 style="margin:8px 0 4px;">${isAgenzie ? 'Nessun annuncio Agenzie per questo filtro' : 'Tutti i Privati sono stati visti o contattati!'}</h3>
-        <p class="muted" style="margin:0 0 12px;">Il fumetto rosso sugli annunci è aggiornato in tempo reale. — Immobiliare Giancani</p>
+        <h3 style="margin:8px 0 4px;">${isAgenzie ? 'Nessun annuncio Agenzie per questo filtro' : (isSenza ? 'Nessun annuncio senza numero!' : 'Tutti i Privati sono stati visti o contattati!')}</h3>
+        <p class="muted" style="margin:0 0 12px;">Riaffioreranno automaticamente tra 15 giorni. Il fumetto rosso è aggiornato in tempo reale. — Immobiliare Giancani</p>
         ${state.vndLastVistoUndoId ? `<button type="button" id="btnSwipeUndoEmpty" class="btn btn-outline btn-sm">↩️ Ripristina ultimo visto</button>` : ''}
       </div>`;
     if ($('#btnSwipeUndoEmpty')) {
       $('#btnSwipeUndoEmpty').onclick = () => {
-        rimuoviDaVistiStorage(state.vndLastVistoUndoId);
+        rimuoviDaVistiStorage(state.vndLastVistoUndoId, '', '', state.cacciatoriMemCloud);
         state.vndLastVistoUndoId = null;
         renderVenditoriAll();
       };
@@ -431,17 +446,17 @@ function renderSwipeDeckVenditori(privList, agenzieList, mem) {
     try { sitoFonte = new URL(cur.url).hostname.replace(/^www\./i, ''); } catch { sitoFonte = 'Portale'; }
   }
   const primaryLabel = isAgenzie
-    ? '🌐 Apri Annuncio Portale'
-    : (hasWa ? '💬 Contatta WhatsApp 1-Click' : (hasEm ? '✉️ Contatta Email 1-Click' : '📞 Inserisci Telefono & Contatta'));
+    ? '🌐 Apri Annuncio Portale (15gg)'
+    : (hasWa ? '💬 Contatta WhatsApp 1-Click' : (hasEm ? '✉️ Contatta Email 1-Click' : `🌐 Apri ${sitoFonte || 'Annuncio'} (Prendi Numero)`));
 
   deckWrap.innerHTML = `
     <div class="swipe-deck-wrap">
       <div style="display:flex; align-items:center; justify-content:center; gap:8px; flex-wrap:wrap; width:100%;">
         <div class="swipe-pill-top">
-          <span>${isAgenzie ? '🏢 Agenzie Concorrenti' : 'Nuovi Privati'} • ${list.length} da vedere</span>
+          <span>${isAgenzie ? '🏢 Agenzie Concorrenti' : (isSenza ? '📭 Senza Telefono' : 'Nuovi Privati')} • ${list.length} da vedere</span>
           <span class="swipe-pill-badge">${list.length}</span>
         </div>
-        ${!isAgenzie ? `<button type="button" id="btnSwipeMarkAllSeen" class="btn btn-outline btn-sm" style="width:auto; border-radius:999px;">✅ Segna tutti visti</button>` : ''}
+        ${!isAgenzie ? `<button type="button" id="btnSwipeMarkAllSeen" class="btn btn-outline btn-sm" style="width:auto; border-radius:999px;">✅ Segna tutti visti (15gg)</button>` : ''}
       </div>
 
       <article class="swipe-deck-card" id="swipeActiveCard">
@@ -466,13 +481,25 @@ function renderSwipeDeckVenditori(privList, agenzieList, mem) {
         </div>
       </article>
 
+      ${(!isAgenzie && !hasWa) ? `
+        <div class="card" style="width:100%; background:#fffbeb; border:1.5px solid #f59e0b; padding:12px;">
+          <strong style="font-size:12.5px; color:#92400e;">📲 Hai preso il numero di presenza (es. su ${escapeHtml(sitoFonte || 'Subito.it')})?</strong>
+          <input id="inpQuickPhonePreso" type="tel" placeholder="Inserisci numero (es. 320 123 4567)" style="margin-top:6px; background:#ffffff;">
+          <div class="row-actions" style="margin-top:8px;">
+            <button type="button" id="btnSwipeSavePhoneOnly" class="btn btn-gold btn-sm" style="flex:1;">💾 Salva &amp; Collega WhatsApp</button>
+            <button type="button" id="btnSwipeSavePhoneWa" class="btn btn-emerald btn-sm" style="flex:1;">💬 Salva &amp; Invia Subito</button>
+          </div>
+        </div>
+      ` : ''}
+
       <div class="swipe-deck-actions">
         <button type="button" id="btnSwipePrimary" class="swipe-btn-big swipe-btn-wa">${primaryLabel}</button>
-        <button type="button" id="btnSwipeSkip" class="swipe-btn-big swipe-btn-skip">⏭️ Salta / Già Visto</button>
+        <button type="button" id="btnSwipeSkip" class="swipe-btn-big swipe-btn-skip">⏭️ Salta / Già Visto (15gg)</button>
         <button type="button" id="btnSwipeMatch" class="swipe-btn-big swipe-btn-match">🤝 Incrocia Acquirenti</button>
       </div>
 
       <div style="display:flex; gap:8px; flex-wrap:wrap; justify-content:center; width:100%;">
+        ${cur.url ? `<button type="button" id="btnSwipeOpenLink15" class="btn btn-outline btn-sm">🌐 Link Annuncio (15gg)</button>` : ''}
         <button type="button" id="btnSwipeToDrive" class="btn btn-outline btn-sm">☁️ Carica su Drive</button>
         <button type="button" id="btnSwipeToVideo" class="btn btn-outline btn-sm">🎬 Monta Video</button>
         ${!isAgenzie ? `<button type="button" id="btnSwipeMarkAgenzia" class="btn btn-outline btn-sm">🏢 È Agenzia</button>` : ''}
@@ -496,36 +523,72 @@ function renderSwipeDeckVenditori(privList, agenzieList, mem) {
     };
   }
 
+  if ($('#btnSwipeSavePhoneOnly')) {
+    $('#btnSwipeSavePhoneOnly').onclick = () => {
+      const val = $('#inpQuickPhonePreso')?.value || '';
+      if (!salvaNumeroManualeVenditore(cur.id, val, state.cacciatoriList)) {
+        showToast('⚠️ Inserisci un numero valido di almeno 8 cifre!');
+        return;
+      }
+      showToast('✅ Numero collegato al WhatsApp normale e spostato in Privati!');
+      state.vndSwipeSection = 'privati';
+      state.vndSwipeIdx = 0;
+      renderVenditoriAll();
+    };
+  }
+  if ($('#btnSwipeSavePhoneWa')) {
+    $('#btnSwipeSavePhoneWa').onclick = () => {
+      const val = $('#inpQuickPhonePreso')?.value || '';
+      if (!salvaNumeroManualeVenditore(cur.id, val, state.cacciatoriList)) {
+        showToast('⚠️ Inserisci un numero valido di almeno 8 cifre!');
+        return;
+      }
+      avviaWhatsAppVenditore(cur);
+    };
+  }
+
   if ($('#btnSwipePrimary')) {
     $('#btnSwipePrimary').onclick = () => {
       if (isAgenzie) {
         if (cur.url) window.open(cur.url, '_blank');
-        segnaComeVistoStorage(cur.id);
+        segnaComeVistoStorage(cur, 'LINK', state.cacciatoriMemCloud);
         state.vndLastVistoUndoId = cur.id;
         renderVenditoriAll();
       } else if (hasWa) {
         avviaWhatsAppVenditore(cur);
       } else if (hasEm) {
         avviaEmailVenditore(cur, true);
+      } else if (cur.url) {
+        window.open(cur.url, '_blank');
+        showToast('🌐 Annuncio aperto! Quando torni inserisci qui il numero preso.');
       } else {
         avviaWhatsAppVenditore(cur);
       }
     };
   }
+  if ($('#btnSwipeOpenLink15')) {
+    $('#btnSwipeOpenLink15').onclick = () => {
+      if (cur.url) window.open(cur.url, '_blank');
+      segnaComeVistoStorage(cur, 'LINK', state.cacciatoriMemCloud);
+      state.vndLastVistoUndoId = cur.id;
+      showToast('🌐 Link aperto: nascosto per 15 giorni!');
+      renderVenditoriAll();
+    };
+  }
   if ($('#btnSwipeMarkAllSeen')) {
     $('#btnSwipeMarkAllSeen').onclick = () => {
-      if (!confirm(`Segnare tutti i ${list.length} annunci come visti e azzerare le notifiche?`)) return;
-      list.forEach((x) => segnaComeVistoStorage(x.id));
+      if (!confirm(`Segnare tutti i ${list.length} annunci come visti (torneranno tra 15 giorni)?`)) return;
+      list.forEach((x) => segnaComeVistoStorage(x, 'VISTO', state.cacciatoriMemCloud));
       state.vndLastVistoUndoId = null;
-      showToast('✅ Tutti gli annunci segnati visti! Badge e notifiche azzerati.');
+      showToast('✅ Tutti gli annunci segnati visti per 15 giorni!');
       renderVenditoriAll();
     };
   }
   if ($('#btnSwipeSkip')) {
     $('#btnSwipeSkip').onclick = () => {
-      segnaComeVistoStorage(cur.id);
+      segnaComeVistoStorage(cur, 'VISTO', state.cacciatoriMemCloud);
       state.vndLastVistoUndoId = cur.id;
-      showToast('👁️ Segnato come già visto!');
+      showToast('👁️ Segnato come visto: tornerà tra 15 giorni!');
       renderVenditoriAll();
     };
   }
@@ -541,7 +604,7 @@ function renderSwipeDeckVenditori(privList, agenzieList, mem) {
   }
   if ($('#btnSwipeUndo')) {
     $('#btnSwipeUndo').onclick = () => {
-      rimuoviDaVistiStorage(state.vndLastVistoUndoId);
+      rimuoviDaVistiStorage(state.vndLastVistoUndoId, cur?.telefono || '', cur?.email_contatto || '', state.cacciatoriMemCloud);
       state.vndLastVistoUndoId = null;
       showToast('↩️ Immobile ripristinato!');
       renderVenditoriAll();
@@ -564,6 +627,7 @@ export function bindVenditoriEvents() {
       state.vndSwipeSection = b.dataset.annTop || 'privati';
       state.vndSwipeIdx = 0;
       if (state.vndSwipeSection === 'agenzie' && state.vndViewMode !== 'swipe') selezionaVndSubTab('agenzie');
+      else if (state.vndSwipeSection === 'senza_numero' && state.vndViewMode !== 'swipe') selezionaVndSubTab('senza_recapiti');
       else if (state.vndSwipeSection === 'privati' && state.vndViewMode !== 'swipe') selezionaVndSubTab('coda');
       else renderVenditoriAll();
     };
@@ -635,7 +699,7 @@ export function bindVenditoriEvents() {
     box.style.display = show ? 'block' : 'none';
     if (show) {
       $('#cfgYoutubeUrl').value = localStorage.getItem('GIANCANI_YT_URL') || DEFAULT_YT_PRESENTAZIONE;
-      $('#cfgMessaggioWa').value = localStorage.getItem('GIANCANI_MSG_PRESENTAZIONE_V2') || DEFAULT_TEMPLATE_PRESENTAZIONE_WA;
+      $('#cfgMessaggioWa').value = localStorage.getItem('GIANCANI_MSG_PRESENTAZIONE_V3') || DEFAULT_TEMPLATE_PRESENTAZIONE_WA;
     }
   };
   $$('[data-msg-preset]').forEach((b) => {
@@ -647,7 +711,7 @@ export function bindVenditoriEvents() {
       });
       const tpl = TEMPLATES_BREVI_WA[k] || DEFAULT_TEMPLATE_PRESENTAZIONE_WA;
       $('#cfgMessaggioWa').value = tpl;
-      localStorage.setItem('GIANCANI_MSG_PRESENTAZIONE_V2', tpl);
+      localStorage.setItem('GIANCANI_MSG_PRESENTAZIONE_V3', tpl);
       renderVenditoriAll();
       showToast(`✅ Attivato messaggio breve variante ${k.toUpperCase()}!`);
     };
@@ -656,7 +720,7 @@ export function bindVenditoriEvents() {
     const yt = $('#cfgYoutubeUrl').value.trim() || DEFAULT_YT_PRESENTAZIONE;
     const msg = forzaBrandingChiusura($('#cfgMessaggioWa').value.trim() || DEFAULT_TEMPLATE_PRESENTAZIONE_WA);
     localStorage.setItem('GIANCANI_YT_URL', yt);
-    localStorage.setItem('GIANCANI_MSG_PRESENTAZIONE_V2', msg);
+    localStorage.setItem('GIANCANI_MSG_PRESENTAZIONE_V3', msg);
     $('#vndConfigMsgBox').style.display = 'none';
     renderVenditoriAll();
     showToast('💾 Messaggio presentazione salvato!');
@@ -664,7 +728,7 @@ export function bindVenditoriEvents() {
   $('#btnCfgResetPresentazione').onclick = () => {
     $('#cfgYoutubeUrl').value = DEFAULT_YT_PRESENTAZIONE;
     $('#cfgMessaggioWa').value = DEFAULT_TEMPLATE_PRESENTAZIONE_WA;
-    localStorage.setItem('GIANCANI_MSG_PRESENTAZIONE_V2', DEFAULT_TEMPLATE_PRESENTAZIONE_WA);
+    localStorage.setItem('GIANCANI_MSG_PRESENTAZIONE_V3', DEFAULT_TEMPLATE_PRESENTAZIONE_WA);
   };
   $('#btnAddManualVendor').onclick = () => {
     const nuovo = aggiungiVenditoreCustom({

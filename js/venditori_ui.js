@@ -699,7 +699,7 @@ export function bindVenditoriEvents() {
     box.style.display = show ? 'block' : 'none';
     if (show) {
       $('#cfgYoutubeUrl').value = localStorage.getItem('GIANCANI_YT_URL') || DEFAULT_YT_PRESENTAZIONE;
-      $('#cfgMessaggioWa').value = localStorage.getItem('GIANCANI_MSG_PRESENTAZIONE_V3') || DEFAULT_TEMPLATE_PRESENTAZIONE_WA;
+      $('#cfgMessaggioWa').value = localStorage.getItem('GIANCANI_MSG_PRESENTAZIONE_V4') || DEFAULT_TEMPLATE_PRESENTAZIONE_WA;
     }
   };
   $$('[data-msg-preset]').forEach((b) => {
@@ -711,7 +711,7 @@ export function bindVenditoriEvents() {
       });
       const tpl = TEMPLATES_BREVI_WA[k] || DEFAULT_TEMPLATE_PRESENTAZIONE_WA;
       $('#cfgMessaggioWa').value = tpl;
-      localStorage.setItem('GIANCANI_MSG_PRESENTAZIONE_V3', tpl);
+      localStorage.setItem('GIANCANI_MSG_PRESENTAZIONE_V4', tpl);
       renderVenditoriAll();
       showToast(`✅ Attivato messaggio breve variante ${k.toUpperCase()}!`);
     };
@@ -720,7 +720,7 @@ export function bindVenditoriEvents() {
     const yt = $('#cfgYoutubeUrl').value.trim() || DEFAULT_YT_PRESENTAZIONE;
     const msg = forzaBrandingChiusura($('#cfgMessaggioWa').value.trim() || DEFAULT_TEMPLATE_PRESENTAZIONE_WA);
     localStorage.setItem('GIANCANI_YT_URL', yt);
-    localStorage.setItem('GIANCANI_MSG_PRESENTAZIONE_V3', msg);
+    localStorage.setItem('GIANCANI_MSG_PRESENTAZIONE_V4', msg);
     $('#vndConfigMsgBox').style.display = 'none';
     renderVenditoriAll();
     showToast('💾 Messaggio presentazione salvato!');
@@ -728,7 +728,7 @@ export function bindVenditoriEvents() {
   $('#btnCfgResetPresentazione').onclick = () => {
     $('#cfgYoutubeUrl').value = DEFAULT_YT_PRESENTAZIONE;
     $('#cfgMessaggioWa').value = DEFAULT_TEMPLATE_PRESENTAZIONE_WA;
-    localStorage.setItem('GIANCANI_MSG_PRESENTAZIONE_V3', DEFAULT_TEMPLATE_PRESENTAZIONE_WA);
+    localStorage.setItem('GIANCANI_MSG_PRESENTAZIONE_V4', DEFAULT_TEMPLATE_PRESENTAZIONE_WA);
   };
   $('#btnAddManualVendor').onclick = () => {
     const nuovo = aggiungiVenditoreCustom({

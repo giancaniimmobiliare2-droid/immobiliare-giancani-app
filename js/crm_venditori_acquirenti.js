@@ -17,27 +17,27 @@ export const ORDINE_COMUNI_TARGET = ['Favara', 'Aragona', 'Agrigento', 'Comitini
 export const TEMPLATES_BREVI_WA = {
   v1: `☀️ {{SALUTO_ORARIO}}, sono Antonio Giancani dell'agenzia Immobiliare Giancani 📍 (Corso Vittorio Veneto 151, Favara).
 
-🏡 Ho visto il Suo immobile in vendita: a questo link può vedere in un minuto la nostra presentazione interattiva, tutti i servizi che offriamo (anche in collaborazione con 🤝 UniCredit SubitoCasa) e i documenti utili per una vendita sicura al miglior valore per tutti i metri quadri della casa:
+🏡 Ho visto il Suo immobile in vendita: a questo link può vedere in un minuto la nostra presentazione interattiva, tutti i servizi che offriamo (anche in collaborazione con 🤝 UniCredit RE Services) e i documenti utili per una vendita sicura al miglior valore per tutti i metri quadri della casa:
 👉 https://tv-immobiliare-giancani.pages.dev/venditoriVistaVerticale.html
 
 📞 Resto a disposizione al 320 166 7156.
 — Immobiliare Giancani`,
 
   v2: `👋 {{SALUTO_ORARIO}}! Sono Antonio Giancani di Immobiliare Giancani (Corso Vittorio Veneto 151, Favara).
-🏡 Ho visto il Suo immobile in vendita: qui trova in 1 minuto la presentazione interattiva, i nostri servizi (anche con 🏦 UniCredit SubitoCasa) e i documenti utili per vendere in sicurezza valorizzando tutti i metri quadri della casa:
+🏡 Ho visto il Suo immobile in vendita: qui trova in 1 minuto la presentazione interattiva, i nostri servizi (anche con 🏦 UniCredit RE Services) e i documenti utili per vendere in sicurezza valorizzando tutti i metri quadri della casa:
 🔗 https://tv-immobiliare-giancani.pages.dev/venditoriVistaVerticale.html
 📱 A disposizione al 320 166 7156. — Immobiliare Giancani`,
 
   v3: `✨ {{SALUTO_ORARIO}}, sono Antonio Giancani dell'agenzia Immobiliare Giancani 📍 (Corso Vittorio Veneto 151, Favara).
 
-🏠 Ho visto il Suo immobile in vendita a {{COMUNE}} ({{METRI_QUADRI}}): a questo link può vedere in un minuto la nostra presentazione interattiva, tutti i servizi che offriamo (anche in collaborazione con 🤝 UniCredit SubitoCasa) e i documenti utili per una vendita sicura al miglior valore per tutti i metri quadri della casa:
+🏠 Ho visto il Suo immobile in vendita a {{COMUNE}} ({{METRI_QUADRI}}): a questo link può vedere in un minuto la nostra presentazione interattiva, tutti i servizi che offriamo (anche in collaborazione con 🤝 UniCredit RE Services) e i documenti utili per una vendita sicura al miglior valore per tutti i metri quadri della casa:
 👉 https://tv-immobiliare-giancani.pages.dev/venditoriVistaVerticale.html
 
 📞 Resto a disposizione al 320 166 7156.
 — Immobiliare Giancani`
 };
 
-export const DEFAULT_TEMPLATE_PRESENTAZIONE_WA = TEMPLATES_BREVI_WA.v1;
+export const DEFAULT_TEMPLATE_PRESENTAZIONE_WA = TEMPLATES_BREVI_WA.v2;
 
 export const INDICE_PORTALI_MINORI = [
   { nome: 'Subito.it (Favara & Provincia AG — Solo Privati)', tipo: 'Leader Privati Sicilia', url: 'https://www.subito.it/annunci-sicilia/vendita/immobili/agrigento/?order=datedesc&f=p' },
@@ -369,7 +369,7 @@ export function compilaMessaggioPresentazione(item) {
   let tpl = DEFAULT_TEMPLATE_PRESENTAZIONE_WA;
   try {
     ytUrl = localStorage.getItem('GIANCANI_YT_URL') || DEFAULT_YT_PRESENTAZIONE;
-    tpl = localStorage.getItem('GIANCANI_MSG_PRESENTAZIONE_V3') || DEFAULT_TEMPLATE_PRESENTAZIONE_WA;
+    tpl = localStorage.getItem('GIANCANI_MSG_PRESENTAZIONE_V4') || DEFAULT_TEMPLATE_PRESENTAZIONE_WA;
   } catch {}
   const nome = (item.nome_privato && item.nome_privato !== 'Proprietario Privato') ? item.nome_privato : 'proprietario';
   const salutoOrario = getSalutoOrario();

@@ -14,26 +14,30 @@ export const GIORNI_SCADENZA_MEMORIA = 15;
 export const MS_30_GIORNI = GIORNI_SCADENZA_MEMORIA * 24 * 60 * 60 * 1000;
 export const ORDINE_COMUNI_TARGET = ['Favara', 'Aragona', 'Agrigento', 'Comitini', 'Porto Empedocle', 'Siculiana', 'Realmonte'];
 
-export const DEFAULT_TEMPLATE_PRESENTAZIONE_WA = `Gentile {{NOME}}, {{SALUTO_ORARIO}}!
+export const TEMPLATES_BREVI_WA = {
+  v1: `☀️ {{SALUTO_ORARIO}}, sono Antonio Giancani dell'agenzia Immobiliare Giancani 📍 (Corso Vittorio Veneto 151, Favara).
 
-👋 Sono Antonio Giancani, titolare dell'agenzia Immobiliare Giancani.
-🏡 Ho visto con molto interesse il Suo annuncio per l'immobile in vendita a {{COMUNE}} ({{VIA_ZONA}}) di {{METRI_QUADRI}}, proposto a {{PREZZO}}.
+🏡 Ho visto il Suo immobile in vendita: a questo link può vedere in un minuto la nostra presentazione interattiva, tutti i servizi che offriamo (anche in collaborazione con 🤝 UniCredit SubitoCasa) e i documenti utili per una vendita sicura al miglior valore per tutti i metri quadri della casa:
+👉 https://tv-immobiliare-giancani.pages.dev/venditoriVistaVerticale
 
-🤝 Le scrivo perché vorrei lavorare per Lei per venderLe l'immobile al miglior prezzo di mercato, selezionando solo acquirenti già qualificati (zero perditempo) e curando tutta la conformità urbanistica e catastale fino al rogito notarile. 📋✅
+📞 Resto a disposizione al 320 166 7156.
+— Immobiliare Giancani`,
 
-🌐 Scopra chi siamo, i nostri immobili e le nostre recensioni sulla nostra Pagina Facebook ufficiale:
-https://www.facebook.com/immobiliaregiancani.it
+  v2: `👋 {{SALUTO_ORARIO}}! Sono Antonio Giancani di Immobiliare Giancani (Corso Vittorio Veneto 151, Favara).
+🏡 Ho visto il Suo immobile in vendita: qui trova in 1 minuto la presentazione interattiva, i nostri servizi (anche con 🏦 UniCredit SubitoCasa) e i documenti utili per vendere in sicurezza valorizzando tutti i metri quadri della casa:
+🔗 https://tv-immobiliare-giancani.pages.dev/venditoriVistaVerticale
+📱 A disposizione al 320 166 7156. — Immobiliare Giancani`,
 
-📺 Ci può seguire e contattare anche sul nostro Canale YouTube ufficiale:
-https://youtube.com/@immobiliaregiancani
+  v3: `✨ {{SALUTO_ORARIO}}, sono Antonio Giancani dell'agenzia Immobiliare Giancani 📍 (Corso Vittorio Veneto 151, Favara).
 
-🎥 Il nostro video presentazione: {{LINK_YOUTUBE}}
+🏠 Ho visto il Suo immobile in vendita a {{COMUNE}} ({{METRI_QUADRI}}): a questo link può vedere in un minuto la nostra presentazione interattiva, tutti i servizi che offriamo (anche in collaborazione con 🤝 UniCredit SubitoCasa) e i documenti utili per una vendita sicura al miglior valore per tutti i metri quadri della casa:
+👉 https://tv-immobiliare-giancani.pages.dev/venditoriVistaVerticale
 
-📱 Se Le fa piacere un colloquio conoscitivo senza alcun impegno, può rispondermi qui su WhatsApp o chiamarmi direttamente al +39 320 166 7156.
+📞 Resto a disposizione al 320 166 7156.
+— Immobiliare Giancani`
+};
 
-Un caro saluto ✨
-Antonio Giancani
-— Immobiliare Giancani`;
+export const DEFAULT_TEMPLATE_PRESENTAZIONE_WA = TEMPLATES_BREVI_WA.v1;
 
 export const INDICE_PORTALI_MINORI = [
   { nome: 'Subito.it (Favara & Provincia AG — Solo Privati)', tipo: 'Leader Privati Sicilia', url: 'https://www.subito.it/annunci-sicilia/vendita/immobili/agrigento/?order=datedesc&f=p' },
@@ -317,9 +321,9 @@ export function getIndiceOrdineComune(comune) {
 
 export function getSalutoOrario() {
   const ora = new Date().getHours();
-  if (ora < 13) return 'buongiorno ☀️';
-  if (ora < 18) return 'buon pomeriggio 👋';
-  return 'buonasera 🌙';
+  if (ora < 13) return 'Buongiorno';
+  if (ora < 18) return 'Buon pomeriggio';
+  return 'Buonasera';
 }
 
 export function compilaMessaggioPresentazione(item) {
@@ -327,7 +331,7 @@ export function compilaMessaggioPresentazione(item) {
   let tpl = DEFAULT_TEMPLATE_PRESENTAZIONE_WA;
   try {
     ytUrl = localStorage.getItem('GIANCANI_YT_URL') || DEFAULT_YT_PRESENTAZIONE;
-    tpl = localStorage.getItem('GIANCANI_MSG_PRESENTAZIONE') || DEFAULT_TEMPLATE_PRESENTAZIONE_WA;
+    tpl = localStorage.getItem('GIANCANI_MSG_PRESENTAZIONE_V2') || DEFAULT_TEMPLATE_PRESENTAZIONE_WA;
   } catch {}
   const nome = (item.nome_privato && item.nome_privato !== 'Proprietario Privato') ? item.nome_privato : 'proprietario';
   const salutoOrario = getSalutoOrario();

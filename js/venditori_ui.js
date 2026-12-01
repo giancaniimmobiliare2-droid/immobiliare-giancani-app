@@ -1,14 +1,30 @@
 import { state, uiHooks, $, $$, showToast, escapeHtml } from './app_core.js';
 import { forzaBrandingChiusura, normalizzaMetriQuadriStr, estraiTipoImmobileDaNomeCartella, TIPO_IMMOBILE_LIST } from './generator_engine.js';
 import {
-  WEBHOOK_CACCIATORI, DEFAULT_YT_PRESENTAZIONE, DEFAULT_TEMPLATE_PRESENTAZIONE_WA,
+  WEBHOOK_CACCIATORI, DEFAULT_YT_PRESENTAZIONE, DEFAULT_TEMPLATE_PRESENTAZIONE_WA, TEMPLATES_BREVI_WA,
   INDICE_PORTALI_MINORI, caricaMemoria30Giorni, getStatoMemoriaItem, getStatoScaduto15gg,
-  registraInvioInMemoria30Giorni, sbloccaContattoMemoria, sincronizzaMemoriaCloud,
+  registraInvioInMemoria30Giorni, sbloccaContattoMemoria, sincronizzaMemoriaCloud, normalizzaTelefonoChiave,
   caricaVisti, segnaComeVistoStorage, rimuoviDaVistiStorage,
   promuoviSospettoAVeroPrivatoStorage, segnaComeAgenziaStorage,
   getIndiceOrdineComune, compilaMessaggioPresentazione, loadCacciatoriDataset,
   aggiungiVenditoreCustom, parseMqNumerico
 } from './crm_venditori_acquirenti.js';
+
+const contactNameCache = new Map();
+
+function getNomeRubricaTelefono(tel) {
+  const key = normalizzaTelefonoChiave(tel || '');
+  if (!key || key.length < 7) return '';
+  if (contactNameCache.has(key)) return contactNameCache.get(key);
+  let found = '';
+  try {
+    if (window.GiancaniNative && typeof window.GiancaniNative.lookupContactNameByPhone === 'function') {
+      found = String(window.GiancaniNative.lookupContactNameByPhone(String(tel || '')) || '').trim();
+    }
+  } catch {}
+  contactNameCache.set(key, found);
+  return found;
+}
 
 const goStep = (n) => uiHooks.goStep(n);
 const aggiornaGlobalKpiStrip = () => uiHooks.aggiornaGlobalKpiStrip();
@@ -106,6 +122,7 @@ function renderCardVenditoreHtml(it, mode, mem) {
   const badgeText = isAgenzia ? `🏢 ${(it.nome_agenzia || 'Agenzia').slice(0, 22)}` : (isSospetto ? '🕵️ Sospetto Agenzia' : `👤 ${(it.nome_privato || 'Privato').slice(0, 22)}`);
   const hasWa = Boolean(it.telefono && it.telefono.trim().length >= 8);
   const hasEm = Boolean(it.email_contatto && it.email_contatto.includes('@'));
+  const nomeRubrica = hasWa ? getNomeRubricaTelefono(it.telefono) : '';
   let sitoFonte = it.portale || it.fonte || '';
   if (!sitoFonte && it.url) {
     try { sitoFonte = new URL(it.url).hostname.replace(/^www\./i, ''); } catch { sitoFonte = 'Web'; }
@@ -136,6 +153,7 @@ function renderCardVenditoreHtml(it, mode, mem) {
             <span class="crm-tag">📐 ${escapeHtml(normalizzaMetriQuadriStr(it.superficie))}</span>
             <span class="crm-tag">🏠 ${escapeHtml(it.tipologia || 'Immobile')}</span>
             ${hasWa ? `<span class="crm-tag" style="${statoMem ? 'color:#14532d; background:#cbd5c0; border-color:#6b8e78; opacity:0.65; font-weight:700;' : 'color:#047857; background:#ecfdf5; border-color:#6ee7b7; font-weight:800;'}">📞 ${escapeHtml(it.telefono)}</span>` : ''}
+            ${nomeRubrica ? `<span class="crm-tag" style="background:#fef3c7; color:#92400e; border-color:#f59e0b; font-weight:900;">📒 In Rubrica: ${escapeHtml(nomeRubrica)}</span>` : ''}
           </div>
           ${(it.ha_ribasso || it.ribasso_importo < 0) ? `<div class="info-banner" style="border-color:#fb7185; margin:4px 0;">📉 Ribasso: ${it.ribasso_importo} € (${it.ribasso_percentuale}%)</div>` : ''}
           ${isSospetto && it.motivo_sospetto ? `<div class="info-banner gold-banner" style="margin:4px 0;">⚠️ ${escapeHtml(it.motivo_sospetto)}</div>` : ''}
@@ -260,6 +278,9 @@ function renderVenditoriAll() {
   if ($('#lblVndCountAll')) $('#lblVndCountAll').textContent = String(privatiAll.length);
 
   renderSwipeDeckVenditori(privVisibili, agenzieVisibili, mem);
+  if ($('#btnVndAskRubrica') && window.GiancaniNative && typeof window.GiancaniNative.hasContactsPermission === 'function') {
+    $('#btnVndAskRubrica').style.display = window.GiancaniNative.hasContactsPermission() ? 'none' : 'inline-flex';
+  }
   aggiornaGlobalKpiStrip();
 
   const emailReady = privatiAll.filter((x) => x.email_contatto && x.email_contatto.includes('@') && !getStatoMemoriaItem(x, mem));
@@ -402,6 +423,7 @@ function renderSwipeDeckVenditori(privList, agenzieList, mem) {
   const cur = list[state.vndSwipeIdx];
   const hasWa = Boolean(cur.telefono && cur.telefono.trim().length >= 8);
   const hasEm = Boolean(cur.email_contatto && cur.email_contatto.includes('@'));
+  const nomeRubrica = hasWa ? getNomeRubricaTelefono(cur.telefono) : '';
   const mqFmt = normalizzaMetriQuadriStr(cur.superficie || '120');
   const titleMain = `${cur.tipologia || 'Immobile'} ${mqFmt}${cur.comune ? ` - ${cur.comune}` : ''}`;
   let sitoFonte = cur.portale || cur.fonte || '';
@@ -414,15 +436,18 @@ function renderSwipeDeckVenditori(privList, agenzieList, mem) {
 
   deckWrap.innerHTML = `
     <div class="swipe-deck-wrap">
-      <div class="swipe-pill-top">
-        <span>${isAgenzie ? '🏢 Agenzie Concorrenti' : 'Nuovi Privati'} • ${list.length} da vedere</span>
-        <span class="swipe-pill-badge">${list.length}</span>
+      <div style="display:flex; align-items:center; justify-content:center; gap:8px; flex-wrap:wrap; width:100%;">
+        <div class="swipe-pill-top">
+          <span>${isAgenzie ? '🏢 Agenzie Concorrenti' : 'Nuovi Privati'} • ${list.length} da vedere</span>
+          <span class="swipe-pill-badge">${list.length}</span>
+        </div>
+        ${!isAgenzie ? `<button type="button" id="btnSwipeMarkAllSeen" class="btn btn-outline btn-sm" style="width:auto; border-radius:999px;">✅ Segna tutti visti</button>` : ''}
       </div>
 
       <article class="swipe-deck-card" id="swipeActiveCard">
         <div class="swipe-deck-hero">
           <img src="${escapeHtml(cur.foto_url || './assets/icon-192.png')}" alt="${escapeHtml(titleMain)}" onerror="this.src='./assets/icon-192.png'">
-          <span class="crm-badge-top ${isAgenzie ? 'agenzia' : ''}">${isAgenzie ? escapeHtml(cur.nome_agenzia || 'Agenzia') : escapeHtml(cur.nome_privato || 'Privato')}</span>
+          <span class="crm-badge-top ${isAgenzie ? 'agenzia' : ''}">${isAgenzie ? escapeHtml(cur.nome_agenzia || 'Agenzia') : escapeHtml(nomeRubrica || cur.nome_privato || 'Privato')}</span>
           <div style="position:absolute; top:8px; right:8px; background:rgba(255,255,255,0.94); border:1px solid #cbd5e1; border-radius:999px; padding:3px 9px; font-size:11px; font-weight:800; color:#0369a1;">
             ${state.vndSwipeIdx + 1}/${list.length} • ${escapeHtml(sitoFonte)}
           </div>
@@ -431,6 +456,7 @@ function renderSwipeDeckVenditori(privList, agenzieList, mem) {
         <div class="swipe-deck-body">
           <div class="swipe-deck-title">${escapeHtml(titleMain)}</div>
           <div class="swipe-deck-price">${escapeHtml(cur.prezzo || 'Trattativa Riservata')}</div>
+          ${nomeRubrica ? `<div style="margin-top:6px; display:inline-flex; align-items:center; gap:6px; background:#fef3c7; color:#92400e; border:1.5px solid #f59e0b; padding:5px 12px; border-radius:999px; font-size:12.5px; font-weight:900;">📒 Già in Rubrica: ${escapeHtml(nomeRubrica)}</div>` : ''}
           <div class="swipe-deck-meta">
             ${cur.via_zona ? `<span class="crm-tag">📍 ${escapeHtml(cur.via_zona)}</span>` : ''}
             ${hasWa ? `<span class="crm-tag" style="background:#ecfdf5; color:#047857; border-color:#6ee7b7; font-weight:800;">📞 ${escapeHtml(cur.telefono)}</span>` : ''}
@@ -484,6 +510,15 @@ function renderSwipeDeckVenditori(privList, agenzieList, mem) {
       } else {
         avviaWhatsAppVenditore(cur);
       }
+    };
+  }
+  if ($('#btnSwipeMarkAllSeen')) {
+    $('#btnSwipeMarkAllSeen').onclick = () => {
+      if (!confirm(`Segnare tutti i ${list.length} annunci come visti e azzerare le notifiche?`)) return;
+      list.forEach((x) => segnaComeVistoStorage(x.id));
+      state.vndLastVistoUndoId = null;
+      showToast('✅ Tutti gli annunci segnati visti! Badge e notifiche azzerati.');
+      renderVenditoriAll();
     };
   }
   if ($('#btnSwipeSkip')) {
@@ -585,20 +620,43 @@ export function bindVenditoriEvents() {
       showToast('✅ Memoria 30 giorni sincronizzata dal Cloud!');
     } catch { showToast('ℹ️ Memoria locale sul dispositivo attiva.'); }
   };
+  if ($('#btnVndAskRubrica')) {
+    $('#btnVndAskRubrica').onclick = () => {
+      try { window.GiancaniNative?.askContactsPermission?.(); } catch {}
+      setTimeout(() => {
+        contactNameCache.clear();
+        renderVenditoriAll();
+      }, 1500);
+    };
+  }
   $('#btnVndOpenCfgMsg').onclick = () => {
     const box = $('#vndConfigMsgBox');
     const show = box.style.display === 'none';
     box.style.display = show ? 'block' : 'none';
     if (show) {
       $('#cfgYoutubeUrl').value = localStorage.getItem('GIANCANI_YT_URL') || DEFAULT_YT_PRESENTAZIONE;
-      $('#cfgMessaggioWa').value = localStorage.getItem('GIANCANI_MSG_PRESENTAZIONE') || DEFAULT_TEMPLATE_PRESENTAZIONE_WA;
+      $('#cfgMessaggioWa').value = localStorage.getItem('GIANCANI_MSG_PRESENTAZIONE_V2') || DEFAULT_TEMPLATE_PRESENTAZIONE_WA;
     }
   };
+  $$('[data-msg-preset]').forEach((b) => {
+    b.onclick = () => {
+      const k = b.dataset.msgPreset || 'v1';
+      $$('[data-msg-preset]').forEach((x) => {
+        x.classList.toggle('btn-gold', x.dataset.msgPreset === k);
+        x.classList.toggle('btn-outline', x.dataset.msgPreset !== k);
+      });
+      const tpl = TEMPLATES_BREVI_WA[k] || DEFAULT_TEMPLATE_PRESENTAZIONE_WA;
+      $('#cfgMessaggioWa').value = tpl;
+      localStorage.setItem('GIANCANI_MSG_PRESENTAZIONE_V2', tpl);
+      renderVenditoriAll();
+      showToast(`✅ Attivato messaggio breve variante ${k.toUpperCase()}!`);
+    };
+  });
   $('#btnCfgSavePresentazione').onclick = () => {
     const yt = $('#cfgYoutubeUrl').value.trim() || DEFAULT_YT_PRESENTAZIONE;
     const msg = forzaBrandingChiusura($('#cfgMessaggioWa').value.trim() || DEFAULT_TEMPLATE_PRESENTAZIONE_WA);
     localStorage.setItem('GIANCANI_YT_URL', yt);
-    localStorage.setItem('GIANCANI_MSG_PRESENTAZIONE', msg);
+    localStorage.setItem('GIANCANI_MSG_PRESENTAZIONE_V2', msg);
     $('#vndConfigMsgBox').style.display = 'none';
     renderVenditoriAll();
     showToast('💾 Messaggio presentazione salvato!');
@@ -606,6 +664,7 @@ export function bindVenditoriEvents() {
   $('#btnCfgResetPresentazione').onclick = () => {
     $('#cfgYoutubeUrl').value = DEFAULT_YT_PRESENTAZIONE;
     $('#cfgMessaggioWa').value = DEFAULT_TEMPLATE_PRESENTAZIONE_WA;
+    localStorage.setItem('GIANCANI_MSG_PRESENTAZIONE_V2', DEFAULT_TEMPLATE_PRESENTAZIONE_WA);
   };
   $('#btnAddManualVendor').onclick = () => {
     const nuovo = aggiungiVenditoreCustom({

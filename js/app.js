@@ -54,13 +54,15 @@ function aggiornaGlobalKpiStrip() {
   const visti = caricaVisti();
   const hasRecapito = (x) => Boolean((x.telefono && String(x.telefono).replace(/\D/g, '').length >= 8) || (x.email_contatto && String(x.email_contatto).includes('@')));
   const nonVistiAnnunci = state.cacciatoriList.filter(
-    (x) => (x.cat === 'privato' || x.cat === 'sospetto_agenzia') && hasRecapito(x) && !visti.includes(x.id) && !getStatoMemoriaItem(x, mem)
+    (x) => x.cat === 'privato' && hasRecapito(x) && !visti.includes(x.id) && !getStatoMemoriaItem(x, mem)
   ).length;
   const readyVnd = state.cacciatoriList.filter((x) => x.cat === 'privato' && (x.telefono || x.email_contatto)).length;
   const acqCount = state.acquirenti.length;
   const insCount = state.sheetImmobili.length || state.archivio.length;
   const clipCount = state.timelineClips.length;
-  const graficheCount = Math.max(0, state.grafiche0840Count || 0);
+  const todayStr = new Date().toISOString().slice(0, 10);
+  const graficheVisteOggi = localStorage.getItem('GIANCANI_GRAFICHE_SEEN_DAY') === todayStr;
+  const graficheCount = graficheVisteOggi ? 0 : Math.max(0, state.grafiche0840Count || 0);
 
   if ($('#kpiStripVenditori')) $('#kpiStripVenditori').textContent = String(nonVistiAnnunci);
   if ($('#kpiStripAcquirenti')) $('#kpiStripAcquirenti').textContent = String(acqCount);
@@ -112,7 +114,10 @@ function goStep(n) {
   $$('[data-drawer-step]').forEach((el) => el.classList.toggle('active', Number(el.dataset.drawerStep) === n));
   if ($('#lblCurrentAreaTop')) $('#lblCurrentAreaTop').textContent = STEP_AREA_TITLES[n] || STEP_AREA_TITLES[0];
 
-  if (n === 1) renderVenditoriAll();
+  if (n === 1) {
+    renderVenditoriAll();
+    try { window.GiancaniNative?.clearSeenNotification?.('novita'); } catch {}
+  }
   if (n === 2) renderAcquirentiAll();
   if (n === 3) {
     if (!state.driveLoaded) caricaCartelleDrive();

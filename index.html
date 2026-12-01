@@ -214,6 +214,7 @@
           <h2 style="margin:0;">📢 Annunci Privati &amp; Agenzie</h2>
           <div style="display:flex; gap:6px; flex-wrap:wrap;">
             <button id="btnVndToggleViewMode" type="button" class="btn btn-gold btn-sm" style="width:auto;">📋 Vista Lista &amp; Filtri</button>
+            <button id="btnVndAskRubrica" type="button" class="btn btn-outline btn-sm" style="display:none;">📒 Rubrica</button>
             <button id="btnVndSyncCloud" type="button" class="btn btn-cyan btn-sm">☁️ Sync</button>
             <button id="btnVndOpenCfgMsg" type="button" class="btn btn-outline btn-sm">💬 Msg</button>
           </div>
@@ -234,9 +235,15 @@
 
         <!-- Configurazione Messaggio & Video YT (collassabile) -->
         <div id="vndConfigMsgBox" style="display:none; background:#fffbeb; border:1px solid #fde68a; border-radius:12px; padding:12px; margin-top:10px;">
+          <label style="margin-top:0;">✨ Scegli Modello Veloce con Emoticon</label>
+          <div style="display:flex; gap:6px; flex-wrap:wrap; margin-bottom:8px;">
+            <button type="button" class="btn btn-gold btn-sm" data-msg-preset="v1">1️⃣ Diretto &amp; Completo</button>
+            <button type="button" class="btn btn-outline btn-sm" data-msg-preset="v2">2️⃣ Ultra-Veloce</button>
+            <button type="button" class="btn btn-outline btn-sm" data-msg-preset="v3">3️⃣ Con Comune &amp; Metri Quadri</button>
+          </div>
           <label style="margin-top:0;">🎥 Link Video YouTube Presentazione Antonio Giancani</label>
           <input id="cfgYoutubeUrl" type="text" placeholder="https://www.youtube.com/watch?v=...">
-          <label>💬 Messaggio WhatsApp / Email (Variabili: {{NOME}}, {{COMUNE}}, {{VIA_ZONA}}, {{METRI_QUADRI}}, {{PREZZO}}, {{LINK_YOUTUBE}})</label>
+          <label>💬 Messaggio WhatsApp / Email (Variabili: {{SALUTO_ORARIO}}, {{NOME}}, {{COMUNE}}, {{METRI_QUADRI}}, {{PREZZO}})</label>
           <textarea id="cfgMessaggioWa" style="min-height:110px;"></textarea>
           <div class="row-actions">
             <button id="btnCfgSavePresentazione" type="button" class="btn btn-gold" style="flex:2;">💾 Salva Messaggio in Memoria</button>

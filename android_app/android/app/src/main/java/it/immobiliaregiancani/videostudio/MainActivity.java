@@ -10,9 +10,11 @@ import android.content.ClipboardManager;
 import android.content.Context;
 import android.content.Intent;
 import android.content.pm.PackageManager;
+import android.database.Cursor;
 import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
+import android.provider.ContactsContract;
 import android.util.Base64;
 import android.webkit.JavascriptInterface;
 import android.widget.Toast;
@@ -23,18 +25,20 @@ import androidx.core.content.FileProvider;
 import com.getcapacitor.BridgeActivity;
 import java.io.File;
 import java.io.FileOutputStream;
+import java.util.ArrayList;
 import java.util.Calendar;
+import java.util.List;
 
 public class MainActivity extends BridgeActivity {
     private static final String CHANNEL_BADGE = "annunci_badge_channel";
     private static final int NOTIF_ID_BADGE = 9001;
-    private static final int REQ_POST_NOTIF = 1001;
+    private static final int REQ_PERMISSIONS = 1001;
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
 
-        requestNotificationPermissionIfNeeded();
+        requestAppPermissionsIfNeeded();
         createNotificationChannels();
         scheduleDailyNovitaAlarm(8, 40);
 
@@ -43,16 +47,20 @@ public class MainActivity extends BridgeActivity {
         }
     }
 
-    private void requestNotificationPermissionIfNeeded() {
+    private void requestAppPermissionsIfNeeded() {
+        List<String> needed = new ArrayList<>();
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
             if (ContextCompat.checkSelfPermission(this, Manifest.permission.POST_NOTIFICATIONS)
                     != PackageManager.PERMISSION_GRANTED) {
-                ActivityCompat.requestPermissions(
-                    this,
-                    new String[]{Manifest.permission.POST_NOTIFICATIONS},
-                    REQ_POST_NOTIF
-                );
+                needed.add(Manifest.permission.POST_NOTIFICATIONS);
             }
+        }
+        if (ContextCompat.checkSelfPermission(this, Manifest.permission.READ_CONTACTS)
+                != PackageManager.PERMISSION_GRANTED) {
+            needed.add(Manifest.permission.READ_CONTACTS);
+        }
+        if (!needed.isEmpty()) {
+            ActivityCompat.requestPermissions(this, needed.toArray(new String[0]), REQ_PERMISSIONS);
         }
     }
 
@@ -117,6 +125,7 @@ public class MainActivity extends BridgeActivity {
 
             if (count <= 0) {
                 nm.cancel(NOTIF_ID_BADGE);
+                nm.cancelAll();
                 return;
             }
 
@@ -140,6 +149,60 @@ public class MainActivity extends BridgeActivity {
                 .setContentIntent(pi);
 
             nm.notify(NOTIF_ID_BADGE, builder.build());
+        }
+
+        @JavascriptInterface
+        public void clearSeenNotification(String type) {
+            NotificationManager nm = (NotificationManager) getSystemService(Context.NOTIFICATION_SERVICE);
+            if (nm == null) return;
+            if ("novita".equals(type)) {
+                nm.cancel(DailyNovitaReceiver.NOTIF_ID_NOVITA);
+            } else {
+                nm.cancel(NOTIF_ID_BADGE);
+                nm.cancelAll();
+            }
+        }
+
+        @JavascriptInterface
+        public boolean hasContactsPermission() {
+            return ContextCompat.checkSelfPermission(MainActivity.this, Manifest.permission.READ_CONTACTS)
+                == PackageManager.PERMISSION_GRANTED;
+        }
+
+        @JavascriptInterface
+        public void askContactsPermission() {
+            runOnUiThread(() -> ActivityCompat.requestPermissions(
+                MainActivity.this,
+                new String[]{Manifest.permission.READ_CONTACTS},
+                REQ_PERMISSIONS
+            ));
+        }
+
+        @JavascriptInterface
+        public String lookupContactNameByPhone(String phone) {
+            if (phone == null || phone.trim().isEmpty()) return "";
+            if (ContextCompat.checkSelfPermission(MainActivity.this, Manifest.permission.READ_CONTACTS)
+                    != PackageManager.PERMISSION_GRANTED) {
+                return "";
+            }
+            try {
+                Uri uri = Uri.withAppendedPath(
+                    ContactsContract.PhoneLookup.CONTENT_FILTER_URI,
+                    Uri.encode(phone.trim())
+                );
+                try (Cursor cursor = getContentResolver().query(
+                        uri,
+                        new String[]{ContactsContract.PhoneLookup.DISPLAY_NAME},
+                        null,
+                        null,
+                        null)) {
+                    if (cursor != null && cursor.moveToFirst()) {
+                        String name = cursor.getString(0);
+                        return name != null ? name : "";
+                    }
+                }
+            } catch (Exception ignored) {}
+            return "";
         }
 
         @JavascriptInterface

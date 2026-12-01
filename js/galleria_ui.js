@@ -25,6 +25,13 @@ function selezionaInsSubTab(sub) {
   if ($('#insPanelGalleria')) $('#insPanelGalleria').style.display = sub === 'galleria' ? 'block' : 'none';
   if ($('#insPanelCartelle')) $('#insPanelCartelle').style.display = sub === 'cartelle' ? 'block' : 'none';
   if ($('#insPanelStorieDrive')) $('#insPanelStorieDrive').style.display = sub === 'storie' ? 'block' : 'none';
+  if (sub === 'grafiche0840') {
+    try {
+      localStorage.setItem('GIANCANI_GRAFICHE_SEEN_DAY', new Date().toISOString().slice(0, 10));
+      window.GiancaniNative?.clearSeenNotification?.('novita');
+      aggiornaGlobalKpiStrip();
+    } catch {}
+  }
   if (sub === 'storie') {
     caricaBasiMusicaliGalleriaDrive();
     popolaStorieDriveGalleriaUI();

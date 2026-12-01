@@ -525,12 +525,12 @@
         </div>
       </div>
 
-      <!-- SUB 0 (OPZIONE 1): GRAFICHE DEL GIORNO 08:40 CON BARRA DOWNLOAD & VELOCITA' -->
+      <!-- SUB 0 (OPZIONE 1): GRAFICHE DEL GIORNO 08:40 CON STORIE DIRETTE & BOT CANALI -->
       <div id="insPanelGrafiche0840" style="display:none;">
         <div class="card">
           <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; flex-wrap:wrap;">
             <div>
-              <h2 style="margin:0;">🎨 Grafiche Social Pronte (Ore 08:40)</h2>
+              <h2 style="margin:0;">🎨 Grafiche Social 9:16 (Ore 08:40)</h2>
               <div id="grafichePaletteLabel" class="muted" style="margin-top:2px;">🎨 Palette giornaliera automatica • Testi da Colonna F</div>
             </div>
             <div style="display:flex; gap:6px; align-items:center; flex-wrap:wrap;">
@@ -541,6 +541,42 @@
                 <option value="luxury_glass">✨ Luxury Glass</option>
               </select>
               <button id="btnRefreshGrafiche0840" type="button" class="btn btn-gold btn-sm">🔄 Aggiorna</button>
+            </div>
+          </div>
+
+          <!-- GUIDA RAPIDA IN 3 PASSI -->
+          <div class="info-banner gold-banner" style="margin-top:10px; font-size:12px; line-height:1.45;">
+            <strong>💡 Come funziona:</strong><br>
+            1️⃣ L'app prende le <strong>foto reali dei tuoi immobili</strong> da Drive/Sheet e crea le Storie 9:16 coi colori del giorno.<br>
+            2️⃣ Sotto ogni grafica tocca <strong>📘 Storia FB</strong>, <strong>📸 Storia IG</strong>, <strong>💬 Stato WA</strong> o <strong>🎵 TikTok</strong> per aprire subito la Storia pronta.<br>
+            3️⃣ Premi il tasto <strong>🤖 Bot Canali</strong> per inviare subito su <strong>Telegram</strong> e sul tuo <strong>Canale WhatsApp</strong>!
+          </div>
+
+          <!-- AZIONI RAPIDE BOT + FOTO TELEFONO + CONFIGURAZIONE CANALI -->
+          <div class="row-actions" style="margin-top:10px;">
+            <button id="btnBotSendAllGrafiche" type="button" class="btn-bot-channels" style="flex:2;">🤖 BOT: INVIA TUTTE SU CANALI TELEGRAM &amp; WHATSAPP</button>
+            <button id="btnToggleBotChannelsCfg" type="button" class="btn btn-outline btn-sm" style="flex:1;">⚙️ Canali Bot</button>
+          </div>
+
+          <label class="upload-box" style="margin-top:8px; padding:10px;">
+            <strong>📸 Oppure crea una Grafica 9:16 al volo da una foto del telefono</strong>
+            <span class="muted">Scegli una foto dal rullino: applica logo, metri quadri e Colonna F in 1 secondo</span>
+            <input id="inpQuickCustomGraficaFoto" type="file" accept="image/*">
+          </label>
+
+          <!-- PANNELLO CONFIGURAZIONE CANALI BOT TELEGRAM & WHATSAPP -->
+          <div id="graficheBotCfgBox" style="display:none; background:#f8fafc; border:1.5px solid #cbd5e1; border-radius:14px; padding:12px; margin-top:10px;">
+            <strong style="font-size:13px; color:#0f172a;">⚙️ Configura Canali Bot (Telegram &amp; WhatsApp)</strong>
+            <label>📢 Canale/i o Chat ID Telegram (separati da virgola, es. <code>1723292483, @tuocanale</code>)</label>
+            <input id="inpBotTgChats" type="text" placeholder="1723292483, @immobiliaregiancani">
+            <label>🔑 Token Bot Telegram</label>
+            <input id="inpBotTgToken" type="text" placeholder="Token del tuo Bot Telegram">
+            <label>💬 Link del tuo Canale WhatsApp (opzionale)</label>
+            <input id="inpBotWaChannelUrl" type="text" placeholder="https://whatsapp.com/channel/...">
+            <label>🔗 Webhook Bot WhatsApp Automatico (opzionale, es. Whapi / Make)</label>
+            <input id="inpBotWaWebhook" type="text" placeholder="https://... (lascia vuoto per invio rapido su WhatsApp)">
+            <div class="row-actions" style="margin-top:10px;">
+              <button id="btnSaveBotChannelsCfg" type="button" class="btn btn-emerald" style="width:100%;">💾 Salva Configurazione Canali Bot</button>
             </div>
           </div>
 
@@ -557,6 +593,7 @@
             <div id="graficheDownloadStatus" class="progress-label">Tocca Aggiorna per scaricare le grafiche del giorno.</div>
           </div>
 
+          <div id="graficheBotStatusBanner" class="info-banner" style="display:none; margin-top:8px;"></div>
           <div id="grafiche0840Grid" class="grafiche-grid"></div>
         </div>
       </div>

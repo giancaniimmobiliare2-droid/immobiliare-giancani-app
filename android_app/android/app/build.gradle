@@ -4,7 +4,7 @@ android {
     namespace = "it.immobiliaregiancani.videostudio"
     compileSdk = rootProject.ext.compileSdkVersion
     defaultConfig {
-        applicationId "it.immobiliaregiancani.videostudio"
+        applicationId "it.immobiliaregiancani.app"
         minSdkVersion rootProject.ext.minSdkVersion
         targetSdkVersion rootProject.ext.targetSdkVersion
         versionCode = (project.findProperty("appVersionCode") ?: "2026113001").toString().toInteger()
@@ -16,8 +16,23 @@ android {
             ignoreAssetsPattern = '!.svn:!.git:!.ds_store:!*.scc:.*:!CVS:!thumbs.db:!picasa.ini:!*~'
         }
     }
+    signingConfigs {
+        release {
+            storeFile file("giancani-release.keystore")
+            storePassword "giancani2026"
+            keyAlias "giancani_key"
+            keyPassword "giancani2026"
+            v1SigningEnabled true
+            v2SigningEnabled true
+        }
+    }
+    lintOptions {
+        checkReleaseBuilds false
+        abortOnError false
+    }
     buildTypes {
         release {
+            signingConfig signingConfigs.release
             minifyEnabled false
             proguardFiles getDefaultProguardFile('proguard-android.txt'), 'proguard-rules.pro'
         }

@@ -13,25 +13,26 @@
 <body>
   <header>
     <div class="brand">
+      <button id="btnBackHomeTile" type="button" class="btn btn-gold btn-sm" style="display:none; width:auto; padding:8px 10px;" title="Torna al Cruscotto 6 Piastrelle">⬅️ Home</button>
       <button id="btnOpenDrawer" type="button" class="hamburger-btn" title="Apri Menu Laterale" aria-label="Menu Laterale">
         <span></span><span></span><span></span>
       </button>
-      <img id="imgLogoHeader" src="./assets/logo_default.png" alt="Logo Immobiliare Giancani Scontornato" style="cursor:pointer;" title="Torna alla Home Aree">
+      <img id="imgLogoHeader" src="./assets/logo_default.png" alt="Logo Immobiliare Giancani Scontornato" style="cursor:pointer;" title="Torna alla Home">
       <div style="min-width:0; cursor:pointer;" id="brandHomeClick">
-        <div class="brand-title">Immobiliare Giancani App</div>
-        <div class="brand-sub" id="lblCurrentAreaTop">🏠 Home Aree • Hub Agenzia</div>
+        <div class="brand-title">Immobiliare Giancani</div>
+        <div class="brand-sub" id="lblCurrentAreaTop">🏠 Home • 6 Aree Rapide</div>
       </div>
     </div>
     <div class="header-actions">
-      <button id="btnGoHomeTop" type="button" class="btn btn-gold btn-sm" style="width:auto;" title="Torna alla Home con le Aree">🏠 Home</button>
-      <button id="btnOpenTutorialTop" type="button" class="btn btn-outline btn-sm" style="width:auto;" title="Apri Tutorial & Guida App">📖 Guida</button>
+      <button id="btnGoHomeTop" type="button" style="display:none;">🏠</button>
+      <button id="btnOpenTutorialTop" type="button" style="display:none;">📖</button>
       <button id="btnInstallPwa" class="btn btn-emerald btn-sm" style="display:none;">📲 App</button>
-      <button id="btnGlobalSync" type="button" class="btn btn-cyan btn-sm" title="Sincronizza Cloud 30gg, Drive & Sheet">🔄 Sync</button>
-      <label class="btn btn-outline btn-sm" style="margin:0;" title="Carica Logo Scontornato">
+      <button id="btnGlobalSync" type="button" class="btn btn-cyan btn-sm" title="Sincronizza Cloud, Drive & Sheet">🔄 Sync</button>
+      <label class="btn btn-outline btn-sm" style="display:none; margin:0;" title="Carica Logo Scontornato">
         🖼️
         <input id="inpLogoFile" type="file" accept="image/*" style="display:none;">
       </label>
-      <button id="btnOpenSettings" type="button" class="btn btn-outline btn-sm">⚙️</button>
+      <button id="btnOpenSettings" type="button" class="btn btn-outline btn-sm" title="Impostazioni">⚙️</button>
     </div>
   </header>
 
@@ -139,254 +140,100 @@
     </div>
   </aside>
 
-  <!-- STRISCIA RAPIDA CONTATORI & PONTI -->
-  <div class="agency-kpi-strip">
+  <!-- STRISCIA RAPIDA CONTATORI (NASCOSTA MA MANTENUTA PER COMPATIBILITA' SCRIPT) -->
+  <div class="agency-kpi-strip" style="display:none;">
     <button type="button" class="agency-kpi-pill" data-jump-step="0">🏠 <strong>Home Aree</strong></button>
     <button type="button" class="agency-kpi-pill" data-jump-step="1">🏷️ Venditori: <strong id="kpiStripVenditori">0</strong></button>
     <button type="button" class="agency-kpi-pill" data-jump-step="2">🤝 Acquirenti: <strong id="kpiStripAcquirenti">0</strong></button>
     <button type="button" class="agency-kpi-pill" data-jump-step="3">🖼️ Galleria &amp; Foto: <strong id="kpiStripInserzioni">0</strong></button>
     <button type="button" class="agency-kpi-pill" data-jump-step="4">🎬 Studio Video: <strong id="kpiStripClip">0</strong> clip</button>
     <button type="button" class="agency-kpi-pill" data-jump-step="5">📺 Regia Live 24H</button>
-    <button type="button" class="agency-kpi-pill" id="btnKpiTutorial" style="background:#fef3c7; border-color:#f59e0b; color:#92400e;">📖 <strong>Tutorial</strong></button>
+    <button type="button" class="agency-kpi-pill" id="btnKpiTutorial">📖 <strong>Tutorial</strong></button>
   </div>
 
   <main>
     <!-- ════════════════════════════════════════════════════════════════════════
-         STEP 0: HOME A AREE CON IMMAGINI ILLUSTRATIVE (COLORI CHIARI)
+         STEP 0: MENU PRINCIPALE OPZIONE 3 — CRUSCOTTO A 6 PIASTRELLE GRANDI
          ════════════════════════════════════════════════════════════════════════ -->
     <section class="step-panel active" data-step="0" id="tab-home-aree">
-      <div class="home-welcome-banner">
-        <div>
-          <span class="home-eyebrow">✨ ECOSISTEMA UNIFICATO • TEMA CHIARO</span>
-          <h1>Scegli l'Area Operativa</h1>
-          <p>Tocca una delle aree fotografiche qui sotto oppure usa il menu <strong>☰ Hamburger</strong> in alto a sinistra per passare subito a Venditori, Acquirenti, Inserzioni Drive o Studio Video.</p>
-        </div>
+      <div class="six-tiles-header">
+        <h1>Immobiliare Giancani</h1>
+        <p>Scegli cosa fare in un tocco • Tutte le funzioni dell'agenzia</p>
       </div>
 
-      <!-- 4 GRANDI CARD PRINCIPALI DI PARI LIVELLO: VENDITORI, ACQUIRENTI, GALLERIA & FOTO (GENERATOR DARIA), STUDIO VIDEO -->
-      <div class="home-primary-areas-grid">
-        <!-- 1. AREA VENDITORI -->
-        <article class="area-photo-card area-venditori-card" data-jump-step="1">
-          <div class="area-photo-visual">
-            <svg viewBox="0 0 420 200" xmlns="http://www.w3.org/2000/svg" class="area-illustration-svg" aria-hidden="true">
-              <defs>
-                <linearGradient id="skyVnd" x1="0" y1="0" x2="1" y2="1">
-                  <stop offset="0%" stop-color="#bae6fd"/>
-                  <stop offset="100%" stop-color="#fef3c7"/>
-                </linearGradient>
-                <linearGradient id="poolVnd" x1="0" y1="0" x2="1" y2="0">
-                  <stop offset="0%" stop-color="#38bdf8"/>
-                  <stop offset="100%" stop-color="#0284c7"/>
-                </linearGradient>
-              </defs>
-              <rect width="420" height="200" fill="url(#skyVnd)"/>
-              <circle cx="355" cy="42" r="24" fill="#fbbf24" opacity="0.88"/>
-              <path d="M0 142 Q120 124 240 138 T420 132 L420 200 L0 200 Z" fill="#bbf7d0"/>
-              <rect x="82" y="58" width="256" height="86" rx="8" fill="#ffffff" stroke="#d97706" stroke-width="3"/>
-              <polygon points="68,60 210,18 352,60" fill="#ea580c"/>
-              <rect x="105" y="76" width="54" height="42" rx="5" fill="#e0f2fe" stroke="#0284c7" stroke-width="2"/>
-              <rect x="180" y="74" width="60" height="68" rx="6" fill="#fef3c7" stroke="#b45309" stroke-width="2.5"/>
-              <rect x="260" y="76" width="54" height="42" rx="5" fill="#e0f2fe" stroke="#0284c7" stroke-width="2"/>
-              <rect x="96" y="154" width="228" height="32" rx="14" fill="url(#poolVnd)" stroke="#ffffff" stroke-width="3"/>
-            </svg>
-            <span class="area-floating-badge badge-amber">🏷️ <span id="homeBadgeVenditori">277</span> Privati Pronti</span>
-          </div>
-          <div class="area-photo-body">
-            <div class="area-title-row">
-              <h2>🏷️ Area Venditori &amp; Cacciatori</h2>
-              <span class="area-pill-tag">Memoria 30gg</span>
-            </div>
-            <p class="area-desc">
-              Acquisizione immobili da privati verificati, coda rapida WhatsApp ed Email 1-Click, controllo sospetti agenzie, ribassi di prezzo e 20+ portali minori.
-            </p>
-            <div class="area-quick-subbtns">
-              <button type="button" class="btn btn-gold" data-home-vnd="coda">🚀 Apri Area Venditori (Coda 1-Click)</button>
-              <button type="button" class="btn btn-outline btn-sm" data-home-vnd="privati">👤 Privati</button>
-              <button type="button" class="btn btn-outline btn-sm" data-home-vnd="sospetti">🕵️ Sospetti</button>
-              <button type="button" class="btn btn-outline btn-sm" data-home-vnd="portali">➕ Nuovo</button>
-            </div>
-          </div>
-        </article>
+      <div class="six-tiles-grid">
+        <button type="button" class="home-tile-card" id="tileGrafiche0840" data-tile-step="3" data-tile-sub="grafiche0840">
+          <span class="tile-red-badge" id="tileBadgeGrafiche" style="display:none;">0</span>
+          <div class="tile-icon-wrap">🎨</div>
+          <div class="tile-title">Grafiche 08:40</div>
+          <div class="tile-sub">Pronte per i Social</div>
+        </button>
 
-        <!-- 2. AREA ACQUIRENTI -->
-        <article class="area-photo-card area-acquirenti-card" data-jump-step="2">
-          <div class="area-photo-visual">
-            <svg viewBox="0 0 420 200" xmlns="http://www.w3.org/2000/svg" class="area-illustration-svg" aria-hidden="true">
-              <defs>
-                <linearGradient id="skyAcq" x1="0" y1="0" x2="1" y2="1">
-                  <stop offset="0%" stop-color="#d1fae5"/>
-                  <stop offset="100%" stop-color="#e0f2fe"/>
-                </linearGradient>
-              </defs>
-              <rect width="420" height="200" fill="url(#skyAcq)"/>
-              <rect x="44" y="26" width="332" height="148" rx="16" fill="#ffffff" stroke="#10b981" stroke-width="3"/>
-              <rect x="66" y="46" width="136" height="106" rx="10" fill="#ecfdf5" stroke="#059669" stroke-width="2"/>
-              <path d="M92 98 L134 64 L176 98 L176 138 L92 138 Z" fill="#10b981" opacity="0.22"/>
-              <circle cx="134" cy="102" r="24" fill="#10b981"/>
-              <path d="M123 102 L131 110 L147 93" stroke="#ffffff" stroke-width="4.5" fill="none" stroke-linecap="round"/>
-              <rect x="218" y="48" width="136" height="24" rx="6" fill="#fef3c7" stroke="#d97706" stroke-width="1.5"/>
-              <rect x="218" y="82" width="118" height="16" rx="5" fill="#d1fae5"/>
-              <rect x="218" y="106" width="132" height="16" rx="5" fill="#e0f2fe"/>
-              <rect x="218" y="130" width="96" height="22" rx="7" fill="#10b981"/>
-            </svg>
-            <span class="area-floating-badge badge-emerald">🤝 <span id="homeBadgeAcquirenti">0</span> Richieste Attive</span>
-          </div>
-          <div class="area-photo-body">
-            <div class="area-title-row">
-              <h2>🤝 Area Acquirenti &amp; Smart Match</h2>
-              <span class="area-pill-tag tag-emerald">Incrocio AI</span>
-            </div>
-            <p class="area-desc">
-              Gestione clienti che cercano casa, budget, zona e superficie in <strong>metri quadri</strong>. Incrocio automatico con i Fogli Sheet e i Venditori Privati con invio WhatsApp.
-            </p>
-            <div class="area-quick-subbtns">
-              <button type="button" class="btn btn-emerald" data-home-acq="list" style="width:100%;">🤝 Apri Area Acquirenti &amp; Incroci</button>
-              <button type="button" class="btn btn-outline btn-sm" data-home-acq="new" style="flex:1;">➕ Nuovo Acquirente</button>
-            </div>
-          </div>
-        </article>
+        <button type="button" class="home-tile-card" id="tileNuoviAnnunci" data-tile-step="1" data-tile-sub="privati">
+          <span class="tile-red-badge" id="tileBadgeAnnunci" style="display:none;">0</span>
+          <div class="tile-icon-wrap">📢</div>
+          <div class="tile-title">Nuovi Annunci</div>
+          <div class="tile-sub">Privati &amp; Agenzie</div>
+        </button>
 
-        <!-- 3. AREA GALLERIA & FOTO (GENERATOR.HTML DARIA PER DIRETTA) — IN EGUAL MISURA -->
-        <article class="area-photo-card area-inserzioni-card" data-jump-step="3">
-          <div class="area-photo-visual">
-            <svg viewBox="0 0 420 200" xmlns="http://www.w3.org/2000/svg" class="area-illustration-svg" aria-hidden="true">
-              <defs>
-                <linearGradient id="skyGal" x1="0" y1="0" x2="1" y2="1">
-                  <stop offset="0%" stop-color="#fef3c7"/>
-                  <stop offset="100%" stop-color="#e0f2fe"/>
-                </linearGradient>
-              </defs>
-              <rect width="420" height="200" fill="url(#skyGal)"/>
-              <!-- Fotografia & Camera 360° + Chip Stanze & Colonna F -->
-              <rect x="26" y="24" width="176" height="152" rx="14" fill="#ffffff" stroke="#d97706" stroke-width="3"/>
-              <rect x="38" y="36" width="152" height="96" rx="10" fill="#bae6fd"/>
-              <circle cx="72" cy="62" r="14" fill="#fbbf24"/>
-              <polygon points="42,126 94,78 134,108 158,90 186,126" fill="#10b981"/>
-              <!-- Badge Nadir 360 & Logo -->
-              <circle cx="114" cy="116" r="15" fill="#ffffff" stroke="#d97706" stroke-width="2"/>
-              <text x="114" y="120" text-anchor="middle" font-size="9" font-weight="900" fill="#b45309">360°</text>
-              <rect x="38" y="140" width="152" height="24" rx="6" fill="#fef3c7"/>
-              <!-- Colonna destra: Chip Stanze (Bagno, Cucina, Living) + Descrizione Colonna F + Upload Drive -->
-              <rect x="218" y="24" width="176" height="34" rx="9" fill="#ffffff" stroke="#0284c7" stroke-width="2"/>
-              <rect x="228" y="33" width="66" height="16" rx="8" fill="#e0f2fe"/>
-              <rect x="302" y="33" width="78" height="16" rx="8" fill="#fef3c7"/>
-              <rect x="218" y="68" width="176" height="62" rx="10" fill="#ffffff" stroke="#d97706" stroke-width="2"/>
-              <rect x="230" y="80" width="152" height="10" rx="4" fill="#fde68a"/>
-              <rect x="230" y="96" width="136" height="10" rx="4" fill="#e2e8f0"/>
-              <rect x="230" y="112" width="114" height="10" rx="4" fill="#bbf7d0"/>
-              <rect x="218" y="140" width="176" height="36" rx="10" fill="#d97706"/>
-            </svg>
-            <span class="area-floating-badge badge-amber">🖼️ Studio Galleria &amp; Foto DarIA (<span id="homeBadgeGalleria">0</span>)</span>
-          </div>
-          <div class="area-photo-body">
-            <div class="area-title-row">
-              <h2>🖼️ Area Galleria &amp; Foto (Generator DarIA)</h2>
-              <span class="area-pill-tag">Upload + Colonna F</span>
-            </div>
-            <p class="area-desc">
-              Sistema completo di <strong>Generator.html (DarIA per Diretta)</strong>: caricamento foto/video/360° con descrizione automatica stanze, chip particolari, Scheda Immobile DarIA, Editor Foto/Privacy/Nadir 360°, Sync 1-Tap Cartelle Drive e Galleria AI con switch <em>🟢 In Onda Diretta</em>.
-            </p>
-            <div class="area-quick-subbtns">
-              <button type="button" class="btn btn-gold" data-home-ins="upload" style="width:100%;">📤 Carica Foto con Descrizione &amp; Scheda DarIA</button>
-              <button type="button" class="btn btn-outline btn-sm" data-home-ins="galleria" style="flex:1;">🖼️ Galleria Foto &amp; 360°</button>
-              <button type="button" class="btn btn-outline btn-sm" data-home-ins="cartelle" style="flex:1;">📂 Sync Cartelle Drive</button>
-              <button type="button" class="btn btn-outline btn-sm" data-home-ins="storie" style="flex:1;">🎬 Storie &amp; Basi Drive</button>
-            </div>
-          </div>
-        </article>
+        <button type="button" class="home-tile-card" id="tileCaricaDrive" data-tile-step="3" data-tile-sub="upload">
+          <span class="tile-red-badge tile-amber-badge" id="tileBadgeDriveQueue" style="display:none;">0</span>
+          <div class="tile-icon-wrap">☁️</div>
+          <div class="tile-title">Carica su Drive</div>
+          <div class="tile-sub">Scheda &amp; Velocità Live</div>
+        </button>
 
-        <!-- 4. AREA STUDIO VIDEO & TIMELINE -->
-        <article class="area-photo-card area-video-card" data-jump-step="4">
-          <div class="area-photo-visual">
-            <svg viewBox="0 0 420 200" xmlns="http://www.w3.org/2000/svg" class="area-illustration-svg" aria-hidden="true">
-              <rect width="420" height="200" fill="#eef2ff"/>
-              <rect x="26" y="20" width="178" height="160" rx="14" fill="#1e293b" stroke="#4f46e5" stroke-width="3"/>
-              <polygon points="102,76 102,124 144,100" fill="#f5c542"/>
-              <rect x="220" y="24" width="174" height="42" rx="8" fill="#fef3c7" stroke="#d97706" stroke-width="2"/>
-              <rect x="220" y="78" width="174" height="36" rx="8" fill="#e0e7ff" stroke="#4f46e5" stroke-width="2"/>
-              <rect x="220" y="126" width="174" height="50" rx="8" fill="#d1fae5" stroke="#10b981" stroke-width="2"/>
-              <line x1="296" y1="16" x2="296" y2="184" stroke="#e11d48" stroke-width="3.5"/>
-            </svg>
-            <span class="area-floating-badge badge-indigo">🎬 Studio Video 1–5 Minuti</span>
-          </div>
-          <div class="area-photo-body">
-            <div class="area-title-row">
-              <h2>🎬 Studio Video &amp; Timeline Touch</h2>
-              <span class="area-pill-tag" style="background:#e0e7ff; color:#4338ca; border-color:#6366f1;">Effetti Animati</span>
-            </div>
-            <p class="area-desc">
-              Grande anteprima video sopra la Timeline Touch, Linea del Suono, Clip Centrale (-4..+7), Rewind e galleria visuale con immagini/icone sugli effetti animati.
-            </p>
-            <div class="area-quick-subbtns">
-              <button type="button" class="btn btn-cyan" data-jump-step="4" style="width:100%;">🎬 Apri Studio Montaggio Video</button>
-            </div>
-          </div>
-        </article>
-      </div>
+        <button type="button" class="home-tile-card" id="tileMontaVideo" data-tile-step="4">
+          <span class="tile-red-badge tile-amber-badge" id="tileBadgeClip" style="display:none;">0</span>
+          <div class="tile-icon-wrap">🎬</div>
+          <div class="tile-title">Monta Video</div>
+          <div class="tile-sub">Timeline &amp; Reel 9:16</div>
+        </button>
 
-      <!-- AREA REGIA LIVE TV 24H & CONDIVISIONE -->
-      <div class="home-secondary-areas-grid">
-        <article class="area-photo-card area-live-card" data-jump-step="5">
-          <div class="area-photo-visual small-visual">
-            <svg viewBox="0 0 380 140" xmlns="http://www.w3.org/2000/svg" class="area-illustration-svg" aria-hidden="true">
-              <rect width="380" height="140" fill="#fee2e2"/>
-              <rect x="28" y="18" width="324" height="104" rx="14" fill="#ffffff" stroke="#ef4444" stroke-width="2.5"/>
-              <circle cx="72" cy="70" r="26" fill="#ef4444"/>
-              <polygon points="65,56 65,84 87,70" fill="#ffffff"/>
-              <rect x="116" y="42" width="198" height="22" rx="6" fill="#fee2e2"/>
-              <rect x="116" y="74" width="154" height="18" rx="5" fill="#fef3c7"/>
-            </svg>
-            <span class="area-floating-badge badge-rose">🔴 LIVE 24H &amp; 19:00</span>
-          </div>
-          <div class="area-photo-body">
-            <h2>📺 Regia Live TV DarIA &amp; Condivisione</h2>
-            <p class="area-desc">Comanda la diretta YouTube 24H e Facebook 19:00, genera Copertine HD e applica Frasi Prestigio Colonna F.</p>
-            <button type="button" class="btn btn-outline" data-jump-step="5" style="width:100%; border-color:#ef4444; color:#b91c1c;">📺 Apri Regia Live &amp; Share</button>
-          </div>
-        </article>
-      </div>
+        <button type="button" class="home-tile-card" id="tileAcquirenti" data-tile-step="2">
+          <span class="tile-red-badge tile-amber-badge" id="tileBadgeAcquirenti" style="display:none;">0</span>
+          <div class="tile-icon-wrap">🤝</div>
+          <div class="tile-title">Acquirenti &amp; Mutuo</div>
+          <div class="tile-sub">Incroci AI &amp; Rata</div>
+        </button>
 
-      <!-- AREA AGENDA DEL GIORNO & CENTRALE OPERATIVA -->
-      <div class="card" id="homeAgendaCard" style="margin-top:12px;">
-        <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; flex-wrap:wrap;">
-          <h2 style="margin:0;">📅 Agenda del Giorno &amp; Centrale Operativa</h2>
-          <span class="area-pill-tag">giancaniimmobiliare@gmail.com</span>
-        </div>
-        <form id="agendaQuickForm" style="display:flex; gap:6px; flex-wrap:wrap; margin-top:10px;">
-          <input id="agOra" type="time" value="10:30" style="width:110px;">
-          <select id="agCat" style="width:130px;">
-            <option value="Visita">📝 Visita</option>
-            <option value="Incarico">📄 Incarico</option>
-            <option value="Cacciatori">🕵️ Cacciatori</option>
-            <option value="Diretta">📺 Diretta</option>
-            <option value="Rogito">⚖️ Rogito</option>
-          </select>
-          <input id="agTitolo" type="text" placeholder="Es. Visita appartamento 110 metri quadri..." style="flex:1; min-width:160px;">
-          <button type="submit" class="btn btn-gold btn-sm">+ Aggiungi</button>
-        </form>
-        <div id="agendaListContainer" style="margin-top:8px;"></div>
-        <div style="margin-top:12px; padding-top:10px; border-top:1px solid var(--border);">
-          <strong style="font-size:12.5px; color:#b45309;">📂 Moduli Agenda &amp; Centrale Operativa (Offline in App)</strong>
-          <div id="sectorDocsAgenda" class="sector-docs-grid"></div>
-        </div>
+        <button type="button" class="home-tile-card" id="tileVisiteLive" data-tile-step="5">
+          <div class="tile-icon-wrap">📺</div>
+          <div class="tile-title">Visite &amp; Live TV</div>
+          <div class="tile-sub">Agenda &amp; Regia DarIA</div>
+        </button>
       </div>
     </section>
 
     <!-- ════════════════════════════════════════════════════════════════════════
-         CATEGORIA 1: VENDITORI & CACCIATORI (MEMORIA 30 GIORNI + PONTI)
+         CATEGORIA 1: ANNUNCI PRIVATI & AGENZIE (OPZIONE 2 SCORRI & AGISCI + LISTA)
          ════════════════════════════════════════════════════════════════════════ -->
     <section class="step-panel" data-step="1" id="tab-venditori">
-      <div class="card">
-        <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; flex-wrap:wrap; margin-bottom:8px;">
-          <h2 style="margin:0;">🏷️ 1. Venditori &amp; Cacciatori (Memoria 15gg)</h2>
+      <div class="card" style="padding:12px;">
+        <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; flex-wrap:wrap; margin-bottom:10px;">
+          <h2 style="margin:0;">📢 Annunci Privati &amp; Agenzie</h2>
           <div style="display:flex; gap:6px; flex-wrap:wrap;">
-            <button id="btnVndSyncCloud" type="button" class="btn btn-cyan btn-sm">☁️ Sync 15gg</button>
-            <button id="btnVndOpenCfgMsg" type="button" class="btn btn-outline btn-sm">💬 Msg &amp; YT</button>
+            <button id="btnVndToggleViewMode" type="button" class="btn btn-gold btn-sm" style="width:auto;">📋 Vista Lista &amp; Filtri</button>
+            <button id="btnVndSyncCloud" type="button" class="btn btn-cyan btn-sm">☁️ Sync</button>
+            <button id="btnVndOpenCfgMsg" type="button" class="btn btn-outline btn-sm">💬 Msg</button>
           </div>
         </div>
 
+        <div class="annunci-top-tabs">
+          <button type="button" class="annunci-top-pill active" data-ann-top="privati">👤 Privati <span class="sub-badge" id="badgeVndPrivatiSwipe">0</span></button>
+          <button type="button" class="annunci-top-pill" data-ann-top="agenzie">🏢 Agenzie <span class="sub-badge" id="badgeVndAgenzieSwipe">0</span></button>
+          <button type="button" class="annunci-top-pill" onclick="window.caricaAnnunciPubblicatiXML(false); if(window.renderPortaliMonitorPublic) window.renderPortaliMonitorPublic(); document.querySelectorAll('.step-panel').forEach(e=>{e.classList.remove('active'); if(e.id==='step-annunci-pubblicati'){e.classList.add('active'); e.style.display='block';}});">📡 Miei XML</button>
+        </div>
+
+        <div id="vndSwipeToolbarAgenzie" style="display:none; gap:8px; flex-wrap:wrap; align-items:center; margin-top:10px;">
+          <button id="btnToggleRibassiSwipe" type="button" class="btn btn-outline btn-sm">📉 Solo Ribassi</button>
+          <select id="selVndAgenziaNomeSwipe" style="flex:1; min-width:150px;">
+            <option value="TUTTE">🏢 Tutte le Agenzie Concorrenti</option>
+          </select>
+        </div>
+
         <!-- Configurazione Messaggio & Video YT (collassabile) -->
-        <div id="vndConfigMsgBox" style="display:none; background:rgba(11,17,32,0.85); border:1px solid var(--border); border-radius:12px; padding:12px; margin-bottom:10px;">
+        <div id="vndConfigMsgBox" style="display:none; background:#fffbeb; border:1px solid #fde68a; border-radius:12px; padding:12px; margin-top:10px;">
           <label style="margin-top:0;">🎥 Link Video YouTube Presentazione Antonio Giancani</label>
           <input id="cfgYoutubeUrl" type="text" placeholder="https://www.youtube.com/watch?v=...">
           <label>💬 Messaggio WhatsApp / Email (Variabili: {{NOME}}, {{COMUNE}}, {{VIA_ZONA}}, {{METRI_QUADRI}}, {{PREZZO}}, {{LINK_YOUTUBE}})</label>
@@ -396,6 +243,16 @@
             <button id="btnCfgResetPresentazione" type="button" class="btn btn-outline btn-sm" style="flex:1;">↺ Default</button>
           </div>
         </div>
+      </div>
+
+      <!-- MODALITÀ OPZIONE 2: SCORRI & AGISCI A 1 MANO (PREDEFINITA) -->
+      <div id="vndSwipeModeWrap">
+        <div id="vndSwipeDeckContainer"></div>
+      </div>
+
+      <!-- MODALITÀ CLASSICA: LISTA COMPLETA, TUTTI I FILTRI, FOGLI VISITA & PORTALI -->
+      <div id="vndClassicModeWrap" style="display:none;">
+      <div class="card">
 
         <!-- Sotto-Navigazione Venditori -->
         <div class="sub-nav-pills" id="vndSubNav">
@@ -549,6 +406,7 @@
           <div id="sectorDocsVenditori" class="sector-docs-grid"></div>
         </div>
       </div>
+      </div><!-- fine #vndClassicModeWrap -->
     </section>
 
     <!-- ════════════════════════════════════════════════════════════════════════
@@ -652,16 +510,54 @@
     <section class="step-panel" data-step="3" id="tab-inserzioni">
       <div class="card">
         <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; flex-wrap:wrap; margin-bottom:8px;">
-          <h2 style="margin:0;">🖼️ 3. Studio Galleria &amp; Foto (Generator DarIA per Diretta)</h2>
+          <h2 style="margin:0;">🎨 Oggi • Grafiche 08:40 &amp; Carica Drive</h2>
           <div style="display:flex; gap:6px; flex-wrap:wrap;">
+            <button id="btnOpenModificaImmobileGal" type="button" class="btn btn-outline btn-sm">✏️ Modifica Sheet</button>
             <a id="btnOpenMasterSheet" href="https://docs.google.com/spreadsheets/d/1V1U67iYY7G4UyRw-D5QJgIcltH2QM34ifFfqEr9T7TE/edit" target="_blank" class="btn btn-outline btn-sm">📊 Foglio Master ↗</a>
           </div>
         </div>
         <div class="sub-nav-pills" id="insSubNav">
-          <button type="button" class="sub-pill active" data-ins-sub="upload">📤 1. Carica Foto &amp; Descrizioni</button>
-          <button type="button" class="sub-pill" data-ins-sub="galleria">🖼️ 2. Galleria Foto, 360° &amp; Colonna F</button>
-          <button type="button" class="sub-pill" data-ins-sub="cartelle">📂 3. Sync 1-Tap Cartelle Drive</button>
-          <button type="button" class="sub-pill" data-ins-sub="storie">🎬 4. Storie 9:16, Reel &amp; Basi Drive</button>
+          <button type="button" class="sub-pill" data-ins-sub="grafiche0840">🎨 Grafiche 08:40</button>
+          <button type="button" class="sub-pill active" data-ins-sub="upload">📤 Carica su Drive</button>
+          <button type="button" class="sub-pill" data-ins-sub="galleria">🖼️ Galleria &amp; 360°</button>
+          <button type="button" class="sub-pill" data-ins-sub="cartelle">📂 Cartelle Drive</button>
+          <button type="button" class="sub-pill" data-ins-sub="storie">🎬 Storie &amp; Basi</button>
+        </div>
+      </div>
+
+      <!-- SUB 0 (OPZIONE 1): GRAFICHE DEL GIORNO 08:40 CON BARRA DOWNLOAD & VELOCITA' -->
+      <div id="insPanelGrafiche0840" style="display:none;">
+        <div class="card">
+          <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; flex-wrap:wrap;">
+            <div>
+              <h2 style="margin:0;">🎨 Grafiche Social Pronte (Ore 08:40)</h2>
+              <div id="grafichePaletteLabel" class="muted" style="margin-top:2px;">🎨 Palette giornaliera automatica • Testi da Colonna F</div>
+            </div>
+            <div style="display:flex; gap:6px; align-items:center; flex-wrap:wrap;">
+              <select id="selGraficheStile0840" style="width:auto; padding:6px 10px; font-size:12px;">
+                <option value="auto">🎲 Stili Diversi Automatici</option>
+                <option value="marketing_banner">📐 Marketing Banner</option>
+                <option value="split_screen">🪟 Split Screen</option>
+                <option value="luxury_glass">✨ Luxury Glass</option>
+              </select>
+              <button id="btnRefreshGrafiche0840" type="button" class="btn btn-gold btn-sm">🔄 Aggiorna</button>
+            </div>
+          </div>
+
+          <!-- BARRA DOWNLOAD & VELOCITÀ GRAFICHE 08:40 -->
+          <div id="graficheDownloadProgress" class="progress-wrap" style="display:block; margin-top:10px;">
+            <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; margin-bottom:5px;">
+              <strong style="font-size:12.5px; color:#b45309;">📥 Scaricamento &amp; Preparazione Grafiche</strong>
+              <div style="display:flex; gap:6px; align-items:center;">
+                <span id="graficheDownloadSpeed" class="speed-badge-live">⚡ Pronto</span>
+                <strong id="graficheDownloadPct" style="font-size:13px; color:#059669;">0%</strong>
+              </div>
+            </div>
+            <div class="progress-bar"><div id="graficheDownloadBar" class="progress-fill"></div></div>
+            <div id="graficheDownloadStatus" class="progress-label">Tocca Aggiorna per scaricare le grafiche del giorno.</div>
+          </div>
+
+          <div id="grafiche0840Grid" class="grafiche-grid"></div>
         </div>
       </div>
 
@@ -669,14 +565,17 @@
       <div id="insPanelUpload">
         <div class="card">
           <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; flex-wrap:wrap;">
-            <h2 style="margin:0;">📤 Caricamento Foto / Video / 360° con Descrizione &amp; Regia DarIA</h2>
-            <span class="area-pill-tag">Colonna F + Watermark</span>
+            <h2 style="margin:0;">📤 Caricamento Foto / Video / 360° con Scheda DarIA</h2>
+            <div style="display:flex; gap:6px; flex-wrap:wrap;">
+              <button id="btnDrvOpenSchedaFull" type="button" class="btn btn-outline btn-sm">📋 Scheda DarIA</button>
+              <button id="btnOpenModificaImmobileSheet" type="button" class="btn btn-outline btn-sm">✏️ Modifica Sheet</button>
+            </div>
           </div>
           <p class="muted" style="margin:6px 0 10px;">
-            Crea una nuova cartella su Google Drive (o aggiorna un immobile esistente), applica il watermark con il logo o il cerchio Nadir 360°, riconosce la stanza e genera automaticamente i testi parlati della <strong>Colonna F</strong> per DarIA!
+            Stessa utilità della scheda di <strong>Generator.html</strong>: sceglie cartella o ne crea una nuova, applica Watermark/Nadir 360°, riconosce la stanza, salva i 7 campi DarIA in <strong>metri quadri</strong> e compone i testi della <strong>Colonna F</strong>.
           </p>
 
-          <label>📂 Scegli Cartella Drive Esistente (oppure scrivi un nuovo nome sotto)</label>
+          <label>📂 Scegli Cartella Drive Esistente (auto-compila la scheda salvata)</label>
           <select id="drvUploadSelectExisting">
             <option value="">✨ Crea nuova cartella &amp; nuovo Foglio Sheet (scrivi il nome sotto)...</option>
           </select>
@@ -690,7 +589,7 @@
               <select id="drvTipo"></select>
             </div>
             <div>
-              <label>📐 Metri Quadri (sempre salvato come "metri quadri")</label>
+              <label>📐 Superficie (sempre in "metri quadri") <small id="drvMqLiveHint" style="color:#047857; font-weight:800;"></small></label>
               <input id="drvMq" type="text" placeholder="Es. 120">
             </div>
             <div>
@@ -718,7 +617,8 @@
           <textarea id="drvDescGenerale" placeholder="Descrizione completa per la Colonna F (metri quadri per esteso + chiusura — Immobiliare Giancani)"></textarea>
           <div class="row-actions" style="margin-top:6px;">
             <button id="btnDrvAutoDescGen" type="button" class="btn btn-outline btn-sm">🪄 Genera da Scheda (Colonna F)</button>
-            <button id="btnDrvTtsDescGen" type="button" class="btn btn-outline btn-sm">🔊 Ascolta Voce DarIA</button>
+            <button id="btnDrvApplySchedaCoda" type="button" class="btn btn-outline btn-sm">🔄 Applica Scheda a Coda</button>
+            <button id="btnDrvTtsDescGen" type="button" class="btn btn-outline btn-sm">🔊 Ascolta DarIA</button>
           </div>
 
           <!-- BARRA RAPIDA SMART STANZE + PARTICOLARI -->
@@ -758,13 +658,20 @@
             <button id="btnDrvUploadOpenSuno" type="button" class="btn btn-outline" style="flex:1;">🎵 Crea Canzone 3+ Min</button>
           </div>
 
-          <!-- BARRA DI AVANZAMENTO & REPORT SINGOLI FILE COME GENERATOR.HTML -->
+          <!-- BARRA DI AVANZAMENTO & MONITORAGGIO VELOCITÀ LIVE (OPZIONE 1) -->
           <div id="drvUploadProgress" class="progress-wrap">
-            <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:5px;">
-              <strong id="drvUploadTitle" style="font-size:12.5px; color:#b45309;">⏳ Caricamento File su Google Drive...</strong>
-              <strong id="drvUploadPct" style="font-size:13px; color:#059669;">0%</strong>
+            <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; margin-bottom:5px;">
+              <strong id="drvUploadTitle" style="font-size:12.5px; color:#b45309;">⏳ Caricamento su Google Drive...</strong>
+              <div style="display:flex; gap:6px; align-items:center;">
+                <span id="drvUploadSpeedBadge" class="speed-badge-live">⚡ 0 KB/s</span>
+                <strong id="drvUploadPct" style="font-size:13px; color:#059669;">0%</strong>
+              </div>
             </div>
             <div class="progress-bar"><div id="drvUploadBar" class="progress-fill"></div></div>
+            <div class="speed-meter-row">
+              <span id="drvUploadTransferred">📦 0.00 MB</span>
+              <span id="drvUploadEta">⏱️ In attesa...</span>
+            </div>
             <div id="drvUploadStatus" class="progress-label">In attesa...</div>
             <div id="drvUploadFilesReportBox" class="upload-report-list"></div>
           </div>
@@ -1323,9 +1230,34 @@
     </section>
 
     <!-- ════════════════════════════════════════════════════════════════════════
-         CATEGORIA 5: REGIA LIVE TV 24H, STORIE PRESTIGIO & CONDIVISIONE
+         CATEGORIA 5: VISITE, AGENDA, REGIA LIVE TV 24H & CONDIVISIONE
          ════════════════════════════════════════════════════════════════════════ -->
     <section class="step-panel" data-step="5" id="tab-condividi">
+      <!-- AREA AGENDA DEL GIORNO & CENTRALE OPERATIVA + ACCESSO FOGLI VISITA -->
+      <div class="card" id="homeAgendaCard">
+        <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; flex-wrap:wrap;">
+          <h2 style="margin:0;">📅 Visite, Agenda &amp; Centrale Operativa</h2>
+          <button type="button" class="btn btn-emerald btn-sm" onclick="document.querySelector('[data-quick-plus=fogli_visita]')?.click();" style="width:auto;">📝 Firma Foglio Visita</button>
+        </div>
+        <form id="agendaQuickForm" style="display:flex; gap:6px; flex-wrap:wrap; margin-top:10px;">
+          <input id="agOra" type="time" value="10:30" style="width:110px;">
+          <select id="agCat" style="width:130px;">
+            <option value="Visita">📝 Visita</option>
+            <option value="Incarico">📄 Incarico</option>
+            <option value="Cacciatori">🕵️ Cacciatori</option>
+            <option value="Diretta">📺 Diretta</option>
+            <option value="Rogito">⚖️ Rogito</option>
+          </select>
+          <input id="agTitolo" type="text" placeholder="Es. Visita appartamento 110 metri quadri..." style="flex:1; min-width:160px;">
+          <button type="submit" class="btn btn-gold btn-sm">+ Aggiungi</button>
+        </form>
+        <div id="agendaListContainer" style="margin-top:8px;"></div>
+        <div style="margin-top:12px; padding-top:10px; border-top:1px solid var(--border);">
+          <strong style="font-size:12.5px; color:#b45309;">📂 Moduli Agenda &amp; Centrale Operativa (Offline in App)</strong>
+          <div id="sectorDocsAgenda" class="sector-docs-grid"></div>
+        </div>
+      </div>
+
       <!-- A. ESPORTAZIONE & CONDIVISIONE VIDEO -->
       <div class="card">
         <h2>📤 5A. Esportazione, Copertina HD &amp; Condivisione</h2>
@@ -1396,36 +1328,41 @@
       </div>
     </section>
 
-    <!-- STEP 6: ANNUNCI PUBBLICATI (FEED XML LIVE & PORTALI) -->
+    <!-- STEP 6: ANNUNCI PUBBLICATI (FEED XML LIVE & PORTALI — TEMA CHIARO) -->
     <section class="step-panel" data-step="6" id="step-annunci-pubblicati" style="display:none;">
-      <div class="card">
+      <div class="card" style="padding:12px;">
+        <div class="annunci-top-tabs" style="margin-bottom:10px;">
+          <button type="button" class="annunci-top-pill" onclick="document.querySelector('[data-tile-step=\'1\'][data-tile-sub=\'privati\']').click();">👤 Privati</button>
+          <button type="button" class="annunci-top-pill" onclick="document.querySelector('[data-tile-step=\'1\'][data-tile-sub=\'agenzie\']').click();">🏢 Agenzie</button>
+          <button type="button" class="annunci-top-pill active">📡 Miei XML</button>
+        </div>
         <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px;margin-bottom:12px;">
           <div>
             <h2 style="margin:0;">📢 Annunci Pubblicati (Feed XML Live)</h2>
-            <p style="font-size:12px;color:#94a3b8;margin:4px 0 0;">Sincronizzati con Google Sheet (Colonna F) e Portali — <strong>Immobiliare Giancani</strong></p>
+            <p class="muted" style="margin:4px 0 0;">Sincronizzati con Google Sheet (Colonna F) e Portali — <strong>Immobiliare Giancani</strong></p>
           </div>
-          <button type="button" class="btn btn-gold" onclick="caricaAnnunciPubblicatiXML(true)" style="padding:8px 14px;font-size:12px;">🔄 Aggiorna</button>
+          <button type="button" class="btn btn-gold btn-sm" onclick="caricaAnnunciPubblicatiXML(true)" style="width:auto;">🔄 Aggiorna</button>
         </div>
         <div style="display:flex;flex-wrap:wrap;gap:6px;margin-bottom:14px;font-size:11px;">
-          <span style="background:rgba(16,185,129,0.15);color:#34d399;border:1px solid rgba(16,185,129,0.4);padding:4px 10px;border-radius:999px;font-weight:700;">✅ OffroCasa.com</span>
-          <span style="background:rgba(16,185,129,0.15);color:#34d399;border:1px solid rgba(16,185,129,0.4);padding:4px 10px;border-radius:999px;font-weight:700;">✅ BancaDelleCase.it</span>
-          <span style="background:rgba(59,130,246,0.15);color:#60a5fa;border:1px solid rgba(59,130,246,0.4);padding:4px 10px;border-radius:999px;font-weight:700;">🗺️ Caasa.it (Sitemap)</span>
-          <span style="background:rgba(245,158,11,0.15);color:#fbbf24;border:1px solid rgba(245,158,11,0.4);padding:4px 10px;border-radius:999px;font-weight:700;">📡 Thribee / Trovit / Mitula</span>
+          <span style="background:#ecfdf5;color:#047857;border:1px solid #6ee7b7;padding:4px 10px;border-radius:999px;font-weight:700;">✅ OffroCasa.com</span>
+          <span style="background:#ecfdf5;color:#047857;border:1px solid #6ee7b7;padding:4px 10px;border-radius:999px;font-weight:700;">✅ BancaDelleCase.it</span>
+          <span style="background:#eff6ff;color:#1d4ed8;border:1px solid #bfdbfe;padding:4px 10px;border-radius:999px;font-weight:700;">🗺️ Caasa.it (Sitemap)</span>
+          <span style="background:#fffbeb;color:#b45309;border:1px solid #fcd34d;padding:4px 10px;border-radius:999px;font-weight:700;">📡 Thribee / Trovit / Mitula</span>
         </div>
 
         <!-- CENTRO NOTIFICHE LIVE: PORTALI ITALIANI & NUOVI PRIVATI -->
-        <div style="background:rgba(15,23,42,0.75);border:1px solid rgba(212,168,83,0.35);border-radius:14px;padding:12px 14px;margin-bottom:14px;">
+        <div style="background:#fffbeb;border:1px solid #fde68a;border-radius:14px;padding:12px 14px;margin-bottom:14px;">
           <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;margin-bottom:10px;">
             <div>
-              <strong style="font-size:13.5px;color:#fbbf24;">🔔 Centro Notifiche Live (Portali Italiani &amp; Nuovi Privati)</strong>
-              <div id="notifPermStatus" style="font-size:11px;color:#94a3b8;margin-top:2px;">Stato notifiche browser: verifica in corso...</div>
+              <strong style="font-size:13.5px;color:#92400e;">🔔 Centro Notifiche Live (Portali Italiani &amp; Nuovi Privati)</strong>
+              <div id="notifPermStatus" class="muted" style="margin-top:2px;">Stato notifiche: verifica in corso...</div>
             </div>
             <div style="display:flex;gap:6px;flex-wrap:wrap;">
-              <button type="button" id="btnAttivaNotifiche" onclick="attivaNotifichePortali()" class="btn btn-outline btn-sm" style="font-size:11px;padding:6px 10px;">🔔 Attiva Notifiche</button>
-              <button type="button" onclick="controllaNovitaPortaliEPrivati(true)" class="btn btn-gold btn-sm" style="font-size:11px;padding:6px 10px;">🔍 Controlla Ora</button>
+              <button type="button" id="btnAttivaNotifiche" onclick="attivaNotifichePortali()" class="btn btn-outline btn-sm">🔔 Attiva Notifiche</button>
+              <button type="button" onclick="controllaNovitaPortaliEPrivati(true)" class="btn btn-gold btn-sm">🔍 Controlla Ora</button>
             </div>
           </div>
-          <div style="display:flex;gap:14px;flex-wrap:wrap;font-size:12px;color:#cbd5e1;margin-bottom:8px;">
+          <div style="display:flex;gap:14px;flex-wrap:wrap;font-size:12px;color:#334155;margin-bottom:8px;">
             <label style="display:flex;align-items:center;gap:6px;cursor:pointer;">
               <input type="checkbox" id="chkNotifPortaliIta" checked onchange="salvaPreferenzeNotifiche()">
               <span>📢 Avvisa su nuovi annunci / variazioni <strong>Portali Italiani (XML)</strong></span>
@@ -1435,30 +1372,30 @@
               <span>🏠 Avvisa su nuovi <strong>Immobili da Privati</strong> sui portali</span>
             </label>
           </div>
-          <div id="notifFeedLog" style="font-size:11.5px;color:#94a3b8;background:rgba(2,6,23,0.55);border-radius:8px;padding:8px 10px;max-height:150px;overflow-y:auto;">
+          <div id="notifFeedLog" style="font-size:11.5px;color:#334155;background:#ffffff;border:1px solid #fde68a;border-radius:8px;padding:8px 10px;max-height:150px;overflow-y:auto;">
             Premi <strong>Controlla Ora</strong> per verificare l'elenco dei portali italiani e gli ultimi immobili da privati.
           </div>
         </div>
 
         <!-- MONITORAGGIO 6 PORTALI EUROPEI (FEED XML) -->
-        <div style="background:rgba(15,23,42,0.75);border:1px solid rgba(59,130,246,0.35);border-radius:14px;padding:12px 14px;margin-bottom:14px;">
+        <div style="background:#f8fafc;border:1px solid #e2e8f0;border-radius:14px;padding:12px 14px;margin-bottom:14px;">
           <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;margin-bottom:10px;">
-            <strong style="font-size:13.5px;color:#60a5fa;">🌍 Monitoraggio 6 Portali Europei (Feed XML)</strong>
-            <span style="font-size:11px;color:#94a3b8;">Feed: <code>feed-trovit.xml</code></span>
+            <strong style="font-size:13.5px;color:#1d4ed8;">🌍 Monitoraggio 6 Portali Europei (Feed XML)</strong>
+            <span class="muted">Feed: <code>feed-trovit.xml</code></span>
           </div>
           <div id="portaliEuropeiGrid" style="display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:10px;"></div>
         </div>
 
         <!-- ELENCO PORTALI ITALIANI -->
-        <div style="background:rgba(15,23,42,0.75);border:1px solid rgba(16,185,129,0.35);border-radius:14px;padding:12px 14px;margin-bottom:14px;">
+        <div style="background:#f8fafc;border:1px solid #e2e8f0;border-radius:14px;padding:12px 14px;margin-bottom:14px;">
           <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;margin-bottom:10px;">
-            <strong style="font-size:13.5px;color:#34d399;">🇮🇹 Elenco Portali Italiani &amp; Stato Pubblicazione</strong>
-            <span style="font-size:11px;color:#94a3b8;">Monitoraggio pubblicazione immobili</span>
+            <strong style="font-size:13.5px;color:#047857;">🇮🇹 Elenco Portali Italiani &amp; Stato Pubblicazione</strong>
+            <span class="muted">Monitoraggio pubblicazione immobili</span>
           </div>
           <div id="portaliItalianiGrid" style="display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:8px;"></div>
         </div>
 
-        <div id="annunciPubblicatiStatus" style="font-size:12px;color:#cbd5e1;margin-bottom:10px;">Caricamento annunci dal feed XML in corso...</div>
+        <div id="annunciPubblicatiStatus" style="font-size:12px;color:#334155;font-weight:700;margin-bottom:10px;">Caricamento annunci dal feed XML in corso...</div>
         <div id="annunciPubblicatiGrid" style="display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:14px;"></div>
       </div>
     </section>
@@ -1500,15 +1437,15 @@
               var pic = picEl ? (picEl.textContent || '').trim() : '';
               var priceFmt = price ? ('€ ' + Number(price).toLocaleString('it-IT')) : 'Trattativa Riservata';
               var card = document.createElement('div');
-              card.style.cssText = 'background:rgba(15,23,42,0.85);border:1px solid rgba(212,168,83,0.3);border-radius:14px;overflow:hidden;display:flex;flex-direction:column;';
+              card.style.cssText = 'background:#ffffff;border:1.5px solid #fde68a;border-radius:16px;overflow:hidden;display:flex;flex-direction:column;box-shadow:0 4px 12px rgba(15,23,42,0.06);';
               card.innerHTML =
                 (pic ? '<img src="' + pic + '" style="width:100%;height:150px;object-fit:cover;">' : '') +
                 '<div style="padding:12px;display:flex;flex-direction:column;gap:6px;flex:1;">' +
-                  '<div style="font-size:13px;font-weight:800;color:#f8fafc;line-height:1.3;">' + title + '</div>' +
-                  '<div style="font-size:14px;font-weight:900;color:#fbbf24;">' + priceFmt + '</div>' +
-                  '<div style="font-size:11px;color:#94a3b8;">📍 ' + city + (mq ? ' • 📐 ' + mq + ' metri quadri' : '') + '</div>' +
-                  '<div style="font-size:11px;color:#cbd5e1;line-height:1.4;max-height:54px;overflow:hidden;">' + content.substring(0, 130) + '...</div>' +
-                  '<a href="' + url + '" target="_blank" style="margin-top:auto;display:inline-block;text-align:center;background:#d4a853;color:#0f172a;font-weight:800;font-size:11px;padding:7px 10px;border-radius:8px;text-decoration:none;">Apri Scheda Immobile →</a>' +
+                  '<div style="font-size:13.5px;font-weight:800;color:#0f172a;line-height:1.3;">' + title + '</div>' +
+                  '<div style="font-size:15px;font-weight:900;color:#047857;">' + priceFmt + '</div>' +
+                  '<div style="font-size:11.5px;color:#64748b;font-weight:700;">📍 ' + city + (mq ? ' • 📐 ' + mq + ' metri quadri' : '') + '</div>' +
+                  '<div style="font-size:11.5px;color:#334155;line-height:1.4;max-height:54px;overflow:hidden;">' + content.substring(0, 130) + '...</div>' +
+                  '<a href="' + url + '" target="_blank" style="margin-top:auto;display:inline-block;text-align:center;background:#d97706;color:#ffffff;font-weight:800;font-size:12px;padding:8px 10px;border-radius:10px;text-decoration:none;">Apri Scheda Immobile →</a>' +
                 '</div>';
               grid.appendChild(card);
             });
@@ -1572,26 +1509,27 @@
         var euGrid = document.getElementById('portaliEuropeiGrid');
         if (euGrid) {
           euGrid.innerHTML = getPortaliEuropei().map(function(p) {
-            return '<div style="background:rgba(2,6,23,0.65);border:1px solid rgba(148,163,184,0.2);border-radius:10px;padding:10px;display:flex;flex-direction:column;gap:5px;">' +
+            return '<div style="background:#ffffff;border:1px solid #cbd5e1;border-radius:10px;padding:10px;display:flex;flex-direction:column;gap:5px;">' +
               '<div style="display:flex;justify-content:space-between;align-items:center;gap:6px;">' +
-                '<strong style="font-size:12px;color:#f8fafc;">' + p.nome + '</strong>' +
-                '<button type="button" onclick="cambiaStatoPortaleEU(\'' + p.id + '\')" style="background:transparent;border:1px solid ' + p.colore + ';color:' + p.colore + ';font-size:10px;font-weight:700;padding:2px 7px;border-radius:999px;cursor:pointer;">' + p.stato + '</button>' +
+                '<strong style="font-size:12px;color:#0f172a;">' + p.nome + '</strong>' +
+                '<button type="button" onclick="cambiaStatoPortaleEU(\'' + p.id + '\')" style="background:#fffbeb;border:1px solid #f59e0b;color:#92400e;font-size:10px;font-weight:700;padding:2px 7px;border-radius:999px;cursor:pointer;">' + p.stato + '</button>' +
               '</div>' +
-              '<div style="font-size:11px;color:#94a3b8;line-height:1.3;">' + p.nota + '</div>' +
-              '<a href="' + p.url + '" target="_blank" style="font-size:11px;color:#60a5fa;text-decoration:none;font-weight:600;margin-top:auto;">Apri Portale →</a>' +
+              '<div style="font-size:11px;color:#64748b;line-height:1.3;">' + p.nota + '</div>' +
+              '<a href="' + p.url + '" target="_blank" style="font-size:11px;color:#0284c7;text-decoration:none;font-weight:700;margin-top:auto;">Apri Portale →</a>' +
             '</div>';
           }).join('');
         }
         var itGrid = document.getElementById('portaliItalianiGrid');
         if (itGrid) {
           itGrid.innerHTML = PORTALI_ITALIANI.map(function(p) {
-            return '<a href="' + p.url + '" target="_blank" style="background:rgba(2,6,23,0.65);border:1px solid rgba(148,163,184,0.2);border-radius:10px;padding:8px 10px;text-decoration:none;display:flex;justify-content:space-between;align-items:center;gap:6px;">' +
-              '<span style="font-size:12px;font-weight:700;color:#f8fafc;">' + p.nome + '</span>' +
-              '<span style="font-size:10px;font-weight:700;color:' + p.colore + ';">' + p.stato + '</span>' +
+            return '<a href="' + p.url + '" target="_blank" style="background:#ffffff;border:1px solid #cbd5e1;border-radius:10px;padding:8px 10px;text-decoration:none;display:flex;justify-content:space-between;align-items:center;gap:6px;">' +
+              '<span style="font-size:12px;font-weight:700;color:#0f172a;">' + p.nome + '</span>' +
+              '<span style="font-size:10px;font-weight:700;color:#047857;">' + p.stato + '</span>' +
             '</a>';
           }).join('');
         }
       }
+      window.renderPortaliMonitorPublic = renderPortaliMonitor;
 
       function aggiornaStatoNotifUI() {
         var el = document.getElementById('notifPermStatus');
@@ -1716,16 +1654,74 @@
     })();
   </script>
 
-  <!-- BARRA INFERIORE COMPATTA CON HOME + AREE PRINCIPALI -->
-  <nav class="bottom-nav">
+  <!-- BARRA INFERIORE MODERNA OPZIONE 1 (4 VOCI + PULSANTE CENTRALE ORO +) -->
+  <nav class="bottom-nav op1-nav">
     <button type="button" class="nav-btn active" data-step="0"><span>🏠</span>Home</button>
-    <button type="button" class="nav-btn" data-step="1"><span>🏷️</span>Venditori</button>
-    <button type="button" class="nav-btn" data-step="2"><span>🤝</span>Acquirenti</button>
-    <button type="button" class="nav-btn" data-step="3"><span>🖼️</span>Galleria</button>
-    <button type="button" class="nav-btn" data-step="4"><span>🎬</span>Video</button>
+    <button type="button" class="nav-btn" data-step="1" style="position:relative;"><span>📢</span>Annunci<span id="navBadgeAnnunci" style="display:none;position:absolute;top:4px;right:14px;background:#ef4444;color:#fff;font-size:10px;font-weight:900;min-width:16px;height:16px;border-radius:999px;align-items:center;justify-content:center;padding:0 4px;">0</span></button>
+    <div class="nav-plus-slot">
+      <button id="btnQuickActionPlus" type="button" class="nav-plus-fab" title="Azione Rapida">+</button>
+    </div>
+    <button type="button" class="nav-btn" data-step="3"><span>☁️</span>Drive</button>
     <button type="button" class="nav-btn" data-step="5"><span>📺</span>Live</button>
-    <button type="button" class="nav-btn" data-step="6"><span>📢</span>Annunci</button>
   </nav>
+
+  <!-- MODALE BOTTOM SHEET: TASTO + AZIONE RAPIDA (OPZIONE 1) -->
+  <div id="modalQuickPlusSheet" class="modal">
+    <div class="modal-body" style="max-width:460px;">
+      <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:6px;">
+        <h3 style="margin:0;">⚡ Azione Rapida Immobiliare Giancani</h3>
+        <button id="btnCloseQuickPlus" type="button" class="btn btn-outline btn-sm">✕</button>
+      </div>
+      <div class="quick-plus-sheet-grid">
+        <button type="button" class="quick-plus-btn" data-quick-plus="upload">
+          <span style="font-size:26px;">📸</span>
+          <div><strong>Carica Foto/Video su Drive</strong><span>Scheda completa DarIA + controllo velocità MB/s</span></div>
+        </button>
+        <button type="button" class="quick-plus-btn" data-quick-plus="grafiche0840">
+          <span style="font-size:26px;">🎨</span>
+          <div><strong>Grafiche Social 08:40</strong><span>Scarica e condividi manualmente sui social</span></div>
+        </button>
+        <button type="button" class="quick-plus-btn" data-quick-plus="fogli_visita">
+          <span style="font-size:26px;">📝</span>
+          <div><strong>Firma Foglio Visita sul Posto</strong><span>Compila in metri quadri e salva firma touch</span></div>
+        </button>
+        <button type="button" class="quick-plus-btn" data-quick-plus="video">
+          <span style="font-size:26px;">🎬</span>
+          <div><strong>Monta Video / Reel 9:16</strong><span>Timeline touch e musica di sottofondo</span></div>
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODALE MODIFICA RAPIDA DATI IMMOBILE & SCHEDA GOOGLE SHEETS (IDENTICA A GENERATOR.HTML) -->
+  <div id="modalModificaImmobileSheet" class="modal">
+    <div class="modal-body" style="max-width:580px;">
+      <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:8px;">
+        <h3 style="margin:0;">✏️ Modifica Dati Immobile su Google Sheets</h3>
+        <button id="btnCloseModEditSheet" type="button" class="btn btn-outline btn-sm">✕</button>
+      </div>
+      <label>🏠 Immobile da Modificare</label>
+      <select id="modEditSheetSelect"></select>
+      <div class="grid-2" style="margin-top:6px;">
+        <div>
+          <label>💰 Prezzo (Colonna B)</label>
+          <input id="modEditPrezzo" type="text" placeholder="Es. 150.000 €">
+        </div>
+        <div>
+          <label>📐 Superficie in metri quadri (Colonna C)</label>
+          <input id="modEditMq" type="text" placeholder="Es. 120">
+        </div>
+      </div>
+      <label>📍 Zona / Località (Colonna H)</label>
+      <input id="modEditZona" type="text" placeholder="Es. Favara (AG)">
+      <label>🎙️ Testo Parlato DarIA (Colonna F)</label>
+      <textarea id="modEditColF" style="min-height:96px;" placeholder="Descrizione Colonna F con superfici in metri quadri e chiusura — Immobiliare Giancani"></textarea>
+      <div id="modEditSheetStatus" class="info-banner" style="display:none; margin-top:8px;"></div>
+      <div class="row-actions" style="margin-top:10px;">
+        <button id="btnSaveModEditSheet" type="button" class="btn btn-gold" style="width:100%;">💾 SALVA MODIFICHE SU GOOGLE SHEETS</button>
+      </div>
+    </div>
+  </div>
 
   <!-- MODALE IMPOSTAZIONI -->
   <div id="modalSettings" class="modal">

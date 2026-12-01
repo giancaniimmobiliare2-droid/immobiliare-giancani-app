@@ -1,9 +1,9 @@
 import { state, uiHooks, $, $$, showToast, escapeHtml } from './app_core.js';
-import { forzaBrandingChiusura } from './generator_engine.js';
+import { forzaBrandingChiusura, normalizzaMetriQuadriStr, estraiTipoImmobileDaNomeCartella, TIPO_IMMOBILE_LIST } from './generator_engine.js';
 import {
   WEBHOOK_CACCIATORI, DEFAULT_YT_PRESENTAZIONE, DEFAULT_TEMPLATE_PRESENTAZIONE_WA,
   INDICE_PORTALI_MINORI, caricaMemoria30Giorni, getStatoMemoriaItem, getStatoScaduto15gg,
-  registraInvioInMemoria30Giorni, sbloccaContattoMemoria,
+  registraInvioInMemoria30Giorni, sbloccaContattoMemoria, sincronizzaMemoriaCloud,
   caricaVisti, segnaComeVistoStorage, rimuoviDaVistiStorage,
   promuoviSospettoAVeroPrivatoStorage, segnaComeAgenziaStorage,
   getIndiceOrdineComune, compilaMessaggioPresentazione, loadCacciatoriDataset,
@@ -235,9 +235,12 @@ function renderVenditoriAll() {
 
   let agenzieVisibili = filtraListaVenditori(state.cacciatoriList.filter((x) => x.cat === 'agenzia'));
   const selAg = $('#selVndAgenziaNome');
+  const selAgSwipe = $('#selVndAgenziaNomeSwipe');
   if (selAg && selAg.options.length <= 1) {
     const nomi = Array.from(new Set(state.cacciatoriList.filter((x) => x.cat === 'agenzia').map((x) => x.nome_agenzia).filter(Boolean))).sort();
-    selAg.innerHTML = '<option value="TUTTE">🏢 Tutte le Agenzie Concorrenti</option>' + nomi.map((n) => `<option value="${escapeHtml(n)}">${escapeHtml(n)}</option>`).join('');
+    const optsHtml = '<option value="TUTTE">🏢 Tutte le Agenzie Concorrenti</option>' + nomi.map((n) => `<option value="${escapeHtml(n)}">${escapeHtml(n)}</option>`).join('');
+    selAg.innerHTML = optsHtml;
+    if (selAgSwipe) selAgSwipe.innerHTML = optsHtml;
   }
   if (selAg && selAg.value !== 'TUTTE') agenzieVisibili = agenzieVisibili.filter((x) => x.nome_agenzia === selAg.value);
   if (state.vndSoloRibassi) agenzieVisibili = agenzieVisibili.filter((x) => x.ha_ribasso || x.ribasso_importo < 0);
@@ -246,6 +249,8 @@ function renderVenditoriAll() {
 
   if ($('#badgeVndCoda')) $('#badgeVndCoda').textContent = String(prontiConRecapito.length);
   if ($('#badgeVndPrivati')) $('#badgeVndPrivati').textContent = String(privVisibili.length);
+  if ($('#badgeVndPrivatiSwipe')) $('#badgeVndPrivatiSwipe').textContent = String(privVisibili.length);
+  if ($('#badgeVndAgenzieSwipe')) $('#badgeVndAgenzieSwipe').textContent = String(agenzieVisibili.length);
   if ($('#badgeVndSenzaRecapiti')) $('#badgeVndSenzaRecapiti').textContent = String(senzaRecapitiList.length);
   if ($('#badgeVndSospetti')) $('#badgeVndSospetti').textContent = String(sospettiVisibili.length);
   if ($('#badgeVndAgenzie')) $('#badgeVndAgenzie').textContent = String(agenzieVisibili.length);
@@ -253,6 +258,9 @@ function renderVenditoriAll() {
   if ($('#lblVndCountReady')) $('#lblVndCountReady').textContent = String(prontiConRecapito.length);
   if ($('#lblVndCountMem')) $('#lblVndCountMem').textContent = String(inMemoriaList.length);
   if ($('#lblVndCountAll')) $('#lblVndCountAll').textContent = String(privatiAll.length);
+
+  renderSwipeDeckVenditori(privVisibili, agenzieVisibili, mem);
+  aggiornaGlobalKpiStrip();
 
   const emailReady = privatiAll.filter((x) => x.email_contatto && x.email_contatto.includes('@') && !getStatoMemoriaItem(x, mem));
   if ($('#btnVndEmailAll')) {
@@ -348,6 +356,164 @@ function renderVenditoriAll() {
   }
 }
 
+function renderSwipeDeckVenditori(privList, agenzieList, mem) {
+  const deckWrap = $('#vndSwipeDeckContainer');
+  const swipeSection = state.vndSwipeSection || 'privati';
+  const isSwipeView = (state.vndViewMode || 'swipe') === 'swipe';
+
+  $$('[data-ann-top]').forEach((b) => b.classList.toggle('active', b.dataset.annTop === swipeSection));
+  if ($('#btnVndToggleViewMode')) {
+    $('#btnVndToggleViewMode').textContent = isSwipeView ? '📋 Vista Lista & Filtri' : '🃏 Vista Scheda (1 Mano)';
+  }
+  if ($('#vndSwipeToolbarAgenzie')) {
+    $('#vndSwipeToolbarAgenzie').style.display = (isSwipeView && swipeSection === 'agenzie') ? 'flex' : 'none';
+  }
+  if ($('#vndSwipeModeWrap')) $('#vndSwipeModeWrap').style.display = (isSwipeView && swipeSection !== 'xml') ? 'block' : 'none';
+  if ($('#vndClassicModeWrap')) $('#vndClassicModeWrap').style.display = (!isSwipeView && swipeSection !== 'xml') ? 'block' : 'none';
+  if ($('#vndInlineXmlWrap')) $('#vndInlineXmlWrap').style.display = (swipeSection === 'xml') ? 'block' : 'none';
+
+  if (swipeSection === 'xml') {
+    if (typeof window.caricaAnnunciPubblicatiXML === 'function') window.caricaAnnunciPubblicatiXML(false);
+    return;
+  }
+  if (!isSwipeView || !deckWrap) return;
+
+  const isAgenzie = swipeSection === 'agenzie';
+  const list = isAgenzie ? agenzieList : privList;
+  if (!list.length) {
+    deckWrap.innerHTML = `
+      <div class="card" style="text-align:center; padding:24px 16px;">
+        <div style="font-size:36px;">✅</div>
+        <h3 style="margin:8px 0 4px;">${isAgenzie ? 'Nessun annuncio Agenzie per questo filtro' : 'Tutti i Privati sono stati visti o contattati!'}</h3>
+        <p class="muted" style="margin:0 0 12px;">Il fumetto rosso sugli annunci è aggiornato in tempo reale. — Immobiliare Giancani</p>
+        ${state.vndLastVistoUndoId ? `<button type="button" id="btnSwipeUndoEmpty" class="btn btn-outline btn-sm">↩️ Ripristina ultimo visto</button>` : ''}
+      </div>`;
+    if ($('#btnSwipeUndoEmpty')) {
+      $('#btnSwipeUndoEmpty').onclick = () => {
+        rimuoviDaVistiStorage(state.vndLastVistoUndoId);
+        state.vndLastVistoUndoId = null;
+        renderVenditoriAll();
+      };
+    }
+    return;
+  }
+
+  if (state.vndSwipeIdx >= list.length || state.vndSwipeIdx < 0) state.vndSwipeIdx = 0;
+  const cur = list[state.vndSwipeIdx];
+  const hasWa = Boolean(cur.telefono && cur.telefono.trim().length >= 8);
+  const hasEm = Boolean(cur.email_contatto && cur.email_contatto.includes('@'));
+  const mqFmt = normalizzaMetriQuadriStr(cur.superficie || '120');
+  const titleMain = `${cur.tipologia || 'Immobile'} ${mqFmt}${cur.comune ? ` - ${cur.comune}` : ''}`;
+  let sitoFonte = cur.portale || cur.fonte || '';
+  if (!sitoFonte && cur.url) {
+    try { sitoFonte = new URL(cur.url).hostname.replace(/^www\./i, ''); } catch { sitoFonte = 'Portale'; }
+  }
+  const primaryLabel = isAgenzie
+    ? '🌐 Apri Annuncio Portale'
+    : (hasWa ? '💬 Contatta WhatsApp 1-Click' : (hasEm ? '✉️ Contatta Email 1-Click' : '📞 Inserisci Telefono & Contatta'));
+
+  deckWrap.innerHTML = `
+    <div class="swipe-deck-wrap">
+      <div class="swipe-pill-top">
+        <span>${isAgenzie ? '🏢 Agenzie Concorrenti' : 'Nuovi Privati'} • ${list.length} da vedere</span>
+        <span class="swipe-pill-badge">${list.length}</span>
+      </div>
+
+      <article class="swipe-deck-card" id="swipeActiveCard">
+        <div class="swipe-deck-hero">
+          <img src="${escapeHtml(cur.foto_url || './assets/icon-192.png')}" alt="${escapeHtml(titleMain)}" onerror="this.src='./assets/icon-192.png'">
+          <span class="crm-badge-top ${isAgenzie ? 'agenzia' : ''}">${isAgenzie ? escapeHtml(cur.nome_agenzia || 'Agenzia') : escapeHtml(cur.nome_privato || 'Privato')}</span>
+          <div style="position:absolute; top:8px; right:8px; background:rgba(255,255,255,0.94); border:1px solid #cbd5e1; border-radius:999px; padding:3px 9px; font-size:11px; font-weight:800; color:#0369a1;">
+            ${state.vndSwipeIdx + 1}/${list.length} • ${escapeHtml(sitoFonte)}
+          </div>
+          ${(cur.ha_ribasso || cur.ribasso_importo < 0) ? `<span class="crm-price-tag" style="background:#dc2626;">📉 Ribasso ${cur.ribasso_importo} €</span>` : ''}
+        </div>
+        <div class="swipe-deck-body">
+          <div class="swipe-deck-title">${escapeHtml(titleMain)}</div>
+          <div class="swipe-deck-price">${escapeHtml(cur.prezzo || 'Trattativa Riservata')}</div>
+          <div class="swipe-deck-meta">
+            ${cur.via_zona ? `<span class="crm-tag">📍 ${escapeHtml(cur.via_zona)}</span>` : ''}
+            ${hasWa ? `<span class="crm-tag" style="background:#ecfdf5; color:#047857; border-color:#6ee7b7; font-weight:800;">📞 ${escapeHtml(cur.telefono)}</span>` : ''}
+            ${cur.timestamp ? `<span class="crm-tag">📅 ${escapeHtml(cur.timestamp)}</span>` : ''}
+          </div>
+          ${cur.descrizione ? `<div class="swipe-deck-colf">📄 ${escapeHtml(cur.descrizione)}</div>` : ''}
+        </div>
+      </article>
+
+      <div class="swipe-deck-actions">
+        <button type="button" id="btnSwipePrimary" class="swipe-btn-big swipe-btn-wa">${primaryLabel}</button>
+        <button type="button" id="btnSwipeSkip" class="swipe-btn-big swipe-btn-skip">⏭️ Salta / Già Visto</button>
+        <button type="button" id="btnSwipeMatch" class="swipe-btn-big swipe-btn-match">🤝 Incrocia Acquirenti</button>
+      </div>
+
+      <div style="display:flex; gap:8px; flex-wrap:wrap; justify-content:center; width:100%;">
+        <button type="button" id="btnSwipeToDrive" class="btn btn-outline btn-sm">☁️ Carica su Drive</button>
+        <button type="button" id="btnSwipeToVideo" class="btn btn-outline btn-sm">🎬 Monta Video</button>
+        ${!isAgenzie ? `<button type="button" id="btnSwipeMarkAgenzia" class="btn btn-outline btn-sm">🏢 È Agenzia</button>` : ''}
+        ${state.vndLastVistoUndoId ? `<button type="button" id="btnSwipeUndo" class="btn btn-outline btn-sm">↩️ Annulla Visto</button>` : ''}
+      </div>
+    </div>
+  `;
+
+  // Touch swipe sinistra -> Salta/Già Visto, destra -> scheda precedente
+  const cardEl = $('#swipeActiveCard');
+  if (cardEl) {
+    let startX = 0;
+    cardEl.ontouchstart = (e) => { startX = e.touches[0].clientX; };
+    cardEl.ontouchend = (e) => {
+      const dx = (e.changedTouches[0]?.clientX || startX) - startX;
+      if (dx < -65) $('#btnSwipeSkip')?.click();
+      else if (dx > 65 && state.vndSwipeIdx > 0) {
+        state.vndSwipeIdx -= 1;
+        renderVenditoriAll();
+      }
+    };
+  }
+
+  if ($('#btnSwipePrimary')) {
+    $('#btnSwipePrimary').onclick = () => {
+      if (isAgenzie) {
+        if (cur.url) window.open(cur.url, '_blank');
+        segnaComeVistoStorage(cur.id);
+        state.vndLastVistoUndoId = cur.id;
+        renderVenditoriAll();
+      } else if (hasWa) {
+        avviaWhatsAppVenditore(cur);
+      } else if (hasEm) {
+        avviaEmailVenditore(cur, true);
+      } else {
+        avviaWhatsAppVenditore(cur);
+      }
+    };
+  }
+  if ($('#btnSwipeSkip')) {
+    $('#btnSwipeSkip').onclick = () => {
+      segnaComeVistoStorage(cur.id);
+      state.vndLastVistoUndoId = cur.id;
+      showToast('👁️ Segnato come già visto!');
+      renderVenditoriAll();
+    };
+  }
+  if ($('#btnSwipeMatch')) $('#btnSwipeMatch').onclick = () => ponteImmobileAAcquirenti(cur);
+  if ($('#btnSwipeToDrive')) $('#btnSwipeToDrive').onclick = () => ponteVenditoreAInserzione(cur);
+  if ($('#btnSwipeToVideo')) $('#btnSwipeToVideo').onclick = () => ponteImmobileAMontaVideo(cur);
+  if ($('#btnSwipeMarkAgenzia')) {
+    $('#btnSwipeMarkAgenzia').onclick = () => {
+      segnaComeAgenziaStorage(cur.id, cur.telefono, state.cacciatoriList);
+      showToast('🏢 Spostato in Agenzie!');
+      renderVenditoriAll();
+    };
+  }
+  if ($('#btnSwipeUndo')) {
+    $('#btnSwipeUndo').onclick = () => {
+      rimuoviDaVistiStorage(state.vndLastVistoUndoId);
+      state.vndLastVistoUndoId = null;
+      showToast('↩️ Immobile ripristinato!');
+      renderVenditoriAll();
+    };
+  }
+}
+
 function selezionaVndSubTab(sub) {
   state.vndSub = sub;
   $$('#vndSubNav .sub-pill').forEach((b) => b.classList.toggle('active', b.dataset.vndSub === sub));
@@ -357,7 +523,38 @@ function selezionaVndSubTab(sub) {
 
 
 export function bindVenditoriEvents() {
-  // BIND CATEGORIA 1 (VENDITORI)
+  // BIND CATEGORIA 1 (VENDITORI — OPZIONE 2 SCORRI & AGISCI + VISTA CLASSICA)
+  $$('[data-ann-top]').forEach((b) => {
+    b.onclick = () => {
+      state.vndSwipeSection = b.dataset.annTop || 'privati';
+      state.vndSwipeIdx = 0;
+      if (state.vndSwipeSection === 'agenzie' && state.vndViewMode !== 'swipe') selezionaVndSubTab('agenzie');
+      else if (state.vndSwipeSection === 'privati' && state.vndViewMode !== 'swipe') selezionaVndSubTab('coda');
+      else renderVenditoriAll();
+    };
+  });
+  if ($('#btnVndToggleViewMode')) {
+    $('#btnVndToggleViewMode').onclick = () => {
+      state.vndViewMode = state.vndViewMode === 'swipe' ? 'lista' : 'swipe';
+      renderVenditoriAll();
+    };
+  }
+  if ($('#btnToggleRibassiSwipe')) {
+    $('#btnToggleRibassiSwipe').onclick = () => {
+      state.vndSoloRibassi = !state.vndSoloRibassi;
+      $('#btnToggleRibassiSwipe').classList.toggle('btn-gold', state.vndSoloRibassi);
+      $('#btnToggleRibassi')?.classList.toggle('btn-gold', state.vndSoloRibassi);
+      state.vndSwipeIdx = 0;
+      renderVenditoriAll();
+    };
+  }
+  if ($('#selVndAgenziaNomeSwipe')) {
+    $('#selVndAgenziaNomeSwipe').onchange = (e) => {
+      if ($('#selVndAgenziaNome')) $('#selVndAgenziaNome').value = e.target.value;
+      state.vndSwipeIdx = 0;
+      renderVenditoriAll();
+    };
+  }
   $$('#vndSubNav .sub-pill').forEach((b) => { b.onclick = () => selezionaVndSubTab(b.dataset.vndSub); });
   $$('#vndComuneChips .chip').forEach((c) => {
     c.onclick = () => {

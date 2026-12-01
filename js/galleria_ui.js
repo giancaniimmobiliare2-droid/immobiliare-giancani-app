@@ -1,8 +1,11 @@
 import { GAS_WEBAPP_URL, state, uiHooks, $, $$, showToast, escapeHtml } from './app_core.js';
 import { getSettings } from './storage.js';
+import { normalizzaMetriQuadri } from './gemini_client.js';
+import { formatGiancaniMq } from './video_engine.js';
+import { parseMqNumerico } from './crm_venditori_acquirenti.js';
 import {
   TIPO_IMMOBILE_LIST, STATO_IMMOBILE_LIST, SMART_STANZE_CONFIG, FOTO_PRESETS,
-  WATERMARK_POSIZIONI, normalizzaMetriQuadriStr, normalizzaPrezzoStr, forzaBrandingChiusura,
+  WATERMARK_POSIZIONI, FRASI_PRESTIGIO_STORIE, normalizzaMetriQuadriStr, normalizzaPrezzoStr, forzaBrandingChiusura,
   estraiTipoImmobileDaNomeCartella, deduciStanzaOImmobile, getSottoDettagliStanza,
   generaTestoDescrittivoStanza, analizzaFotoConGeminiVision,
   applicaFiltroEFotoEditorCanvas, preparaFileBase64ConEditorOpts
@@ -17,6 +20,7 @@ const aggiornaListaMedia = () => uiHooks.aggiornaListaMedia();
 
 function selezionaInsSubTab(sub) {
   $$('#insSubNav .sub-pill').forEach((b) => b.classList.toggle('active', b.dataset.insSub === sub));
+  if ($('#insPanelGrafiche0840')) $('#insPanelGrafiche0840').style.display = sub === 'grafiche0840' ? 'block' : 'none';
   if ($('#insPanelUpload')) $('#insPanelUpload').style.display = sub === 'upload' ? 'block' : 'none';
   if ($('#insPanelGalleria')) $('#insPanelGalleria').style.display = sub === 'galleria' ? 'block' : 'none';
   if ($('#insPanelCartelle')) $('#insPanelCartelle').style.display = sub === 'cartelle' ? 'block' : 'none';
@@ -486,12 +490,91 @@ function avviaLoopPanorama360() {
   state.pano360Raf = requestAnimationFrame(step);
 }
 
+function formatSpeedReadable(bytesPerSec) {
+  const bps = Math.max(0, Number(bytesPerSec) || 0);
+  if (bps >= 1024 * 1024) return `${(bps / (1024 * 1024)).toFixed(2)} MB/s`;
+  return `${Math.max(1, Math.round(bps / 1024))} KB/s`;
+}
+
+function formatBytesMB(bytes) {
+  return `${((Math.max(0, Number(bytes) || 0)) / (1024 * 1024)).toFixed(2)} MB`;
+}
+
 async function gasPostJson(payload) {
   const res = await fetch(GAS_WEBAPP_URL, {
     method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify(payload)
   });
   if (!res.ok) throw new Error(`HTTP ${res.status}`);
   return await res.json();
+}
+
+function gasPostJsonWithProgress(payload, onProgress) {
+  return new Promise((resolve, reject) => {
+    const bodyStr = JSON.stringify(payload);
+    const totalPayloadBytes = new Blob([bodyStr]).size;
+    const startTs = performance.now();
+    const xhr = new XMLHttpRequest();
+    xhr.open('POST', GAS_WEBAPP_URL, true);
+    xhr.setRequestHeader('Content-Type', 'text/plain;charset=utf-8');
+
+    xhr.upload.onprogress = (ev) => {
+      const loaded = ev.loaded || 0;
+      const tot = ev.lengthComputable && ev.total > 0 ? ev.total : totalPayloadBytes;
+      const elapsedSec = Math.max(0.15, (performance.now() - startTs) / 1000);
+      const speed = loaded / elapsedSec;
+      const pct = Math.min(99, Math.round((loaded / Math.max(1, tot)) * 100));
+      if (typeof onProgress === 'function') {
+        onProgress({ loaded, total: tot, pct, speedBps: speed });
+      }
+    };
+
+    xhr.onload = () => {
+      if (xhr.status < 200 || xhr.status >= 300) {
+        reject(new Error(`HTTP ${xhr.status}`));
+        return;
+      }
+      try {
+        resolve(JSON.parse(xhr.responseText || '{}'));
+      } catch {
+        reject(new Error('Risposta non valida dal server Apps Script'));
+      }
+    };
+    xhr.onerror = () => reject(new Error('Errore di rete durante l\'invio su Drive'));
+    xhr.ontimeout = () => reject(new Error('Timeout connessione Drive'));
+    xhr.send(bodyStr);
+  });
+}
+
+async function fetchTextWithSpeedMonitor(url, onProgress) {
+  const startTs = performance.now();
+  const res = await fetch(url);
+  if (!res.ok) throw new Error(`HTTP ${res.status}`);
+  const totalHeader = Number(res.headers.get('Content-Length') || 0);
+  if (!res.body || !res.body.getReader) {
+    const txt = await res.text();
+    const elapsed = Math.max(0.05, (performance.now() - startTs) / 1000);
+    if (onProgress) onProgress({ loaded: txt.length, total: txt.length, pct: 100, speedBps: txt.length / elapsed });
+    return txt;
+  }
+  const reader = res.body.getReader();
+  const chunks = [];
+  let loaded = 0;
+  while (true) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    chunks.push(value);
+    loaded += value.byteLength;
+    const elapsed = Math.max(0.08, (performance.now() - startTs) / 1000);
+    const total = totalHeader > 0 ? totalHeader : Math.max(loaded, 32768);
+    const pct = totalHeader > 0 ? Math.min(99, Math.round((loaded / total) * 100)) : Math.min(95, Math.round((loaded / (loaded + 8192)) * 100));
+    if (onProgress) onProgress({ loaded, total, pct, speedBps: loaded / elapsed });
+  }
+  const merged = new Uint8Array(loaded);
+  let pos = 0;
+  for (const c of chunks) { merged.set(c, pos); pos += c.byteLength; }
+  const elapsed = Math.max(0.05, (performance.now() - startTs) / 1000);
+  if (onProgress) onProgress({ loaded, total: loaded, pct: 100, speedBps: loaded / elapsed });
+  return new TextDecoder('utf-8').decode(merged);
 }
 
 async function creaSoloFoglioECartella() {
@@ -515,15 +598,36 @@ async function creaSoloFoglioECartella() {
   }
 }
 
-async function avviaUploadSuDriveESheet() {
+let _pendingUploadSchedaConfirm = false;
+
+async function avviaUploadSuDriveESheet(retryOnlyFailed = false) {
   const folderName = $('#drvUploadFolderName').value.trim();
   if (!folderName) { showToast('Inserisci il nome della proprietà o cartella (es. Casa Poggio)!'); return; }
-  if (!state.uploadQueueFiles.length) { showToast('Seleziona almeno una foto o video dallo smartphone!'); return; }
+
+  const targetQueue = (retryOnlyFailed && Array.isArray(state.lastFailedUploadItems) && state.lastFailedUploadItems.length)
+    ? state.lastFailedUploadItems
+    : state.uploadQueueFiles;
+
+  if (!targetQueue.length) { showToast('Seleziona almeno una foto o video dallo smartphone!'); return; }
+
+  // Flusso identico a Generator.html: se Prezzo o Zona non sono stati compilati/confermati, apre la Scheda Immobile & Regia DarIA prima dell'upload
+  const prezzoRaw = ($('#drvPrezzo')?.value || '').trim();
+  const zonaRaw = ($('#drvZona')?.value || '').trim();
+  if (!retryOnlyFailed && !_pendingUploadSchedaConfirm && (!prezzoRaw || !zonaRaw)) {
+    state.schedaModalAction = 'upload';
+    apriModalSchedaImmobileDarIA();
+    showToast('📋 Completa o conferma la Scheda Immobile DarIA prima di caricare!');
+    return;
+  }
+  _pendingUploadSchedaConfirm = false;
 
   const progWrap = $('#drvUploadProgress');
   const pBar = $('#drvUploadBar');
   const pPct = $('#drvUploadPct');
   const pLbl = $('#drvUploadStatus');
+  const pSpeed = $('#drvUploadSpeedBadge');
+  const pTransferred = $('#drvUploadTransferred');
+  const pEta = $('#drvUploadEta');
   const reportBox = $('#drvUploadFilesReportBox');
   const resBox = $('#drvUploadResultBox');
   const btn = $('#btnDrvUploadAll');
@@ -531,12 +635,16 @@ async function avviaUploadSuDriveESheet() {
   progWrap.style.display = 'block';
   pBar.style.width = '2%';
   if (pPct) pPct.textContent = '0%';
+  if (pSpeed) pSpeed.textContent = '⚡ Calcolo velocità...';
+  if (pTransferred) pTransferred.textContent = '0.00 MB';
+  if (pEta) pEta.textContent = '⏱️ Calcolo tempo...';
   btn.disabled = true;
   resBox.innerHTML = '';
 
-  const total = state.uploadQueueFiles.length;
+  const total = targetQueue.length;
+  const totalBytesAll = targetQueue.reduce((acc, it) => acc + (it.file?.size || 0), 0);
   if (reportBox) {
-    reportBox.innerHTML = state.uploadQueueFiles.map((it, idx) => {
+    reportBox.innerHTML = targetQueue.map((it, idx) => {
       const mb = (it.file.size / (1024 * 1024)).toFixed(2);
       const isVid = (it.file.type || '').startsWith('video/');
       const icon = isVid ? '🎥' : (it.tipoMedia === '360' ? '🌐' : '🖼️');
@@ -552,12 +660,17 @@ async function avviaUploadSuDriveESheet() {
   const defLogoPos = $('#drvWatermarkPos')?.value || 'centrale_semitrasparente';
   const successes = [];
   const fails = [];
+  const failedItemsToRetry = [];
+  let completedBytesBefore = 0;
+  let speedSamples = [];
+  const batchStartTs = performance.now();
 
   for (let i = 0; i < total; i++) {
-    const item = state.uploadQueueFiles[i];
-    const pct = Math.round((i / total) * 100);
-    pBar.style.width = `${Math.max(6, pct)}%`;
-    if (pPct) pPct.textContent = `${pct}%`;
+    const item = targetQueue[i];
+    const fileSize = item.file?.size || 0;
+    const pctStart = Math.round((i / total) * 100);
+    pBar.style.width = `${Math.max(4, pctStart)}%`;
+    if (pPct) pPct.textContent = `${pctStart}%`;
     pLbl.textContent = `Elaborazione ${i + 1} di ${total}: ${item.file.name}...`;
     const stEl = $(`#up-rep-status-${i}`);
     if (stEl) stEl.innerHTML = '🎨 Watermark & Ridimensionamento...';
@@ -574,7 +687,7 @@ async function avviaUploadSuDriveESheet() {
       const colF = item.colonnaF?.trim() ? forzaBrandingChiusura(item.colonnaF) : generaTestoDescrittivoStanza(item.stanza, datiScheda, folderName);
       if (stEl) stEl.innerHTML = '🚀 Invio a Google Drive...';
 
-      const out = await gasPostJson({
+      const out = await gasPostJsonWithProgress({
         action: 'carica_singolo_file',
         nomeCartella: folderName,
         datiScheda,
@@ -587,23 +700,49 @@ async function avviaUploadSuDriveESheet() {
           stanzaCustom: item.stanza,
           descrizioneColonnaF: colF
         }
+      }, ({ pct, speedBps }) => {
+        speedSamples.push(speedBps);
+        const globalPct = Math.min(99, Math.round(((i + (pct / 100)) / total) * 100));
+        const curLoadedApprox = completedBytesBefore + Math.round(fileSize * (pct / 100));
+        const remainingBytes = Math.max(0, totalBytesAll - curLoadedApprox);
+        const etaSec = speedBps > 0 ? Math.max(1, Math.round(remainingBytes / speedBps)) : 0;
+        pBar.style.width = `${Math.max(4, globalPct)}%`;
+        if (pPct) pPct.textContent = `${globalPct}%`;
+        if (pSpeed) pSpeed.textContent = `⚡ ${formatSpeedReadable(speedBps)}`;
+        if (pTransferred) pTransferred.textContent = `📦 ${formatBytesMB(curLoadedApprox)} / ${formatBytesMB(totalBytesAll)}`;
+        if (pEta) pEta.textContent = etaSec > 0 ? `⏱️ ~${etaSec}s rimasti` : '⏱️ Quasi finito...';
+        if (stEl) stEl.innerHTML = `🚀 Invio ${pct}% (${formatSpeedReadable(speedBps)})`;
       });
+
+      completedBytesBefore += fileSize;
       if (out && out.success) {
         successes.push(out);
         if (stEl) stEl.innerHTML = `<span style="color:#059669;">✅ Caricato (${escapeHtml(out.stanza || item.stanza)})</span>`;
       } else {
         const errMsg = out?.error || 'Errore Apps Script';
         fails.push({ name: item.file.name, err: errMsg });
+        failedItemsToRetry.push(item);
         if (stEl) stEl.innerHTML = `<span style="color:#dc2626;">❌ ${escapeHtml(errMsg)}</span>`;
       }
     } catch (err) {
+      completedBytesBefore += fileSize;
       fails.push({ name: item.file.name, err: err.message });
+      failedItemsToRetry.push(item);
       if (stEl) stEl.innerHTML = `<span style="color:#dc2626;">❌ ${escapeHtml(err.message)}</span>`;
     }
   }
 
+  state.lastFailedUploadItems = failedItemsToRetry;
+  const totalSec = Math.max(0.2, (performance.now() - batchStartTs) / 1000);
+  const avgSpeedBps = speedSamples.length
+    ? speedSamples.reduce((a, b) => a + b, 0) / speedSamples.length
+    : (totalBytesAll / totalSec);
+
   pBar.style.width = '100%';
   if (pPct) pPct.textContent = '100%';
+  if (pSpeed) pSpeed.textContent = `⚡ Media ${formatSpeedReadable(avgSpeedBps)}`;
+  if (pTransferred) pTransferred.textContent = `📦 ${formatBytesMB(totalBytesAll)}`;
+  if (pEta) pEta.textContent = `⏱️ Completato in ${totalSec.toFixed(1)}s`;
   pLbl.textContent = fails.length === 0
     ? `✅ OK! Tutti i ${total} file caricati su Drive!`
     : `⚠️ Attenzione: ${fails.length} su ${total} foto/video NON caricati su Drive!`;
@@ -618,17 +757,18 @@ async function avviaUploadSuDriveESheet() {
   const last = successes[successes.length - 1] || {};
   const cleanTabTarget = last.tabName || folderName.replace(/[\[\]\*?:/\\']/g, '').replace(/\s+/g, '_').trim();
   const failsHtml = fails.length > 0
-    ? `<div style="background:#fef2f2; border:1px solid #ef4444; color:#991b1b; padding:10px; border-radius:8px; margin-bottom:10px;">
-        <strong>⚠️ ATTENZIONE: ${fails.length} su ${total} foto/video NON sono state caricate su Drive!</strong>
-        <ul style="margin:6px 0 0 18px; padding:0; font-size:12px;">
+    ? `<div style="background:#fef2f2; border:1.5px solid #ef4444; color:#991b1b; padding:12px; border-radius:12px; margin-bottom:10px;">
+        <strong>⚠️ ATTENZIONE: vedi che ${fails.length} su ${total} foto/video NON sono state caricate su Drive!</strong>
+        <ul style="margin:6px 0 8px 18px; padding:0; font-size:12px;">
           ${fails.map(f => `<li><strong>${escapeHtml(f.name)}</strong>: ${escapeHtml(f.err || 'Errore')}</li>`).join('')}
         </ul>
+        <button type="button" id="btnRetryFailedUploads" class="btn btn-danger btn-sm" style="width:100%;">🔄 Riprova SOLO le ${fails.length} foto non caricate</button>
       </div>`
     : '';
   resBox.innerHTML = `<div class="info-banner ${fails.length ? '' : 'gold-banner'}">
     ${failsHtml}
-    ${fails.length === 0 ? '🎉 <strong>OK! TUTTI I FILE CARICATI SU GOOGLE DRIVE CON SUCCESSO!</strong>' : '⚠️ <strong>CARICAMENTO PARZIALE SU GOOGLE DRIVE</strong>'}<br>
-    Caricati <strong>${successes.length}/${total}</strong> file sul Foglio <strong>${escapeHtml(cleanTabTarget)}</strong> con testi descrittivi da Colonna F per DarIA!
+    ${fails.length === 0 ? `✅ <strong>Drive: ${successes.length}/${total} Foto Caricate OK</strong> (velocità media ${formatSpeedReadable(avgSpeedBps)})` : '⚠️ <strong>CARICAMENTO PARZIALE SU GOOGLE DRIVE</strong>'}<br>
+    Archiviati <strong>${successes.length}/${total}</strong> file sul Foglio <strong>${escapeHtml(cleanTabTarget)}</strong> con testi descrittivi da Colonna F per DarIA!
     <div style="display:flex; gap:12px; flex-wrap:wrap; margin:8px 0;">
       ${last.cartellaImmobileUrl ? `<a href="${last.cartellaImmobileUrl}" target="_blank" style="color:#0284c7; font-weight:800;">📂 Apri Cartella Immobile Drive ↗</a>` : ''}
       ${last.sheetUrl ? `<a href="${last.sheetUrl}" target="_blank" style="color:#b45309; font-weight:800;">📊 Apri Foglio Google Sheet ↗</a>` : ''}
@@ -641,6 +781,9 @@ async function avviaUploadSuDriveESheet() {
     <div style="margin-top:6px; font-weight:800;">— Immobiliare Giancani</div>
   </div>`;
 
+  if ($('#btnRetryFailedUploads')) {
+    $('#btnRetryFailedUploads').onclick = () => avviaUploadSuDriveESheet(true);
+  }
   if ($('#btnPostUpOpenGal')) {
     $('#btnPostUpOpenGal').onclick = () => {
       selezionaInsSubTab('galleria');
@@ -1105,6 +1248,361 @@ function importaFoglioSheetNelMontaggio() {
   goStep(4);
 }
 
+async function caricaSchedaEsistentePerUpload(folderName) {
+  if (!folderName) return;
+  try {
+    const res = await fetch(`${GAS_WEBAPP_URL}?action=get_scheda_immobile&tab=${encodeURIComponent(folderName)}`);
+    const scheda = await res.json();
+    if (scheda && typeof scheda === 'object' && (scheda.tipoImmobile || scheda.metriQuadri || scheda.prezzo || scheda.zona)) {
+      if (scheda.tipoImmobile && $('#drvTipo')) $('#drvTipo').value = scheda.tipoImmobile;
+      if (scheda.metriQuadri && $('#drvMq')) $('#drvMq').value = String(scheda.metriQuadri).replace(/\s*metri quadri/gi, '').trim();
+      if (scheda.prezzo && $('#drvPrezzo')) $('#drvPrezzo').value = scheda.prezzo;
+      if (scheda.zona && $('#drvZona')) $('#drvZona').value = scheda.zona;
+      if (scheda.stato && $('#drvStato')) $('#drvStato').value = scheda.stato;
+      if (scheda.statoDettaglio && $('#drvStatoDettaglio')) $('#drvStatoDettaglio').value = scheda.statoDettaglio;
+      if (scheda.noteDaria && $('#drvNoteDaria')) $('#drvNoteDaria').value = scheda.noteDaria;
+      aggiornaBadgeMqLive();
+      showToast(`📋 Scheda "${folderName}" caricata da Google Sheets!`);
+    }
+  } catch {}
+}
+
+function aggiornaBadgeMqLive() {
+  const v = ($('#drvMq')?.value || '').replace(/m[q²]/gi, '').trim();
+  if ($('#drvMq') && v !== $('#drvMq').value) $('#drvMq').value = v;
+  if ($('#drvMqLiveHint')) {
+    const num = v.replace(/[^\d.,]/g, '').trim() || '120';
+    $('#drvMqLiveHint').textContent = `→ salvato come: ${num} metri quadri`;
+  }
+}
+
+function applicaSchedaAllaCodaUpload() {
+  const folderName = $('#drvUploadFolderName')?.value.trim() || '';
+  const scheda = leggiSchedaDrivePayload();
+  if (!state.uploadQueueFiles.length) {
+    $('#drvDescGenerale').value = generaTestoDescrittivoStanza(scheda.tipoImmobile, scheda, folderName);
+    showToast('🪄 Descrizione principale rigenerata dalla Scheda!');
+    return;
+  }
+  state.uploadQueueFiles.forEach((it) => {
+    it.colonnaF = generaTestoDescrittivoStanza(it.stanza || scheda.tipoImmobile, scheda, folderName);
+  });
+  renderUploadQueueList();
+  showToast(`🔄 Scheda applicata a ${state.uploadQueueFiles.length} foto/video in coda (Colonna F)!`);
+}
+
+function getPaletteGiornoCorrente() {
+  const d = new Date().getDay();
+  const map = {
+    1: { name: 'Giallo Solare & Slate', primary: '#f59e0b', accent: '#92400e', bg: '#fffbeb', card: 'rgba(255,255,255,0.92)' },
+    2: { name: 'Luxury Black & Royal Gold', primary: '#d97706', accent: '#1e293b', bg: '#fef3c7', card: 'rgba(255,255,255,0.92)' },
+    3: { name: 'Emerald Forest & Slate', primary: '#059669', accent: '#064e3b', bg: '#ecfdf5', card: 'rgba(255,255,255,0.92)' },
+    4: { name: 'Bordeaux Prestige & Champagne', primary: '#9f1239', accent: '#881337', bg: '#fff1f2', card: 'rgba(255,255,255,0.92)' },
+    5: { name: 'Deep Carbon & Electric Cyan', primary: '#0284c7', accent: '#0f172a', bg: '#f0f9ff', card: 'rgba(255,255,255,0.92)' },
+    6: { name: 'Royal Indigo & Warm Amber', primary: '#4f46e5', accent: '#312e81', bg: '#eef2ff', card: 'rgba(255,255,255,0.92)' },
+    0: { name: 'Terracotta Sunset & Sand', primary: '#ea580c', accent: '#7c2d12', bg: '#fff7ed', card: 'rgba(255,255,255,0.92)' }
+  };
+  return map[d] || map[1];
+}
+
+function disegnaGraficaSocialCanvas(canvas, item, styleKey, palette) {
+  if (!canvas) return;
+  const w = 720;
+  const h = 960;
+  canvas.width = w;
+  canvas.height = h;
+  const ctx = canvas.getContext('2d');
+
+  // Sfondo base palette
+  ctx.fillStyle = palette.bg;
+  ctx.fillRect(0, 0, w, h);
+
+  // Barra header top
+  ctx.fillStyle = palette.primary;
+  ctx.fillRect(0, 0, w, 96);
+  ctx.fillStyle = '#ffffff';
+  ctx.font = 'bold 28px sans-serif';
+  ctx.textAlign = 'center';
+  ctx.fillText('IMMOBILIARE GIANCANI', w / 2, 56);
+
+  if (state.logoImgObj) {
+    try {
+      const lw = 110;
+      const lh = (state.logoImgObj.height / state.logoImgObj.width) * lw;
+      ctx.drawImage(state.logoImgObj, 24, (96 - lh) / 2, lw, lh);
+    } catch {}
+  }
+
+  // Area foto immobile
+  const drawRest = (imgObj) => {
+    const imgTop = styleKey === 'split_screen' ? 96 : 114;
+    const imgH = styleKey === 'split_screen' ? 460 : 500;
+    const padX = styleKey === 'split_screen' ? 0 : 28;
+    const imgW = w - padX * 2;
+
+    ctx.save();
+    if (imgObj) {
+      const scale = Math.max(imgW / imgObj.width, imgH / imgObj.height);
+      const dw = imgObj.width * scale;
+      const dh = imgObj.height * scale;
+      ctx.beginPath();
+      ctx.rect(padX, imgTop, imgW, imgH);
+      ctx.clip();
+      ctx.drawImage(imgObj, padX + (imgW - dw) / 2, imgTop + (imgH - dh) / 2, dw, dh);
+    } else {
+      ctx.fillStyle = '#e2e8f0';
+      ctx.fillRect(padX, imgTop, imgW, imgH);
+      ctx.fillStyle = '#64748b';
+      ctx.font = 'bold 26px sans-serif';
+      ctx.textAlign = 'center';
+      ctx.fillText('🏠 IMMOBILE DI PREGIO', w / 2, imgTop + imgH / 2);
+    }
+    ctx.restore();
+
+    // Badge prezzo in alto a destra sulla foto
+    ctx.fillStyle = palette.accent;
+    ctx.beginPath();
+    ctx.roundRect(w - 250, imgTop + 18, 210, 48, 24);
+    ctx.fill();
+    ctx.fillStyle = '#ffffff';
+    ctx.font = 'bold 22px sans-serif';
+    ctx.textAlign = 'center';
+    ctx.fillText((item.prezzo || 'Trattativa Ris.').slice(0, 18), w - 145, imgTop + 50);
+
+    // Card descrittiva semi-trasparente in basso (Colonna F + metri quadri + — Immobiliare Giancani)
+    const cardY = 590;
+    ctx.fillStyle = palette.card;
+    ctx.strokeStyle = palette.primary;
+    ctx.lineWidth = 4;
+    ctx.beginPath();
+    ctx.roundRect(24, cardY, w - 48, 344, 24);
+    ctx.fill();
+    ctx.stroke();
+
+    ctx.fillStyle = '#0f172a';
+    ctx.font = 'bold 28px sans-serif';
+    ctx.textAlign = 'left';
+    const titoloClean = normalizzaMetriQuadri(item.titolo || 'Immobile Esclusivo');
+    ctx.fillText(titoloClean.slice(0, 34), 48, cardY + 50);
+
+    ctx.fillStyle = palette.primary;
+    ctx.font = 'bold 22px sans-serif';
+    const subInfo = `📍 ${item.zona || 'Sicilia'} • 📐 ${normalizzaMetriQuadriStr(item.mq || '120')}`;
+    ctx.fillText(subInfo.slice(0, 44), 48, cardY + 88);
+
+    // Testo Colonna F wrappato
+    ctx.fillStyle = '#334155';
+    ctx.font = '20px sans-serif';
+    const colF = forzaBrandingChiusura(normalizzaMetriQuadri(item.colonnaF || `${titoloClean} in zona ${item.zona || 'Sicilia'} di ${normalizzaMetriQuadriStr(item.mq || '120')}.`));
+    const words = colF.split(/\s+/);
+    let line = '';
+    let y = cardY + 132;
+    for (const wd of words) {
+      const test = line ? `${line} ${wd}` : wd;
+      if (ctx.measureText(test).width > w - 104) {
+        ctx.fillText(line, 48, y);
+        line = wd;
+        y += 28;
+        if (y > cardY + 286) break;
+      } else {
+        line = test;
+      }
+    }
+    if (line && y <= cardY + 292) ctx.fillText(line, 48, y);
+
+    ctx.fillStyle = palette.accent;
+    ctx.font = 'bold 20px sans-serif';
+    ctx.textAlign = 'right';
+    ctx.fillText('— Immobiliare Giancani', w - 48, cardY + 324);
+  };
+
+  if (item.pic) {
+    const img = new Image();
+    img.crossOrigin = 'anonymous';
+    img.onload = () => drawRest(img);
+    img.onerror = () => drawRest(null);
+    img.src = item.pic;
+  } else {
+    drawRest(null);
+  }
+}
+
+async function caricaGraficheDelGiorno0840(force = false) {
+  const grid = $('#grafiche0840Grid');
+  const progBox = $('#graficheDownloadProgress');
+  const pBar = $('#graficheDownloadBar');
+  const pPct = $('#graficheDownloadPct');
+  const pSpeed = $('#graficheDownloadSpeed');
+  const pLbl = $('#graficheDownloadStatus');
+  if (!grid) return;
+
+  if (progBox) progBox.style.display = 'block';
+  if (pBar) pBar.style.width = '10%';
+  if (pPct) pPct.textContent = '10%';
+  if (pSpeed) pSpeed.textContent = '⚡ Connessione...';
+  if (pLbl) pLbl.textContent = 'Scaricamento immobili per grafiche giornaliere (08:40)...';
+
+  const palette = getPaletteGiornoCorrente();
+  if ($('#grafichePaletteLabel')) {
+    $('#grafichePaletteLabel').textContent = `🎨 Palette del Giorno: ${palette.name}`;
+  }
+
+  let items = [];
+  try {
+    const xmlTxt = await fetchTextWithSpeedMonitor(
+      `https://www.immobiliaregiancani.it/feed-trovit.xml?t=${Date.now()}`,
+      ({ pct, speedBps, loaded }) => {
+        if (pBar) pBar.style.width = `${Math.max(15, pct)}%`;
+        if (pPct) pPct.textContent = `${pct}%`;
+        if (pSpeed) pSpeed.textContent = `⚡ ${formatSpeedReadable(speedBps)}`;
+        if (pLbl) pLbl.textContent = `Download feed grafiche: ${formatBytesMB(loaded)} (${pct}%)`;
+      }
+    );
+    const doc = new DOMParser().parseFromString(xmlTxt, 'text/xml');
+    const ads = Array.from(doc.querySelectorAll('ad') || []);
+    items = ads.slice(0, 12).map((ad) => {
+      const g = (tag) => (ad.querySelector(tag)?.textContent || '').trim();
+      const pr = g('price');
+      return {
+        titolo: g('title') || 'Immobile',
+        prezzo: pr ? `€ ${Number(pr).toLocaleString('it-IT')}` : 'Trattativa Riservata',
+        mq: g('floor_area') || '120',
+        zona: g('city') || 'Favara',
+        colonnaF: g('content') || '',
+        pic: g('picture_url') || '',
+        url: g('url') || 'https://www.immobiliaregiancani.it'
+      };
+    });
+  } catch {}
+
+  if (!items.length && Array.isArray(state.archivio) && state.archivio.length) {
+    items = state.archivio.slice(0, 10).map((a) => ({
+      titolo: `${a.tipologia || 'Immobile'} ${a.zona || ''}`.trim(),
+      prezzo: a.prezzo || 'Trattativa Riservata',
+      mq: a.metriQuadri || '120',
+      zona: a.zona || 'Favara',
+      colonnaF: a.testo || a.descrizione || '',
+      pic: a.fotoUrl || '',
+      url: 'https://www.immobiliaregiancani.it'
+    }));
+  }
+
+  state.grafiche0840Count = items.length;
+  aggiornaGlobalKpiStrip();
+
+  if (pBar) pBar.style.width = '100%';
+  if (pPct) pPct.textContent = '100%';
+  if (pLbl) pLbl.textContent = items.length ? `✅ ${items.length} grafiche pronte per la pubblicazione manuale!` : '⚠️ Nessuna grafica trovata al momento.';
+
+  if (!items.length) {
+    grid.innerHTML = '<div class="card muted" style="grid-column:1/-1;text-align:center;">Nessun immobile disponibile nel feed al momento. Premi 🔄 Aggiorna Grafiche.</div>';
+    return;
+  }
+
+  const stylesCycle = ['marketing_banner', 'split_screen', 'luxury_glass', 'editorial'];
+  const selStyle = $('#selGraficheStile0840')?.value || 'auto';
+
+  grid.innerHTML = items.map((it, idx) => `
+    <div class="grafica-card">
+      <canvas id="grafica-cvs-${idx}"></canvas>
+      <div class="grafica-card-body">
+        <strong style="font-size:13px; color:#0f172a;">${escapeHtml(normalizzaMetriQuadri(it.titolo))}</strong>
+        <span class="muted">${escapeHtml(it.prezzo)} • ${escapeHtml(normalizzaMetriQuadriStr(it.mq))}</span>
+        <div class="row-actions" style="margin-top:4px;">
+          <button type="button" class="btn btn-gold btn-sm" data-graf-share="${idx}" style="flex:2;">📲 Condividi Social</button>
+          <button type="button" class="btn btn-outline btn-sm" data-graf-dl="${idx}" style="flex:1;">⬇️ HD</button>
+        </div>
+      </div>
+    </div>
+  `).join('');
+
+  items.forEach((it, idx) => {
+    const cvs = $(`#grafica-cvs-${idx}`);
+    const stKey = selStyle === 'auto' ? stylesCycle[idx % stylesCycle.length] : selStyle;
+    disegnaGraficaSocialCanvas(cvs, it, stKey, palette);
+  });
+
+  grid.querySelectorAll('[data-graf-dl]').forEach((b) => {
+    b.onclick = () => {
+      const idx = Number(b.dataset.grafDl);
+      const cvs = $(`#grafica-cvs-${idx}`);
+      if (!cvs) return;
+      const a = document.createElement('a');
+      a.href = cvs.toDataURL('image/png');
+      a.download = `grafica_giancani_${idx + 1}.png`;
+      a.click();
+      showToast('⬇️ Grafica HD scaricata!');
+    };
+  });
+
+  grid.querySelectorAll('[data-graf-share]').forEach((b) => {
+    b.onclick = async () => {
+      const idx = Number(b.dataset.grafShare);
+      const it = items[idx];
+      const cvs = $(`#grafica-cvs-${idx}`);
+      if (!cvs) return;
+      const shareText = forzaBrandingChiusura(normalizzaMetriQuadri(`${it.titolo} (${it.prezzo}) - ${it.colonnaF.slice(0, 180)}`));
+      try {
+        const blob = await new Promise((res) => cvs.toBlob(res, 'image/png'));
+        const file = new File([blob], `immobiliare_giancani_${idx + 1}.png`, { type: 'image/png' });
+        if (navigator.canShare && navigator.canShare({ files: [file] })) {
+          await navigator.share({ title: it.titolo, text: shareText, files: [file] });
+          return;
+        }
+      } catch {}
+      const a = document.createElement('a');
+      a.href = cvs.toDataURL('image/png');
+      a.download = `immobiliare_giancani_${idx + 1}.png`;
+      a.click();
+      try { await navigator.clipboard.writeText(shareText); } catch {}
+      showToast('📲 Grafica scaricata e testo Colonna F copiato negli appunti!');
+    };
+  });
+}
+
+function apriModalModificaImmobileSheet() {
+  const modal = $('#modalModificaImmobileSheet');
+  if (!modal) return;
+  const sel = $('#modEditSheetSelect');
+  if (sel) {
+    sel.innerHTML = '<option value="">-- Seleziona Immobile Sheet --</option>' +
+      state.sheetImmobili.map((im) => `<option value="${escapeHtml(im.tabName || im.name)}">${escapeHtml(im.nome || im.label || im.tabName)}</option>`).join('');
+    if (state.activeSheetTab) sel.value = state.activeSheetTab;
+  }
+  const s = state.activeSheetScheda || leggiSchedaDrivePayload();
+  if ($('#modEditPrezzo')) $('#modEditPrezzo').value = s.prezzo || '';
+  if ($('#modEditMq')) $('#modEditMq').value = String(s.metriQuadri || '120').replace(/\s*metri quadri/gi, '').trim();
+  if ($('#modEditZona')) $('#modEditZona').value = s.zona || '';
+  if ($('#modEditColF')) $('#modEditColF').value = state.activeSheetItems[0]?.testo || $('#drvDescGenerale')?.value || '';
+  modal.classList.add('open');
+}
+
+async function salvaModalModificaImmobileSheet() {
+  const tabName = $('#modEditSheetSelect')?.value || state.activeSheetTab || $('#drvUploadFolderName')?.value.trim();
+  if (!tabName) { showToast('Seleziona un immobile da aggiornare!'); return; }
+  const prezzo = normalizzaPrezzoStr($('#modEditPrezzo')?.value.trim());
+  const metriQuadri = normalizzaMetriQuadriStr($('#modEditMq')?.value.trim() || '120');
+  const zona = $('#modEditZona')?.value.trim() || 'Favara';
+  const testoF = forzaBrandingChiusura(normalizzaMetriQuadri($('#modEditColF')?.value.trim() || ''));
+  const stBox = $('#modEditSheetStatus');
+  if (stBox) { stBox.style.display = 'block'; stBox.textContent = '⏳ Salvataggio su Google Sheets in corso...'; }
+  try {
+    await gasPostJson({
+      action: 'aggiorna_dati_immobile_sheet',
+      tabName,
+      prezzo,
+      metriQuadri,
+      zona,
+      testoColonnaF: testoF
+    });
+    if (stBox) stBox.innerHTML = '✅ Dati aggiornati su Google Sheets (Colonna B, C, F, H)! — Immobiliare Giancani';
+    showToast('✅ Immobile aggiornato su Google Sheets!');
+    setTimeout(() => $('#modalModificaImmobileSheet')?.classList.remove('open'), 900);
+  } catch (err) {
+    if (stBox) stBox.textContent = `⚠️ ${err.message}`;
+  }
+}
+
 // 📋 MODALE SCHEDA IMMOBILE & REGIA DARIA + MODALE REEL 9:16 + SUB 4 STORIE DRIVE
 function apriModalSchedaImmobileDarIA() {
   const s = state.activeSheetScheda || leggiSchedaDrivePayload();
@@ -1139,6 +1637,12 @@ async function salvaModalSchedaImmobileDarIA() {
   if ($('#drvNoteDaria')) $('#drvNoteDaria').value = nuovaScheda.noteDaria;
 
   $('#modalSchedaImmobileStudio').classList.remove('open');
+  if (state.schedaModalAction === 'upload') {
+    state.schedaModalAction = null;
+    _pendingUploadSchedaConfirm = true;
+    avviaUploadSuDriveESheet(false);
+    return;
+  }
   if (state.activeSheetTab) {
     try {
       await gasPostJson({ action: 'salva_scheda_immobile', tabName: state.activeSheetTab, datiScheda: nuovaScheda });
@@ -1201,8 +1705,38 @@ function popolaStorieDriveGalleriaUI() {
 
 export function bindGalleriaEvents() {
   // BIND CATEGORIA 3 (STUDIO GALLERIA & FOTO — SISTEMA TOTALE GENERATOR.HTML DARIA)
-  $$('#insSubNav .sub-pill').forEach((b) => { b.onclick = () => selezionaInsSubTab(b.dataset.insSub); });
-  $('#drvUploadSelectExisting').onchange = (e) => { if (e.target.value) $('#drvUploadFolderName').value = e.target.value; };
+  $$('#insSubNav .sub-pill').forEach((b) => {
+    b.onclick = () => {
+      selezionaInsSubTab(b.dataset.insSub);
+      if (b.dataset.insSub === 'grafiche0840') caricaGraficheDelGiorno0840(false);
+    };
+  });
+  if ($('#btnRefreshGrafiche0840')) $('#btnRefreshGrafiche0840').onclick = () => caricaGraficheDelGiorno0840(true);
+  if ($('#selGraficheStile0840')) $('#selGraficheStile0840').onchange = () => caricaGraficheDelGiorno0840(false);
+
+  $('#drvUploadSelectExisting').onchange = (e) => {
+    if (e.target.value) {
+      $('#drvUploadFolderName').value = e.target.value;
+      const det = estraiTipoImmobileDaNomeCartella(e.target.value);
+      if ($('#drvTipo') && TIPO_IMMOBILE_LIST.includes(det)) $('#drvTipo').value = det;
+      caricaSchedaEsistentePerUpload(e.target.value);
+    }
+  };
+  if ($('#drvMq')) {
+    $('#drvMq').oninput = aggiornaBadgeMqLive;
+    $('#drvMq').onblur = aggiornaBadgeMqLive;
+  }
+  if ($('#btnDrvOpenSchedaFull')) {
+    $('#btnDrvOpenSchedaFull').onclick = () => {
+      state.schedaModalAction = 'sync_form';
+      apriModalSchedaImmobileDarIA();
+    };
+  }
+  if ($('#btnDrvApplySchedaCoda')) $('#btnDrvApplySchedaCoda').onclick = applicaSchedaAllaCodaUpload;
+  if ($('#btnOpenModificaImmobileSheet')) $('#btnOpenModificaImmobileSheet').onclick = apriModalModificaImmobileSheet;
+  if ($('#btnOpenModificaImmobileGal')) $('#btnOpenModificaImmobileGal').onclick = apriModalModificaImmobileSheet;
+  if ($('#btnCloseModEditSheet')) $('#btnCloseModEditSheet').onclick = () => $('#modalModificaImmobileSheet')?.classList.remove('open');
+  if ($('#btnSaveModEditSheet')) $('#btnSaveModEditSheet').onclick = salvaModalModificaImmobileSheet;
   $('#drvUploadFolderName').oninput = (e) => {
     const det = estraiTipoImmobileDaNomeCartella(e.target.value);
     if ($('#drvTipo') && TIPO_IMMOBILE_LIST.includes(det)) $('#drvTipo').value = det;
@@ -1241,7 +1775,7 @@ export function bindGalleriaEvents() {
     e.target.value = '';
   };
   $('#btnDrvCreateSheetOnly').onclick = creaSoloFoglioECartella;
-  $('#btnDrvUploadAll').onclick = avviaUploadSuDriveESheet;
+  $('#btnDrvUploadAll').onclick = () => avviaUploadSuDriveESheet(false);
   $('#btnDrvSendToMontaggio').onclick = () => {
     if (!state.uploadQueueFiles.length) { showToast('Seleziona prima foto o video!'); return; }
     state.uploadQueueFiles.forEach((it) => { state.mediaFiles.push(it.file); state.mediaDurations.push(4); });
@@ -1548,5 +2082,6 @@ export function bindGalleriaEvents() {
 
 export {
   selezionaInsSubTab, initInserzioniGeneratorUI, caricaCartelleDrive,
-  caricaElencoFogliSheet, caricaMediaFoglioSheet, renderGalleriaSheetCards
+  caricaElencoFogliSheet, caricaMediaFoglioSheet, renderGalleriaSheetCards,
+  caricaGraficheDelGiorno0840
 };

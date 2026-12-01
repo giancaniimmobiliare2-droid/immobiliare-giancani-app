@@ -5,12 +5,12 @@ export const ORDINALS_IT = ['1° Prima', '2° Seconda', '3° Terza', '4° Quarta
 export const TIMELINE_PX_PER_SEC = 28;
 
 export const STEP_AREA_TITLES = {
-  0: '🏠 Home Aree • Hub Agenzia',
-  1: '🏷️ Area Venditori & Cacciatori (30gg)',
-  2: '🤝 Area Acquirenti & Smart Match AI',
-  3: '🖼️ Area Galleria & Foto (Generator DarIA)',
-  4: '🎬 Area Studio Video & Timeline Touch',
-  5: '📺 Area Regia Live TV 24H & Share'
+  0: '🏠 Home • 6 Aree Rapide',
+  1: '📢 Annunci Privati, Agenzie & XML',
+  2: '🤝 Acquirenti & Simulatore Mutuo',
+  3: '🎨 Grafiche 08:40 & Carica su Drive',
+  4: '🎬 Studio Video & Timeline Touch',
+  5: '📺 Visite, Agenda & Live TV 24H'
 };
 
 export const state = {
@@ -26,6 +26,13 @@ export const state = {
   vndSoloRibassi: false,
   vndSaltatiIds: [],
   vndSaltatiComuni: [],
+  vndViewMode: 'swipe',
+  vndSwipeSection: 'privati',
+  vndSwipeIdx: 0,
+  vndLastVistoUndoId: null,
+  grafiche0840Count: 0,
+  lastFailedUploadItems: [],
+  schedaModalAction: null,
   acquirenti: [],
   acqMatchContext: null,
   driveLoaded: false,

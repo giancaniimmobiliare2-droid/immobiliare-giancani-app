@@ -277,12 +277,14 @@ function renderVenditoriAll() {
   if (state.vndSoloRibassi) agenzieVisibili = agenzieVisibili.filter((x) => x.ha_ribasso || x.ribasso_importo < 0);
 
   const vistiList = filtraListaVenditori(state.cacciatoriList.filter((x) => visti.includes(x.id) || Boolean(getStatoMemoriaItem(x, mem))));
+  const contattatiRecords = collectContattatiRecords(mem);
 
   if ($('#badgeVndCoda')) $('#badgeVndCoda').textContent = String(prontiConRecapito.length);
   if ($('#badgeVndPrivati')) $('#badgeVndPrivati').textContent = String(privVisibili.length);
   if ($('#badgeVndPrivatiSwipe')) $('#badgeVndPrivatiSwipe').textContent = String(privVisibili.length);
   if ($('#badgeVndAgenzieSwipe')) $('#badgeVndAgenzieSwipe').textContent = String(agenzieVisibili.length);
   if ($('#badgeVndSenzaSwipe')) $('#badgeVndSenzaSwipe').textContent = String(senzaRecapitiList.length);
+  if ($('#badgeVndContattatiSwipe')) $('#badgeVndContattatiSwipe').textContent = String(contattatiRecords.length);
   if ($('#badgeVndSenzaRecapiti')) $('#badgeVndSenzaRecapiti').textContent = String(senzaRecapitiList.length);
   if ($('#badgeVndSospetti')) $('#badgeVndSospetti').textContent = String(sospettiVisibili.length);
   if ($('#badgeVndAgenzie')) $('#badgeVndAgenzie').textContent = String(agenzieVisibili.length);
@@ -291,7 +293,7 @@ function renderVenditoriAll() {
   if ($('#lblVndCountMem')) $('#lblVndCountMem').textContent = String(inMemoriaList.length);
   if ($('#lblVndCountAll')) $('#lblVndCountAll').textContent = String(privatiAll.length);
 
-  renderSwipeDeckVenditori(privVisibili, agenzieVisibili, senzaRecapitiList, mem);
+  renderSwipeDeckVenditori(privVisibili, agenzieVisibili, senzaRecapitiList, mem, contattatiRecords);
   if ($('#btnVndAskRubrica') && window.GiancaniNative && typeof window.GiancaniNative.hasContactsPermission === 'function') {
     $('#btnVndAskRubrica').style.display = window.GiancaniNative.hasContactsPermission() ? 'none' : 'inline-flex';
   }
@@ -391,10 +393,162 @@ function renderVenditoriAll() {
   }
 }
 
-function renderSwipeDeckVenditori(privList, agenzieList, senzaList, mem) {
+function collectContattatiRecords(mem) {
+  const seen = new Set();
+  const list = [];
+  const allAds = Array.isArray(state.cacciatoriList) ? state.cacciatoriList : [];
+  for (const rec of Object.values(mem || {})) {
+    if (!rec || typeof rec !== 'object') continue;
+    const key = String(rec.id || rec.telefono || rec.email_contatto || '').trim();
+    if (!key || seen.has(key)) continue;
+    seen.add(key);
+    const telKey = normalizzaTelefonoChiave(rec.telefono || '');
+    const emKey = String(rec.email_contatto || '').toLowerCase().trim();
+    const matched = allAds.find((x) =>
+      (rec.id && x.id === rec.id)
+      || (telKey && normalizzaTelefonoChiave(x.telefono || '') === telKey)
+      || (emKey && String(x.email_contatto || '').toLowerCase().trim() === emKey)
+    ) || null;
+    const rubricaNome = getNomeRubricaTelefono(rec.telefono || matched?.telefono || '');
+    list.push({
+      id: rec.id || matched?.id || key,
+      telefono: rec.telefono || matched?.telefono || '',
+      email_contatto: rec.email_contatto || matched?.email_contatto || '',
+      nome: rec.nome || matched?.nome_privato || 'Proprietario Privato',
+      rubricaNome,
+      comune: rec.comune || matched?.comune || 'Agrigento',
+      canale: rec.canale || 'CONTATTO_DIRETTO',
+      data_invio: rec.data_invio || '',
+      timestamp_ms: Number(rec.timestamp_ms || 0),
+      giorni_rimanenti: Number(rec.giorni_rimanenti || 0),
+      scaduto_15gg: Boolean(rec.scaduto_15gg),
+      titolo: matched?.titolo || '',
+      prezzo: matched?.prezzo || '',
+      link_portale: matched?.link_portale || ''
+    });
+  }
+  list.sort((a, b) => b.timestamp_ms - a.timestamp_ms);
+  return list;
+}
+
+function esportaContattatiCsv(records) {
+  const escCsv = (val) => `"${String(val || '').replace(/"/g, '""')}"`;
+  const headers = ['Data_Invio', 'Canale', 'Stato_15gg', 'Nome', 'Rubrica_Telefono', 'Telefono', 'Email', 'Comune', 'Titolo_Annuncio', 'Prezzo', 'ID'];
+  const rows = [headers.join(';')];
+  for (const r of records) {
+    const stato = r.scaduto_15gg ? 'Scaduto 15gg (Pronto al richiamo)' : `Nascosto ancora ${r.giorni_rimanenti || 1} gg`;
+    rows.push([
+      escCsv(r.data_invio),
+      escCsv(r.canale),
+      escCsv(stato),
+      escCsv(r.nome),
+      escCsv(r.rubricaNome),
+      escCsv(r.telefono),
+      escCsv(r.email_contatto),
+      escCsv(r.comune),
+      escCsv(r.titolo),
+      escCsv(r.prezzo),
+      escCsv(r.id)
+    ].join(';'));
+  }
+  const csvContent = '\uFEFF' + rows.join('\r\n');
+  const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = `contattati_immobiliare_giancani_${new Date().toISOString().slice(0, 10)}.csv`;
+  document.body.appendChild(a);
+  a.click();
+  setTimeout(() => {
+    document.body.removeChild(a);
+    URL.revokeObjectURL(url);
+  }, 500);
+  showToast(`📥 Esportati ${records.length} contatti in CSV (Excel)!`);
+}
+
+function renderContattatiSection(deckWrap, records) {
+  const attivi = records.filter((r) => !r.scaduto_15gg).length;
+  const scaduti = records.length - attivi;
+  const rowsHtml = records.length
+    ? records.slice(0, 150).map((r, idx) => `
+      <div class="contattato-row-card">
+        <div style="display:flex; justify-content:space-between; align-items:flex-start; gap:8px; flex-wrap:wrap;">
+          <div>
+            <strong style="font-size:14px; color:#f8fafc;">👤 ${escapeHtml(r.rubricaNome || r.nome)}</strong>
+            ${r.rubricaNome && r.rubricaNome !== r.nome ? `<span class="badge-rubrica" style="margin-left:4px;">📱 Rubrica</span>` : ''}
+            <span class="badge-canale-mem" style="margin-left:4px;">${escapeHtml(r.canale)}</span>
+          </div>
+          <span class="muted" style="font-size:11px;">🕒 ${escapeHtml(r.data_invio || 'Data n/d')}</span>
+        </div>
+        <div style="font-size:12px; color:#cbd5e1; margin-top:4px;">
+          📍 <strong>${escapeHtml(r.comune)}</strong>
+          ${r.telefono ? ` • 📞 <span style="color:#6ee7b7;">${escapeHtml(r.telefono)}</span>` : ''}
+          ${r.email_contatto ? ` • ✉️ <span style="color:#7dd3fc;">${escapeHtml(r.email_contatto)}</span>` : ''}
+        </div>
+        ${r.titolo ? `<div class="muted" style="font-size:11.5px; margin-top:3px;">🏠 ${escapeHtml(r.titolo)} ${r.prezzo ? `(${escapeHtml(r.prezzo)})` : ''}</div>` : ''}
+        <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; flex-wrap:wrap; margin-top:8px;">
+          <span style="font-size:11px; font-weight:700; color:${r.scaduto_15gg ? '#34d399' : '#fbbf24'};">
+            ${r.scaduto_15gg ? '🔄 Scaduti i 15 gg — Pronto al richiamo' : `⏳ Nascosto ancora ${r.giorni_rimanenti || 1} gg`}
+          </span>
+          <div style="display:flex; gap:6px; flex-wrap:wrap;">
+            ${r.link_portale ? `<a href="${escapeHtml(r.link_portale)}" target="_blank" class="btn btn-outline btn-sm">🔗 Annuncio</a>` : ''}
+            <button type="button" class="btn btn-outline btn-sm" data-unlock-contattato="${idx}">↺ Rimetti in Coda Ora</button>
+          </div>
+        </div>
+      </div>
+    `).join('')
+    : '<div class="card muted" style="text-align:center; padding:18px;">Nessun annuncio contattato o visto registrato al momento. — Immobiliare Giancani</div>';
+
+  deckWrap.innerHTML = `
+    <div class="card" style="padding:14px; border-color:rgba(16,185,129,0.4);">
+      <div style="font-weight:800; font-size:14px; color:#6ee7b7; margin-bottom:6px;">🗄️ Dove vanno i dati degli annunci contattati?</div>
+      <div class="muted" style="font-size:12px; line-height:1.45;">
+        1. <strong>Sul Telefono (Memoria Locale)</strong>: salvati subito in <code>localStorage['GIANCANI_MEMORIA_30GG']</code> (insieme ai numeri manuali in <code>GIANCANI_NUMERI_AGGIUNTI_MANUALI</code>).<br>
+        2. <strong>Sul Cloud Google Apps Script</strong>: inviati all'archivio <em>Cacciatori Immobiliari</em> (<code>MEMORIA_INVII_30GG</code>) per non perdere i dati tra dispositivi.<br>
+        3. <strong>Ciclo 15 Giorni</strong>: restano nascosti dalla coda per <strong>15 giorni</strong> (${attivi} attivi, ${scaduti} scaduti pronti), poi riaffiorano automaticamente per il richiamo.
+      </div>
+      <div class="row-actions" style="margin-top:10px;">
+        <button type="button" class="btn btn-emerald btn-sm" id="btnExportContattatiCsv" ${records.length ? '' : 'disabled'}>📥 Esporta Elenco CSV (Excel) (${records.length})</button>
+        <button type="button" class="btn btn-cyan btn-sm" id="btnSyncContattatiCloud">☁️ Sincronizza Cloud</button>
+      </div>
+    </div>
+    <div style="margin-top:10px;">${rowsHtml}</div>
+  `;
+
+  if ($('#btnExportContattatiCsv')) {
+    $('#btnExportContattatiCsv').onclick = () => esportaContattatiCsv(records);
+  }
+  if ($('#btnSyncContattatiCloud')) {
+    $('#btnSyncContattatiCloud').onclick = async () => {
+      try {
+        showToast('☁️ Sincronizzazione memoria Cloud in corso...');
+        const synced = await sincronizzaMemoriaCloud();
+        state.cacciatoriMemCloud = synced || {};
+        showToast('✅ Memoria Cloud aggiornata!');
+        renderVenditoriAll();
+        aggiornaGlobalKpiStrip();
+      } catch (e) {
+        showToast('⚠️ Errore sync Cloud: ' + e.message);
+      }
+    };
+  }
+  deckWrap.querySelectorAll('[data-unlock-contattato]').forEach((btn) => {
+    btn.onclick = () => {
+      const r = records[Number(btn.dataset.unlockContattato)];
+      if (!r) return;
+      sbloccaContattoMemoria(r.id, r.telefono, r.email_contatto, state.cacciatoriMemCloud);
+      showToast(`🔓 ${r.rubricaNome || r.nome} rimesso subito in coda!`);
+      renderVenditoriAll();
+      aggiornaGlobalKpiStrip();
+    };
+  });
+}
+
+function renderSwipeDeckVenditori(privList, agenzieList, senzaList, mem, contattatiRecords = []) {
   const deckWrap = $('#vndSwipeDeckContainer');
   const swipeSection = state.vndSwipeSection || 'privati';
   const isSwipeView = (state.vndViewMode || 'swipe') === 'swipe';
+  const isContattatiView = swipeSection === 'contattati';
 
   $$('[data-ann-top]').forEach((b) => b.classList.toggle('active', b.dataset.annTop === swipeSection));
   if ($('#btnVndToggleViewMode')) {
@@ -403,12 +557,16 @@ function renderSwipeDeckVenditori(privList, agenzieList, senzaList, mem) {
   if ($('#vndSwipeToolbarAgenzie')) {
     $('#vndSwipeToolbarAgenzie').style.display = (isSwipeView && swipeSection === 'agenzie') ? 'flex' : 'none';
   }
-  if ($('#vndSwipeModeWrap')) $('#vndSwipeModeWrap').style.display = (isSwipeView && swipeSection !== 'xml') ? 'block' : 'none';
-  if ($('#vndClassicModeWrap')) $('#vndClassicModeWrap').style.display = (!isSwipeView && swipeSection !== 'xml') ? 'block' : 'none';
+  if ($('#vndSwipeModeWrap')) $('#vndSwipeModeWrap').style.display = (isContattatiView || (isSwipeView && swipeSection !== 'xml')) ? 'block' : 'none';
+  if ($('#vndClassicModeWrap')) $('#vndClassicModeWrap').style.display = (!isContattatiView && !isSwipeView && swipeSection !== 'xml') ? 'block' : 'none';
   if ($('#vndInlineXmlWrap')) $('#vndInlineXmlWrap').style.display = (swipeSection === 'xml') ? 'block' : 'none';
 
   if (swipeSection === 'xml') {
     if (typeof window.caricaAnnunciPubblicatiXML === 'function') window.caricaAnnunciPubblicatiXML(false);
+    return;
+  }
+  if (isContattatiView && deckWrap) {
+    renderContattatiSection(deckWrap, contattatiRecords);
     return;
   }
   if (!isSwipeView || !deckWrap) return;

@@ -8,7 +8,7 @@
   <link rel="manifest" href="./manifest.json">
   <link rel="icon" type="image/png" href="./assets/icon-192.png">
   <link rel="apple-touch-icon" href="./assets/icon-192.png">
-  <link rel="stylesheet" href="./css/app.css?v=10">
+  <link rel="stylesheet" href="./css/app.css?v=16">
 </head>
 <body>
   <header>
@@ -224,6 +224,7 @@
           <button type="button" class="annunci-top-pill active" data-ann-top="privati">👤 Privati <span class="sub-badge" id="badgeVndPrivatiSwipe">0</span></button>
           <button type="button" class="annunci-top-pill" data-ann-top="senza_numero">📭 Senza Tel <span class="sub-badge" id="badgeVndSenzaSwipe">0</span></button>
           <button type="button" class="annunci-top-pill" data-ann-top="agenzie">🏢 Agenzie <span class="sub-badge" id="badgeVndAgenzieSwipe">0</span></button>
+          <button type="button" class="annunci-top-pill" data-ann-top="contattati">✅ Contattati <span class="sub-badge" id="badgeVndContattatiSwipe">0</span></button>
           <button type="button" class="annunci-top-pill" onclick="window.caricaAnnunciPubblicatiXML(false); if(window.renderPortaliMonitorPublic) window.renderPortaliMonitorPublic(); document.querySelectorAll('.step-panel').forEach(e=>{e.classList.remove('active'); if(e.id==='step-annunci-pubblicati'){e.classList.add('active'); e.style.display='block';}});">📡 Miei XML</button>
         </div>
 
@@ -559,31 +560,75 @@
         </div>
       </div>
 
-      <!-- SUB 0 (OPZIONE 1): GRAFICHE DEL GIORNO 08:40 CON STORIE DIRETTE & BOT CANALI -->
+      <!-- SUB 0 (OPZIONE 1): GRAFICHE DEL GIORNO 08:40 (10 STILI BOT GITHUB + FOTO REALI + MUSICA) -->
       <div id="insPanelGrafiche0840" style="display:none;">
         <div class="card">
           <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; flex-wrap:wrap;">
             <div>
               <h2 style="margin:0;">🎨 Grafiche Social 9:16 (Ore 08:40)</h2>
-              <div id="grafichePaletteLabel" class="muted" style="margin-top:2px;">🎨 Palette giornaliera automatica • Testi da Colonna F</div>
+              <div id="grafichePaletteLabel" class="muted" style="margin-top:2px;">🎨 10 Stili Bot GitHub + Musica • Testi da Colonna F</div>
             </div>
             <div style="display:flex; gap:6px; align-items:center; flex-wrap:wrap;">
-              <select id="selGraficheStile0840" style="width:auto; padding:6px 10px; font-size:12px;">
-                <option value="auto">🎲 Stili Diversi Automatici</option>
-                <option value="marketing_banner">📐 Marketing Banner</option>
-                <option value="split_screen">🪟 Split Screen</option>
-                <option value="luxury_glass">✨ Luxury Glass</option>
-              </select>
               <button id="btnRefreshGrafiche0840" type="button" class="btn btn-gold btn-sm">🔄 Aggiorna</button>
+            </div>
+          </div>
+
+          <!-- BARRA CONTROLLO STILE BOT GITHUB + IMMOBILE + MUSICA + FORMATO -->
+          <div class="grafiche-controls-bar">
+            <div>
+              <label for="selGraficheStile0840">🎨 Stile Grafico (Bot GitHub)</label>
+              <select id="selGraficheStile0840">
+                <option value="auto">🎲 10 Stili Bot a Rotazione Automatica</option>
+                <option value="cb_curved_wave">🌊 Coldwell Banker Curved Wave</option>
+                <option value="luxury_glass">✨ Luxury Glassmorphism &amp; Oro</option>
+                <option value="split_screen">🪟 Split-Screen 3D Ribbon</option>
+                <option value="gabetti_diagonal">📐 Gabetti Diagonal Cut</option>
+                <option value="capellupo_sidebar">📋 Capellupo Sidebar Tecnica</option>
+                <option value="editorial">📰 Editorial Magazine Chic</option>
+                <option value="marketing_banner">📢 Marketing Banner 3D</option>
+                <option value="minimal_clean">🤍 Minimal Clean Passepartout</option>
+                <option value="twilight_penthouse">🌆 Twilight Penthouse</option>
+                <option value="mediterranean_coastal">🏖️ Mediterranean Coastal</option>
+              </select>
+            </div>
+            <div>
+              <label for="selGraficheImmobileFilter">🏠 Annuncio / Immobile Reale</label>
+              <select id="selGraficheImmobileFilter">
+                <option value="TUTTI">🏠 Tutti gli Immobili Reali in Vendita</option>
+              </select>
+            </div>
+            <div>
+              <label for="selGraficheMusica0840">🎵 Musica di Sottofondo (Bot)</label>
+              <div style="display:flex; gap:5px; align-items:center;">
+                <select id="selGraficheMusica0840" style="flex:1;">
+                  <option value="auto">🎲 Musica Automatica a Rotazione (6 Basi Bot)</option>
+                  <option value="./assets/musica/ambient_ispirazione.mp3">☀️ Ambient Ispirazione Solare</option>
+                  <option value="./assets/musica/jazz_eleganza.mp3">🎷 Jazz Eleganza Luxury</option>
+                  <option value="./assets/musica/pianoforte_armonia.mp3">🎹 Pianoforte Armonia</option>
+                  <option value="./assets/musica/cinematic_emozione.mp3">🎻 Cinematic Emozione</option>
+                  <option value="./assets/musica/ambient_calma.mp3">🌊 Ambient Calma &amp; Relax</option>
+                  <option value="./assets/musica/electronic_modern.mp3">⚡ Electronic Modern House</option>
+                  <option value="custom_file">📁 Carica MP3 dal Telefono...</option>
+                </select>
+                <button id="btnGrafichePlayMusicPreview" type="button" class="btn btn-outline btn-sm" style="width:auto; white-space:nowrap;">🎵 Ascolta Musica</button>
+              </div>
+              <input id="inpGraficheCustomMp3" type="file" accept="audio/*" style="display:none;">
+            </div>
+            <div>
+              <label for="selGraficheFormatoInvio">🎬 Formato Pubblicazione Storie</label>
+              <select id="selGraficheFormatoInvio">
+                <option value="video_musica" selected>🎬 Storia Video 12s con Musica (Come Bot)</option>
+                <option value="foto_png">🖼️ Solo Immagine Statica Rapida (PNG)</option>
+              </select>
             </div>
           </div>
 
           <!-- GUIDA RAPIDA IN 3 PASSI -->
           <div class="info-banner gold-banner" style="margin-top:10px; font-size:12px; line-height:1.45;">
             <strong>💡 Come funziona:</strong><br>
-            1️⃣ L'app prende le <strong>foto reali dei tuoi immobili</strong> da Drive/Sheet e crea le Storie 9:16 coi colori del giorno.<br>
-            2️⃣ Sotto ogni grafica tocca <strong>📘 Storia FB</strong>, <strong>📸 Storia IG</strong>, <strong>💬 Stato WA</strong> o <strong>🎵 TikTok</strong> per aprire subito la Storia pronta.<br>
-            3️⃣ Premi il tasto <strong>🤖 Bot Canali</strong> per inviare subito su <strong>Telegram</strong> e sul tuo <strong>Canale WhatsApp</strong>!
+            1️⃣ L'app carica automaticamente <strong>immobili e foto reali</strong> da Drive/Sheet e dal Feed XML ufficiale coi <strong>10 stili del Bot GitHub</strong>.<br>
+            2️⃣ Premi <strong>🎵 Prova Storia con Musica</strong> per vedere l'animazione, poi tocca <strong>📘 Storia FB</strong>, <strong>📸 Storia IG</strong>, <strong>💬 Stato WA</strong> o <strong>🎵 TikTok</strong>.<br>
+            3️⃣ Premi <strong>🤖 Bot Canali</strong> per inviare subito su <strong>Telegram</strong> e sul tuo <strong>Canale WhatsApp</strong>!
           </div>
 
           <!-- AZIONI RAPIDE BOT + FOTO TELEFONO + CONFIGURAZIONE CANALI -->
@@ -2239,6 +2284,6 @@
   </div>
 
   <div id="toast" class="toast"></div>
-  <script type="module" src="./js/app.js?v=14"></script>
+  <script type="module" src="./js/app.js?v=16"></script>
 </body>
 </html>

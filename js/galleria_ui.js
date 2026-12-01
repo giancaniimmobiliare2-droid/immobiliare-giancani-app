@@ -8,7 +8,7 @@ import {
   WATERMARK_POSIZIONI, FRASI_PRESTIGIO_STORIE, normalizzaMetriQuadriStr, normalizzaPrezzoStr, forzaBrandingChiusura,
   estraiTipoImmobileDaNomeCartella, deduciStanzaOImmobile, getSottoDettagliStanza,
   generaTestoDescrittivoStanza, analizzaFotoConGeminiVision,
-  applicaFiltroEFotoEditorCanvas, preparaFileBase64ConEditorOpts
+  applicaFiltroEFotoEditorCanvas, preparaFileBase64ConEditorOpts, leggiFraseConTTS
 } from './generator_engine.js';
 
 const goStep = (n) => uiHooks.goStep(n);
@@ -17,6 +17,18 @@ const ponteImmobileAMontaVideo = (imm) => uiHooks.ponteImmobileAMontaVideo(imm);
 const ponteImmobileAAcquirenti = (imm) => uiHooks.ponteImmobileAAcquirenti(imm);
 const popolaSelectLiveImmobili = () => uiHooks.popolaSelectLiveImmobili();
 const aggiornaListaMedia = () => uiHooks.aggiornaListaMedia();
+
+async function chiamaRegiaLiveGet(qs, toastMsg = '✅ Comando inviato alla Regia!') {
+  try {
+    const raw = await nativeOrWebFetchText(`${GAS_WEBAPP_URL}?${qs}`, false);
+    const data = JSON.parse(raw || '{}');
+    showToast(data?.message || toastMsg);
+    return data;
+  } catch (err) {
+    showToast(`⚠️ Errore Regia: ${err.message}`);
+    return null;
+  }
+}
 
 function selezionaInsSubTab(sub) {
   $$('#insSubNav .sub-pill').forEach((b) => b.classList.toggle('active', b.dataset.insSub === sub));
@@ -507,81 +519,198 @@ function formatBytesMB(bytes) {
   return `${((Math.max(0, Number(bytes) || 0)) / (1024 * 1024)).toFixed(2)} MB`;
 }
 
-async function gasPostJson(payload) {
-  const res = await fetch(GAS_WEBAPP_URL, {
-    method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify(payload)
-  });
-  if (!res.ok) throw new Error(`HTTP ${res.status}`);
-  return await res.json();
+const _nativeUploadPending = new Map();
+const _nativeFetchPending = new Map();
+let _nativeReqCounter = 1;
+
+function decodeBase64Utf8(b64) {
+  const clean = String(b64 || '').replace(/\s+/g, '');
+  if (!clean) return '';
+  const binStr = atob(clean);
+  const bytes = new Uint8Array(binStr.length);
+  for (let i = 0; i < binStr.length; i++) bytes[i] = binStr.charCodeAt(i);
+  return new TextDecoder('utf-8').decode(bytes);
 }
 
-function gasPostJsonWithProgress(payload, onProgress) {
-  return new Promise((resolve, reject) => {
-    const bodyStr = JSON.stringify(payload);
-    const totalPayloadBytes = new Blob([bodyStr]).size;
-    const startTs = performance.now();
-    const xhr = new XMLHttpRequest();
-    xhr.open('POST', GAS_WEBAPP_URL, true);
-    xhr.setRequestHeader('Content-Type', 'text/plain;charset=utf-8');
+if (typeof window !== 'undefined') {
+  window.__onNativeUploadProgress = (reqId, sent, total, speedBps) => {
+    const entry = _nativeUploadPending.get(reqId);
+    if (!entry || typeof entry.onProgress !== 'function') return;
+    const tot = Math.max(1, Number(total) || entry.totalBytes || 1);
+    const loaded = Math.min(tot, Number(sent) || 0);
+    const pct = Math.min(99, Math.round((loaded / tot) * 100));
+    entry.onProgress({ loaded, total: tot, pct, speedBps: Number(speedBps) || 0 });
+  };
 
-    xhr.upload.onprogress = (ev) => {
-      const loaded = ev.loaded || 0;
-      const tot = ev.lengthComputable && ev.total > 0 ? ev.total : totalPayloadBytes;
-      const elapsedSec = Math.max(0.15, (performance.now() - startTs) / 1000);
-      const speed = loaded / elapsedSec;
-      const pct = Math.min(99, Math.round((loaded / Math.max(1, tot)) * 100));
-      if (typeof onProgress === 'function') {
-        onProgress({ loaded, total: tot, pct, speedBps: speed });
-      }
-    };
+  window.__onNativeUploadDone = (reqId, ok, b64Payload) => {
+    const entry = _nativeUploadPending.get(reqId);
+    if (!entry) return;
+    _nativeUploadPending.delete(reqId);
+    clearTimeout(entry.timer);
+    let text = '';
+    try { text = decodeBase64Utf8(b64Payload); } catch { text = ''; }
+    if (!ok) {
+      entry.reject(new Error(text || 'Errore connessione Google Drive'));
+      return;
+    }
+    try {
+      entry.resolve(JSON.parse(text || '{}'));
+    } catch {
+      entry.reject(new Error('Risposta non valida dal server Apps Script'));
+    }
+  };
 
-    xhr.onload = () => {
-      if (xhr.status < 200 || xhr.status >= 300) {
-        reject(new Error(`HTTP ${xhr.status}`));
-        return;
-      }
-      try {
-        resolve(JSON.parse(xhr.responseText || '{}'));
-      } catch {
-        reject(new Error('Risposta non valida dal server Apps Script'));
-      }
-    };
-    xhr.onerror = () => reject(new Error('Errore di rete durante l\'invio su Drive'));
-    xhr.ontimeout = () => reject(new Error('Timeout connessione Drive'));
-    xhr.send(bodyStr);
+  window.__onNativeFetchDone = (reqId, ok, val) => {
+    const entry = _nativeFetchPending.get(reqId);
+    if (!entry) return;
+    _nativeFetchPending.delete(reqId);
+    clearTimeout(entry.timer);
+    if (!ok) {
+      entry.reject(new Error('Risorsa non raggiungibile'));
+      return;
+    }
+    if (entry.asDataUrl) {
+      entry.resolve(String(val || ''));
+    } else {
+      try { entry.resolve(decodeBase64Utf8(val)); } catch { entry.resolve(''); }
+    }
+  };
+}
+
+async function nativeOrWebFetchText(url, asDataUrl = false) {
+  const isRemote = /^https?:\/\//i.test(String(url || ''));
+  if (isRemote && typeof window !== 'undefined' && window.GiancaniNative && typeof window.GiancaniNative.fetchUrlAsync === 'function') {
+    const reqId = `nf_${Date.now()}_${_nativeReqCounter++}`;
+    return await new Promise((resolve, reject) => {
+      const timer = setTimeout(() => {
+        _nativeFetchPending.delete(reqId);
+        reject(new Error('Timeout caricamento risorsa'));
+      }, 35000);
+      _nativeFetchPending.set(reqId, { resolve, reject, timer, asDataUrl: Boolean(asDataUrl) });
+      window.GiancaniNative.fetchUrlAsync(reqId, url, Boolean(asDataUrl));
+    });
+  }
+
+  const res = await fetch(url);
+  if (!res.ok) throw new Error(`HTTP ${res.status}`);
+  if (!asDataUrl) return await res.text();
+  const ctype = (res.headers.get('content-type') || '').toLowerCase();
+  if (ctype.startsWith('text/html')) throw new Error('File privato (HTML)');
+  const blob = await res.blob();
+  return await new Promise((resolve, reject) => {
+    const rd = new FileReader();
+    rd.onload = () => resolve(String(rd.result || ''));
+    rd.onerror = reject;
+    rd.readAsDataURL(blob);
   });
+}
+
+async function gasPostJsonWithProgress(payload, onProgress) {
+  const bodyStr = JSON.stringify(payload);
+  const totalPayloadBytes = new Blob([bodyStr]).size;
+
+  if (typeof window !== 'undefined' && window.GiancaniNative && typeof window.GiancaniNative.uploadJsonToGasWithProgress === 'function') {
+    const runNative = () => new Promise((resolve, reject) => {
+      const reqId = `nu_${Date.now()}_${_nativeReqCounter++}`;
+      const timer = setTimeout(() => {
+        _nativeUploadPending.delete(reqId);
+        reject(new Error('Timeout invio a Google Drive'));
+      }, 95000);
+      _nativeUploadPending.set(reqId, { resolve, reject, timer, onProgress, totalBytes: totalPayloadBytes });
+      window.GiancaniNative.uploadJsonToGasWithProgress(reqId, GAS_WEBAPP_URL, bodyStr);
+    });
+    try {
+      return await runNative();
+    } catch (firstErr) {
+      // Un retry automatico su errore transitorio di rete
+      return await runNative();
+    }
+  }
+
+  // Fallback Web senza header non-simple e senza xhr.upload (zero CORS OPTIONS preflight!)
+  const execFetch = async () => {
+    const startTs = performance.now();
+    let estPct = 8;
+    const estTimer = setInterval(() => {
+      if (typeof onProgress !== 'function') return;
+      estPct = Math.min(92, estPct + (estPct < 55 ? 9 : 4));
+      const elapsedSec = Math.max(0.2, (performance.now() - startTs) / 1000);
+      const approxLoaded = Math.round(totalPayloadBytes * (estPct / 100));
+      onProgress({ loaded: approxLoaded, total: totalPayloadBytes, pct: estPct, speedBps: approxLoaded / elapsedSec });
+    }, 180);
+
+    try {
+      const res = await fetch(GAS_WEBAPP_URL, {
+        method: 'POST',
+        headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+        body: bodyStr,
+        redirect: 'follow'
+      });
+      clearInterval(estTimer);
+      if (!res.ok) throw new Error(`HTTP ${res.status}`);
+      const elapsedSec = Math.max(0.1, (performance.now() - startTs) / 1000);
+      if (typeof onProgress === 'function') {
+        onProgress({ loaded: totalPayloadBytes, total: totalPayloadBytes, pct: 100, speedBps: totalPayloadBytes / elapsedSec });
+      }
+      return await res.json();
+    } catch (err) {
+      clearInterval(estTimer);
+      throw err;
+    }
+  };
+
+  try {
+    return await execFetch();
+  } catch (e1) {
+    return await execFetch();
+  }
+}
+
+async function gasPostJson(payload) {
+  return await gasPostJsonWithProgress(payload, null);
 }
 
 async function fetchTextWithSpeedMonitor(url, onProgress) {
   const startTs = performance.now();
-  const res = await fetch(url);
-  if (!res.ok) throw new Error(`HTTP ${res.status}`);
-  const totalHeader = Number(res.headers.get('Content-Length') || 0);
-  if (!res.body || !res.body.getReader) {
-    const txt = await res.text();
+  const isRemote = /^https?:\/\//i.test(String(url || ''));
+  try {
+    const res = await fetch(url);
+    if (!res.ok) throw new Error(`HTTP ${res.status}`);
+    const totalHeader = Number(res.headers.get('Content-Length') || 0);
+    if (!res.body || !res.body.getReader) {
+      const txt = await res.text();
+      const elapsed = Math.max(0.05, (performance.now() - startTs) / 1000);
+      if (onProgress) onProgress({ loaded: txt.length, total: txt.length, pct: 100, speedBps: txt.length / elapsed });
+      return txt;
+    }
+    const reader = res.body.getReader();
+    const chunks = [];
+    let loaded = 0;
+    while (true) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      chunks.push(value);
+      loaded += value.byteLength;
+      const elapsed = Math.max(0.08, (performance.now() - startTs) / 1000);
+      const total = totalHeader > 0 ? totalHeader : Math.max(loaded, 32768);
+      const pct = totalHeader > 0 ? Math.min(99, Math.round((loaded / total) * 100)) : Math.min(95, Math.round((loaded / (loaded + 8192)) * 100));
+      if (onProgress) onProgress({ loaded, total, pct, speedBps: loaded / elapsed });
+    }
+    const merged = new Uint8Array(loaded);
+    let pos = 0;
+    for (const c of chunks) { merged.set(c, pos); pos += c.byteLength; }
     const elapsed = Math.max(0.05, (performance.now() - startTs) / 1000);
-    if (onProgress) onProgress({ loaded: txt.length, total: txt.length, pct: 100, speedBps: txt.length / elapsed });
-    return txt;
+    if (onProgress) onProgress({ loaded, total: loaded, pct: 100, speedBps: loaded / elapsed });
+    return new TextDecoder('utf-8').decode(merged);
+  } catch (err) {
+    if (isRemote && typeof window !== 'undefined' && window.GiancaniNative?.fetchUrlAsync) {
+      const txt = await nativeOrWebFetchText(url, false);
+      const elapsed = Math.max(0.05, (performance.now() - startTs) / 1000);
+      if (onProgress) onProgress({ loaded: txt.length, total: txt.length, pct: 100, speedBps: txt.length / elapsed });
+      return txt;
+    }
+    throw err;
   }
-  const reader = res.body.getReader();
-  const chunks = [];
-  let loaded = 0;
-  while (true) {
-    const { done, value } = await reader.read();
-    if (done) break;
-    chunks.push(value);
-    loaded += value.byteLength;
-    const elapsed = Math.max(0.08, (performance.now() - startTs) / 1000);
-    const total = totalHeader > 0 ? totalHeader : Math.max(loaded, 32768);
-    const pct = totalHeader > 0 ? Math.min(99, Math.round((loaded / total) * 100)) : Math.min(95, Math.round((loaded / (loaded + 8192)) * 100));
-    if (onProgress) onProgress({ loaded, total, pct, speedBps: loaded / elapsed });
-  }
-  const merged = new Uint8Array(loaded);
-  let pos = 0;
-  for (const c of chunks) { merged.set(c, pos); pos += c.byteLength; }
-  const elapsed = Math.max(0.05, (performance.now() - startTs) / 1000);
-  if (onProgress) onProgress({ loaded, total: loaded, pct: 100, speedBps: loaded / elapsed });
-  return new TextDecoder('utf-8').decode(merged);
 }
 
 async function creaSoloFoglioECartella() {
@@ -617,14 +746,9 @@ async function avviaUploadSuDriveESheet(retryOnlyFailed = false) {
 
   if (!targetQueue.length) { showToast('Seleziona almeno una foto o video dallo smartphone!'); return; }
 
-  // Flusso identico a Generator.html: se Prezzo o Zona non sono stati compilati/confermati, apre la Scheda Immobile & Regia DarIA prima dell'upload
-  const prezzoRaw = ($('#drvPrezzo')?.value || '').trim();
-  const zonaRaw = ($('#drvZona')?.value || '').trim();
-  if (!retryOnlyFailed && !_pendingUploadSchedaConfirm && (!prezzoRaw || !zonaRaw)) {
-    state.schedaModalAction = 'upload';
-    apriModalSchedaImmobileDarIA();
-    showToast('📋 Completa o conferma la Scheda Immobile DarIA prima di caricare!');
-    return;
+  // Se Zona è vuota, imposta predefinito Favara (Prezzo vuoto = Trattativa Riservata, zero blocchi modale!)
+  if ($('#drvZona') && !$('#drvZona').value.trim()) {
+    $('#drvZona').value = 'Favara';
   }
   _pendingUploadSchedaConfirm = false;
 
@@ -740,6 +864,12 @@ async function avviaUploadSuDriveESheet(retryOnlyFailed = false) {
   }
 
   state.lastFailedUploadItems = failedItemsToRetry;
+  if (successes.length > 0) {
+    state.uploadQueueFiles = failedItemsToRetry.slice();
+    state.grafiche0840Items = [];
+    renderUploadQueueList();
+    aggiornaGlobalKpiStrip();
+  }
   const totalSec = Math.max(0.2, (performance.now() - batchStartTs) / 1000);
   const avgSpeedBps = speedSamples.length
     ? speedSamples.reduce((a, b) => a + b, 0) / speedSamples.length
@@ -1258,8 +1388,9 @@ function importaFoglioSheetNelMontaggio() {
 async function caricaSchedaEsistentePerUpload(folderName) {
   if (!folderName) return;
   try {
-    const res = await fetch(`${GAS_WEBAPP_URL}?action=get_scheda_immobile&tab=${encodeURIComponent(folderName)}`);
-    const scheda = await res.json();
+    const res = await fetch(`${GAS_WEBAPP_URL}?action=get_immobile_media&tab=${encodeURIComponent(folderName)}`);
+    const data = await res.json();
+    const scheda = data?.scheda || data;
     if (scheda && typeof scheda === 'object' && (scheda.tipoImmobile || scheda.metriQuadri || scheda.prezzo || scheda.zona)) {
       if (scheda.tipoImmobile && $('#drvTipo')) $('#drvTipo').value = scheda.tipoImmobile;
       if (scheda.metriQuadri && $('#drvMq')) $('#drvMq').value = String(scheda.metriQuadri).replace(/\s*metri quadri/gi, '').trim();
@@ -1298,18 +1429,230 @@ function applicaSchedaAllaCodaUpload() {
   showToast(`🔄 Scheda applicata a ${state.uploadQueueFiles.length} foto/video in coda (Colonna F)!`);
 }
 
-function getPaletteGiornoCorrente() {
-  const d = new Date().getDay();
-  const map = {
-    1: { name: 'Giallo Solare & Slate', primary: '#f59e0b', accent: '#92400e', bg: '#fffbeb', card: 'rgba(255,255,255,0.92)' },
-    2: { name: 'Luxury Black & Royal Gold', primary: '#d97706', accent: '#1e293b', bg: '#fef3c7', card: 'rgba(255,255,255,0.92)' },
-    3: { name: 'Emerald Forest & Slate', primary: '#059669', accent: '#064e3b', bg: '#ecfdf5', card: 'rgba(255,255,255,0.92)' },
-    4: { name: 'Bordeaux Prestige & Champagne', primary: '#9f1239', accent: '#881337', bg: '#fff1f2', card: 'rgba(255,255,255,0.92)' },
-    5: { name: 'Deep Carbon & Electric Cyan', primary: '#0284c7', accent: '#0f172a', bg: '#f0f9ff', card: 'rgba(255,255,255,0.92)' },
-    6: { name: 'Royal Indigo & Warm Amber', primary: '#4f46e5', accent: '#312e81', bg: '#eef2ff', card: 'rgba(255,255,255,0.92)' },
-    0: { name: 'Terracotta Sunset & Sand', primary: '#ea580c', accent: '#7c2d12', bg: '#fff7ed', card: 'rgba(255,255,255,0.92)' }
-  };
-  return map[d] || map[1];
+const MUSICA_BOT_LIST = [
+  { id: './assets/musica/ambient_ispirazione.mp3', label: '☀️ Ambient Ispirazione Solare' },
+  { id: './assets/musica/jazz_eleganza.mp3', label: '🎷 Jazz Eleganza Luxury' },
+  { id: './assets/musica/pianoforte_armonia.mp3', label: '🎹 Pianoforte Armonia' },
+  { id: './assets/musica/cinematic_emozione.mp3', label: '🎻 Cinematic Emozione' },
+  { id: './assets/musica/ambient_calma.mp3', label: '🌊 Ambient Calma & Relax' },
+  { id: './assets/musica/electronic_modern.mp3', label: '⚡ Electronic Modern House' }
+];
+
+const STILI_BOT_10 = [
+  { id: 'cb_curved_wave', label: '🌊 Curved Wave' },
+  { id: 'luxury_glass', label: '✨ Luxury Glass' },
+  { id: 'split_screen', label: '🪟 Split-Screen 3D' },
+  { id: 'gabetti_diagonal', label: '📐 Gabetti Diagonal' },
+  { id: 'capellupo_sidebar', label: '📋 Sidebar Tecnica' },
+  { id: 'editorial', label: '📰 Editorial Chic' },
+  { id: 'marketing_banner', label: '📢 Marketing Banner' },
+  { id: 'minimal_clean', label: '🤍 Minimal Clean' },
+  { id: 'twilight_penthouse', label: '🌆 Twilight Penthouse' },
+  { id: 'mediterranean_coastal', label: '🏖️ Mediterranean Coastal' }
+];
+
+const PALETTE_STORIE_7 = [
+  { name: 'Blu Oltremare & Oro', primary: '#1e3a8a', accent: '#f59e0b', bg: '#eff6ff', card: 'rgba(255,255,255,0.92)', darkCard: 'rgba(15,23,42,0.82)' },
+  { name: 'Luxury Nero & Oro Reale', primary: '#18181b', accent: '#d97706', bg: '#fef3c7', card: 'rgba(255,255,255,0.93)', darkCard: 'rgba(18,16,14,0.84)' },
+  { name: 'Verde Smeraldo & Champagne', primary: '#047857', accent: '#f59e0b', bg: '#ecfdf5', card: 'rgba(255,255,255,0.92)', darkCard: 'rgba(6,78,59,0.82)' },
+  { name: 'Bordeaux Prestige', primary: '#881337', accent: '#fbbf24', bg: '#fff1f2', card: 'rgba(255,255,255,0.92)', darkCard: 'rgba(74,4,4,0.84)' },
+  { name: 'Turchese Mediterraneo & Sabbia', primary: '#0284c7', accent: '#f59e0b', bg: '#f0f9ff', card: 'rgba(255,255,255,0.92)', darkCard: 'rgba(12,74,110,0.82)' },
+  { name: 'Terracotta Tramonto', primary: '#c2410c', accent: '#fbbf24', bg: '#fff7ed', card: 'rgba(255,255,255,0.92)', darkCard: 'rgba(67,20,7,0.84)' },
+  { name: 'Royal Indigo & Ambra', primary: '#4338ca', accent: '#f59e0b', bg: '#eef2ff', card: 'rgba(255,255,255,0.92)', darkCard: 'rgba(30,27,75,0.84)' }
+];
+
+const _fotoImgCache = new Map();
+const _fotoImgPromiseCache = new Map();
+const _tabMediaCache = new Map();
+const _audioBufferCache = new Map();
+let _grafAudioCtx = null;
+let _grafPreviewAudioEl = null;
+let _grafPreviewRafId = 0;
+let _grafPreviewActiveIdx = -1;
+
+function getPaletteGiornoCorrente(offsetIdx = 0) {
+  const day = new Date().getDay();
+  const baseIdx = (day + Number(offsetIdx || 0)) % PALETTE_STORIE_7.length;
+  return PALETTE_STORIE_7[baseIdx] || PALETTE_STORIE_7[0];
+}
+
+function getGraficaMusicChoice(idx = 0) {
+  const selVal = $('#selGraficheMusica0840')?.value || 'auto';
+  if (selVal === 'custom_file' && state.graficheCustomMusicDataUrl) {
+    return {
+      url: state.graficheCustomMusicDataUrl,
+      label: `🎵 ${state.graficheCustomMusicName || 'MP3 Personalizzato'}`
+    };
+  }
+  if (selVal !== 'auto' && selVal !== 'custom_file') {
+    const found = MUSICA_BOT_LIST.find((m) => m.id === selVal);
+    return { url: selVal, label: found ? found.label : '🎵 Base Selezionata' };
+  }
+  const picked = MUSICA_BOT_LIST[idx % MUSICA_BOT_LIST.length];
+  return { url: picked.id, label: picked.label };
+}
+
+function stopGraficaMusicPreview() {
+  if (_grafPreviewRafId) {
+    cancelAnimationFrame(_grafPreviewRafId);
+    _grafPreviewRafId = 0;
+  }
+  if (_grafPreviewAudioEl) {
+    try { _grafPreviewAudioEl.pause(); _grafPreviewAudioEl.currentTime = 0; } catch {}
+  }
+  const prevIdx = _grafPreviewActiveIdx;
+  _grafPreviewActiveIdx = -1;
+  if ($('#btnGrafichePlayMusicPreview')) $('#btnGrafichePlayMusicPreview').textContent = '🎵 Ascolta Musica';
+  $$('[data-graf-play]').forEach((b) => {
+    b.classList.remove('playing');
+    b.textContent = '🎵 Prova Storia con Musica';
+  });
+  if (prevIdx >= 0 && state.grafiche0840Items?.[prevIdx]) {
+    const cvs = $(`#grafica-cvs-${prevIdx}`);
+    const item = state.grafiche0840Items[prevIdx];
+    const stKey = getResolvedStyleKey(prevIdx);
+    const pal = getPaletteGiornoCorrente(prevIdx);
+    if (cvs) disegnaGraficaSocialCanvas(cvs, item, stKey, pal, item.imgObj || null, 1.0);
+  }
+}
+
+function toggleGraficaMusicPreview(idx = -1) {
+  const wasSame = idx >= 0 ? (_grafPreviewActiveIdx === idx && _grafPreviewAudioEl && !_grafPreviewAudioEl.paused) : (_grafPreviewAudioEl && !_grafPreviewAudioEl.paused);
+  stopGraficaMusicPreview();
+  if (wasSame) return;
+
+  const music = getGraficaMusicChoice(Math.max(0, idx));
+  if (!_grafPreviewAudioEl) {
+    _grafPreviewAudioEl = new Audio();
+    _grafPreviewAudioEl.loop = true;
+  }
+  _grafPreviewAudioEl.src = music.url;
+  _grafPreviewAudioEl.volume = 0.72;
+  _grafPreviewAudioEl.play().catch((err) => showToast(`⚠️ Audio non avviato: ${err.message}`));
+
+  if ($('#btnGrafichePlayMusicPreview')) $('#btnGrafichePlayMusicPreview').textContent = '⏹️ Ferma Musica';
+
+  if (idx >= 0 && state.grafiche0840Items?.[idx]) {
+    _grafPreviewActiveIdx = idx;
+    const btn = document.querySelector(`[data-graf-play="${idx}"]`);
+    if (btn) {
+      btn.classList.add('playing');
+      btn.textContent = '⏹️ Ferma Anteprima Musica';
+    }
+    const cvs = $(`#grafica-cvs-${idx}`);
+    const item = state.grafiche0840Items[idx];
+    const stKey = getResolvedStyleKey(idx);
+    const pal = getPaletteGiornoCorrente(idx);
+    const t0 = performance.now();
+    const tick = (now) => {
+      if (_grafPreviewActiveIdx !== idx) return;
+      const cycle = ((now - t0) % 10000) / 10000;
+      const zoom = 1.0 + 0.08 * cycle;
+      if (cvs) disegnaGraficaSocialCanvas(cvs, item, stKey, pal, item.imgObj || null, zoom);
+      _grafPreviewRafId = requestAnimationFrame(tick);
+    };
+    _grafPreviewRafId = requestAnimationFrame(tick);
+  }
+  showToast(`🎵 In riproduzione: ${music.label}`);
+}
+
+function getResolvedStyleKey(idx) {
+  const selStyle = $('#selGraficheStile0840')?.value || 'auto';
+  return selStyle === 'auto' ? STILI_BOT_10[idx % STILI_BOT_10.length].id : selStyle;
+}
+
+async function decodeImageFromUrl(url) {
+  if (!url) return null;
+  if (_fotoImgCache.has(url)) return _fotoImgCache.get(url);
+
+  const loadFromSrc = (srcStr, useCors = false) => new Promise((resolve, reject) => {
+    const img = new Image();
+    if (useCors) img.crossOrigin = 'anonymous';
+    const timer = setTimeout(() => reject(new Error('Timeout immagine')), 14000);
+    img.onload = () => {
+      clearTimeout(timer);
+      if ((img.naturalWidth || img.width) > 10) resolve(img);
+      else reject(new Error('Immagine vuota'));
+    };
+    img.onerror = () => {
+      clearTimeout(timer);
+      reject(new Error('Errore caricamento immagine'));
+    };
+    img.src = srcStr;
+  });
+
+  const isData = String(url).startsWith('data:') || String(url).startsWith('blob:');
+  if (isData) {
+    const im = await loadFromSrc(url, false);
+    _fotoImgCache.set(url, im);
+    return im;
+  }
+
+  // Su Android evita CORS e scarta pagine HTML Drive private grazie al bridge nativo
+  if (typeof window !== 'undefined' && window.GiancaniNative?.fetchUrlAsync) {
+    try {
+      const dataUrl = await nativeOrWebFetchText(url, true);
+      if (dataUrl && dataUrl.startsWith('data:image/')) {
+        const im = await loadFromSrc(dataUrl, false);
+        _fotoImgCache.set(url, im);
+        return im;
+      }
+    } catch {}
+  }
+
+  // Fallback Web: fetch blob -> DataURL per Canvas non tainted
+  try {
+    const dataUrl = await nativeOrWebFetchText(url, true);
+    if (dataUrl && dataUrl.startsWith('data:image/')) {
+      const im = await loadFromSrc(dataUrl, false);
+      _fotoImgCache.set(url, im);
+      return im;
+    }
+  } catch {}
+
+  // Ultimo tentativo Image tag CORS
+  const im = await loadFromSrc(url, true);
+  _fotoImgCache.set(url, im);
+  return im;
+}
+
+async function loadFotoImmagineGarantita(url, tabName = '') {
+  const key = `${url || ''}__${tabName || ''}`;
+  if (_fotoImgPromiseCache.has(key)) return await _fotoImgPromiseCache.get(key);
+
+  const task = (async () => {
+    if (url && !String(url).includes('unsplash.com')) {
+      try {
+        const img = await decodeImageFromUrl(url);
+        if (img) return { img, url };
+      } catch {}
+    }
+
+    if (tabName) {
+      try {
+        let mediaItems = _tabMediaCache.get(tabName);
+        if (!mediaItems) {
+          const txt = await nativeOrWebFetchText(`${GAS_WEBAPP_URL}?action=get_immobile_media&tab=${encodeURIComponent(tabName)}`, false);
+          const parsed = JSON.parse(txt || '{}');
+          mediaItems = parsed.items || [];
+          _tabMediaCache.set(tabName, mediaItems);
+        }
+        const candidates = mediaItems
+          .filter((x) => (x.tipo || 'foto').toLowerCase() !== 'video' && x.url && x.url !== url && !String(x.url).includes('unsplash.com'))
+          .slice(0, 6);
+        for (const cand of candidates) {
+          try {
+            const img2 = await decodeImageFromUrl(cand.url);
+            if (img2) return { img: img2, url: cand.url };
+          } catch {}
+        }
+      } catch {}
+    }
+    return { img: null, url: url || '' };
+  })();
+
+  _fotoImgPromiseCache.set(key, task);
+  return await task;
 }
 
 const DEFAULT_TG_BOT_TOKEN = '8671578336:AAEHI-s-2g3dY9qnIIVc_hWzDdOuHm-MS6M';
@@ -1342,124 +1685,368 @@ function popolaBotChannelsInputs() {
   if ($('#inpBotWaWebhook')) $('#inpBotWaWebhook').value = c.waWebhook;
 }
 
-function disegnaGraficaSocialCanvas(canvas, item, styleKey, palette) {
-  if (!canvas) return;
-  const w = 720;
-  const h = 1280; // Vero formato verticale Storia 9:16
-  canvas.width = w;
-  canvas.height = h;
-  const ctx = canvas.getContext('2d');
+function roundRectPath(ctx, x, y, w, h, r) {
+  const rad = Math.max(0, Math.min(r, w / 2, h / 2));
+  ctx.beginPath();
+  if (typeof ctx.roundRect === 'function') {
+    ctx.roundRect(x, y, w, h, rad);
+  } else {
+    ctx.moveTo(x + rad, y);
+    ctx.arcTo(x + w, y, x + w, y + h, rad);
+    ctx.arcTo(x + w, y + h, x, y + h, rad);
+    ctx.arcTo(x, y + h, x, y, rad);
+    ctx.arcTo(x, y, x + w, y, rad);
+    ctx.closePath();
+  }
+}
 
-  // Sfondo base palette
-  ctx.fillStyle = palette.bg;
-  ctx.fillRect(0, 0, w, h);
+function drawCoverPhoto(ctx, imgObj, x, y, w, h, radius = 0, zoom = 1.0) {
+  ctx.save();
+  roundRectPath(ctx, x, y, w, h, radius);
+  ctx.clip();
+  if (imgObj && (imgObj.naturalWidth || imgObj.width)) {
+    const iw = imgObj.naturalWidth || imgObj.width;
+    const ih = imgObj.naturalHeight || imgObj.height;
+    const scale = Math.max(w / iw, h / ih) * Math.max(1.0, zoom);
+    const dw = iw * scale;
+    const dh = ih * scale;
+    ctx.drawImage(imgObj, x + (w - dw) / 2, y + (h - dh) / 2, dw, dh);
+  } else {
+    const g = ctx.createLinearGradient(x, y, x + w, y + h);
+    g.addColorStop(0, '#e2e8f0');
+    g.addColorStop(1, '#cbd5e1');
+    ctx.fillStyle = g;
+    ctx.fillRect(x, y, w, h);
+    ctx.fillStyle = '#475569';
+    ctx.font = 'bold 26px sans-serif';
+    ctx.textAlign = 'center';
+    ctx.fillText('🏡 CARICAMENTO FOTO IMMOBILE...', x + w / 2, y + h / 2);
+  }
+  ctx.restore();
+}
 
-  // Barra header top 9:16
-  ctx.fillStyle = palette.primary;
-  ctx.fillRect(0, 0, w, 118);
-  ctx.fillStyle = '#ffffff';
-  ctx.font = 'bold 30px sans-serif';
-  ctx.textAlign = 'center';
-  ctx.fillText('IMMOBILIARE GIANCANI', w / 2, 68);
+function drawWrappedText(ctx, text, x, y, maxW, lineH, maxLines = 6) {
+  const words = String(text || '').split(/\s+/).filter(Boolean);
+  let line = '';
+  let curY = y;
+  let count = 0;
+  for (const wd of words) {
+    const test = line ? `${line} ${wd}` : wd;
+    if (ctx.measureText(test).width > maxW && line) {
+      ctx.fillText(line, x, curY);
+      count++;
+      if (count >= maxLines) return curY;
+      line = wd;
+      curY += lineH;
+    } else {
+      line = test;
+    }
+  }
+  if (line && count < maxLines) ctx.fillText(line, x, curY);
+  return curY;
+}
 
-  if (state.logoImgObj) {
+function drawLogoProtetto(ctx, x, y, maxW = 190, withPlate = true) {
+  if (withPlate) {
+    ctx.save();
+    ctx.fillStyle = 'rgba(255,255,255,0.92)';
+    roundRectPath(ctx, x - 8, y - 6, maxW + 16, 60, 14);
+    ctx.fill();
+    ctx.restore();
+  }
+  if (state.logoImgObj && (state.logoImgObj.naturalWidth || state.logoImgObj.width)) {
     try {
-      const lw = 112;
-      const lh = (state.logoImgObj.height / state.logoImgObj.width) * lw;
-      ctx.drawImage(state.logoImgObj, 24, (118 - lh) / 2, lw, lh);
+      const lw = maxW;
+      const lh = Math.min(48, (state.logoImgObj.height / state.logoImgObj.width) * lw);
+      ctx.drawImage(state.logoImgObj, x, y + (48 - lh) / 2, lw, lh);
+      return;
     } catch {}
   }
+  ctx.fillStyle = '#0f172a';
+  ctx.font = 'bold 20px sans-serif';
+  ctx.textAlign = 'left';
+  ctx.fillText('IMMOBILIARE GIANCANI', x + 4, y + 32);
+}
 
-  const drawRest = (imgObj) => {
-    const imgTop = styleKey === 'split_screen' ? 118 : 138;
-    const imgH = styleKey === 'split_screen' ? 680 : 720;
-    const padX = styleKey === 'split_screen' ? 0 : 24;
-    const imgW = w - padX * 2;
+function disegnaGraficaSocialCanvas(canvas, item, styleKey, palette, imgObjOverride = null, zoomFactor = 1.0) {
+  if (!canvas) return;
+  const w = 720;
+  const h = 1280; // Storia 9:16
+  if (canvas.width !== w) canvas.width = w;
+  if (canvas.height !== h) canvas.height = h;
+  const ctx = canvas.getContext('2d');
+  const pal = palette || PALETTE_STORIE_7[0];
+  const imgObj = imgObjOverride || item.imgObj || (item.pic ? _fotoImgCache.get(item.pic) : null) || null;
 
+  const titoloClean = normalizzaMetriQuadri(item.titolo || 'Immobile Esclusivo');
+  const prezzoStr = String(item.prezzo || 'Trattativa Riservata').slice(0, 20);
+  const mqStr = normalizzaMetriQuadriStr(item.mq || '120');
+  const zonaStr = String(item.zona || 'Favara').slice(0, 26);
+  const colF = forzaBrandingChiusura(normalizzaMetriQuadri(item.colonnaF || `${titoloClean} a ${zonaStr} di ${mqStr}.`));
+
+  // Sfondo base
+  ctx.fillStyle = pal.bg;
+  ctx.fillRect(0, 0, w, h);
+
+  if (styleKey === 'luxury_glass' || styleKey === 'twilight_penthouse') {
+    const isTwilight = styleKey === 'twilight_penthouse';
+    drawCoverPhoto(ctx, imgObj, 0, 0, w, h, 0, zoomFactor);
+    const topGrad = ctx.createLinearGradient(0, 0, 0, 220);
+    topGrad.addColorStop(0, isTwilight ? 'rgba(15,23,42,0.88)' : 'rgba(0,0,0,0.78)');
+    topGrad.addColorStop(1, 'rgba(0,0,0,0)');
+    ctx.fillStyle = topGrad;
+    ctx.fillRect(0, 0, w, 220);
+
+    drawLogoProtetto(ctx, 28, 36, 190, true);
+    ctx.fillStyle = isTwilight ? '#fbbf24' : pal.accent;
+    roundRectPath(ctx, w - 260, 38, 232, 52, 26);
+    ctx.fill();
+    ctx.fillStyle = '#0f172a';
+    ctx.font = 'bold 23px sans-serif';
+    ctx.textAlign = 'center';
+    ctx.fillText(prezzoStr, w - 144, 72);
+
+    const cardY = 820;
+    ctx.fillStyle = isTwilight ? 'rgba(15,23,42,0.86)' : pal.darkCard;
+    ctx.strokeStyle = isTwilight ? '#fbbf24' : pal.accent;
+    ctx.lineWidth = 3;
+    roundRectPath(ctx, 26, cardY, w - 52, 426, 26);
+    ctx.fill();
+    ctx.stroke();
+
+    ctx.fillStyle = '#fbbf24';
+    ctx.font = 'bold 22px sans-serif';
+    ctx.textAlign = 'left';
+    ctx.fillText(`📍 ${zonaStr} • 📐 ${mqStr}`, 52, cardY + 48);
+    ctx.fillStyle = '#ffffff';
+    ctx.font = 'bold 31px sans-serif';
+    ctx.fillText(titoloClean.slice(0, 34), 52, cardY + 90);
+    ctx.fillStyle = '#e2e8f0';
+    ctx.font = '21px sans-serif';
+    drawWrappedText(ctx, colF, 52, cardY + 136, w - 104, 30, 7);
+    ctx.fillStyle = '#fbbf24';
+    ctx.font = 'bold 22px sans-serif';
+    ctx.textAlign = 'right';
+    ctx.fillText('— Immobiliare Giancani', w - 52, cardY + 398);
+  } else if (styleKey === 'cb_curved_wave' || styleKey === 'mediterranean_coastal') {
+    const wavePrimary = styleKey === 'mediterranean_coastal' ? '#0284c7' : pal.primary;
+    const waveAccent = styleKey === 'mediterranean_coastal' ? '#fef3c7' : pal.accent;
+    drawCoverPhoto(ctx, imgObj, 0, 0, w, 830, 0, zoomFactor);
+
+    // Onda curva sinusoidale in basso
     ctx.save();
-    if (imgObj) {
-      const scale = Math.max(imgW / imgObj.width, imgH / imgObj.height);
-      const dw = imgObj.width * scale;
-      const dh = imgObj.height * scale;
-      ctx.beginPath();
-      ctx.roundRect(padX, imgTop, imgW, imgH, styleKey === 'split_screen' ? 0 : 24);
-      ctx.clip();
-      ctx.drawImage(imgObj, padX + (imgW - dw) / 2, imgTop + (imgH - dh) / 2, dw, dh);
-    } else {
-      ctx.fillStyle = '#e2e8f0';
-      ctx.fillRect(padX, imgTop, imgW, imgH);
-      ctx.fillStyle = '#475569';
-      ctx.font = 'bold 28px sans-serif';
-      ctx.textAlign = 'center';
-      ctx.fillText('🏠 IMMOBILE DI PREGIO', w / 2, imgTop + imgH / 2);
-    }
+    ctx.fillStyle = wavePrimary;
+    ctx.beginPath();
+    ctx.moveTo(0, 760);
+    ctx.bezierCurveTo(220, 680, 480, 845, w, 745);
+    ctx.lineTo(w, h);
+    ctx.lineTo(0, h);
+    ctx.closePath();
+    ctx.fill();
+    ctx.strokeStyle = waveAccent;
+    ctx.lineWidth = 6;
+    ctx.beginPath();
+    ctx.moveTo(0, 760);
+    ctx.bezierCurveTo(220, 680, 480, 845, w, 745);
+    ctx.stroke();
     ctx.restore();
 
-    // Badge prezzo in alto a destra sulla foto
-    ctx.fillStyle = palette.accent;
-    ctx.beginPath();
-    ctx.roundRect(w - 270, imgTop + 22, 236, 54, 27);
+    drawLogoProtetto(ctx, 26, 30, 185, true);
+    ctx.fillStyle = waveAccent;
+    roundRectPath(ctx, w - 258, 34, 232, 52, 26);
     ctx.fill();
+    ctx.fillStyle = '#0f172a';
+    ctx.font = 'bold 23px sans-serif';
+    ctx.textAlign = 'center';
+    ctx.fillText(prezzoStr, w - 142, 68);
+
+    // Card chiara sopra onda
+    const cardY = 825;
+    ctx.fillStyle = 'rgba(255,255,255,0.94)';
+    roundRectPath(ctx, 26, cardY, w - 52, 424, 24);
+    ctx.fill();
+    ctx.fillStyle = '#0f172a';
+    ctx.font = 'bold 30px sans-serif';
+    ctx.textAlign = 'left';
+    ctx.fillText(titoloClean.slice(0, 34), 50, cardY + 50);
+    ctx.fillStyle = wavePrimary;
+    ctx.font = 'bold 23px sans-serif';
+    ctx.fillText(`📍 ${zonaStr} • 📐 ${mqStr}`, 50, cardY + 90);
+    ctx.fillStyle = '#334155';
+    ctx.font = '21px sans-serif';
+    drawWrappedText(ctx, colF, 50, cardY + 136, w - 100, 30, 7);
+    ctx.fillStyle = wavePrimary;
+    ctx.font = 'bold 22px sans-serif';
+    ctx.textAlign = 'right';
+    ctx.fillText('— Immobiliare Giancani', w - 50, cardY + 398);
+  } else if (styleKey === 'gabetti_diagonal') {
+    drawCoverPhoto(ctx, imgObj, 0, 0, w, 870, 0, zoomFactor);
+    // Taglio diagonale alto contrasto
+    ctx.save();
+    ctx.fillStyle = pal.primary;
+    ctx.beginPath();
+    ctx.moveTo(0, 830);
+    ctx.lineTo(w, 720);
+    ctx.lineTo(w, h);
+    ctx.lineTo(0, h);
+    ctx.closePath();
+    ctx.fill();
+    ctx.fillStyle = pal.accent;
+    ctx.beginPath();
+    ctx.moveTo(0, 830);
+    ctx.lineTo(w, 720);
+    ctx.lineTo(w, 738);
+    ctx.lineTo(0, 848);
+    ctx.closePath();
+    ctx.fill();
+    ctx.restore();
+
+    drawLogoProtetto(ctx, 24, 28, 185, true);
+    ctx.fillStyle = pal.accent;
+    roundRectPath(ctx, 30, 755, 250, 56, 12);
+    ctx.fill();
+    ctx.fillStyle = '#0f172a';
+    ctx.font = 'bold 25px sans-serif';
+    ctx.textAlign = 'center';
+    ctx.fillText(prezzoStr, 155, 792);
+
     ctx.fillStyle = '#ffffff';
+    ctx.font = 'bold 31px sans-serif';
+    ctx.textAlign = 'left';
+    ctx.fillText(titoloClean.slice(0, 34), 38, 888);
+    ctx.fillStyle = '#fde68a';
+    ctx.font = 'bold 23px sans-serif';
+    ctx.fillText(`📍 ${zonaStr} • 📐 ${mqStr}`, 38, 926);
+    ctx.fillStyle = '#f8fafc';
+    ctx.font = '21px sans-serif';
+    drawWrappedText(ctx, colF, 38, 974, w - 76, 30, 7);
+    ctx.fillStyle = '#fbbf24';
+    ctx.font = 'bold 22px sans-serif';
+    ctx.textAlign = 'right';
+    ctx.fillText('— Immobiliare Giancani', w - 38, 1244);
+  } else if (styleKey === 'capellupo_sidebar') {
+    // Sidebar laterale sinistra + foto grande a destra
+    ctx.fillStyle = pal.primary;
+    ctx.fillRect(0, 0, 210, h);
+    drawCoverPhoto(ctx, imgObj, 210, 0, w - 210, 835, 0, zoomFactor);
+
+    drawLogoProtetto(ctx, 14, 30, 178, true);
+    const pills = [
+      { k: 'PREZZO', v: prezzoStr },
+      { k: 'SUPERFICIE', v: mqStr },
+      { k: 'ZONA', v: zonaStr },
+      { k: 'INFO', v: '320 166 7156' }
+    ];
+    pills.forEach((p, i) => {
+      const py = 140 + i * 155;
+      ctx.fillStyle = 'rgba(255,255,255,0.14)';
+      roundRectPath(ctx, 16, py, 178, 130, 16);
+      ctx.fill();
+      ctx.fillStyle = '#fde68a';
+      ctx.font = 'bold 16px sans-serif';
+      ctx.textAlign = 'center';
+      ctx.fillText(p.k, 105, py + 38);
+      ctx.fillStyle = '#ffffff';
+      ctx.font = 'bold 20px sans-serif';
+      drawWrappedText(ctx, p.v, 105, py + 74, 158, 25, 2);
+    });
+
+    const cardY = 852;
+    ctx.fillStyle = '#ffffff';
+    roundRectPath(ctx, 224, cardY, w - 244, 404, 22);
+    ctx.fill();
+    ctx.fillStyle = '#0f172a';
+    ctx.font = 'bold 27px sans-serif';
+    ctx.textAlign = 'left';
+    ctx.fillText(titoloClean.slice(0, 26), 244, cardY + 46);
+    ctx.fillStyle = '#334155';
+    ctx.font = '20px sans-serif';
+    drawWrappedText(ctx, colF, 244, cardY + 88, w - 284, 28, 8);
+    ctx.fillStyle = pal.primary;
+    ctx.font = 'bold 21px sans-serif';
+    ctx.textAlign = 'right';
+    ctx.fillText('— Immobiliare Giancani', w - 40, cardY + 380);
+  } else if (styleKey === 'editorial' || styleKey === 'minimal_clean') {
+    const isEd = styleKey === 'editorial';
+    ctx.fillStyle = isEd ? '#fdfbf7' : '#ffffff';
+    ctx.fillRect(0, 0, w, h);
+    drawLogoProtetto(ctx, 32, 30, 185, false);
+
+    ctx.fillStyle = pal.primary;
+    ctx.font = 'bold 20px sans-serif';
+    ctx.textAlign = 'right';
+    ctx.fillText(prezzoStr, w - 34, 62);
+
+    ctx.strokeStyle = pal.accent;
+    ctx.lineWidth = 3;
+    roundRectPath(ctx, 28, 106, w - 56, 700, isEd ? 6 : 22);
+    ctx.stroke();
+    drawCoverPhoto(ctx, imgObj, 32, 110, w - 64, 692, isEd ? 4 : 18, zoomFactor);
+
+    const cardY = 832;
+    ctx.fillStyle = isEd ? '#f8f4eb' : '#f8fafc';
+    roundRectPath(ctx, 28, cardY, w - 56, 418, isEd ? 8 : 22);
+    ctx.fill();
+    ctx.fillStyle = '#0f172a';
+    ctx.font = isEd ? 'bold 31px Georgia, serif' : 'bold 30px sans-serif';
+    ctx.textAlign = 'left';
+    ctx.fillText(titoloClean.slice(0, 32), 52, cardY + 52);
+    ctx.fillStyle = pal.primary;
+    ctx.font = 'bold 22px sans-serif';
+    ctx.fillText(`📍 ${zonaStr} • 📐 ${mqStr}`, 52, cardY + 90);
+    ctx.fillStyle = '#334155';
+    ctx.font = isEd ? '21px Georgia, serif' : '21px sans-serif';
+    drawWrappedText(ctx, colF, 52, cardY + 134, w - 104, 30, 7);
+    ctx.fillStyle = pal.primary;
+    ctx.font = 'bold 22px sans-serif';
+    ctx.textAlign = 'right';
+    ctx.fillText('— Immobiliare Giancani', w - 52, cardY + 394);
+  } else {
+    // split_screen & marketing_banner
+    ctx.fillStyle = pal.primary;
+    ctx.fillRect(0, 0, w, 114);
+    drawLogoProtetto(ctx, 22, 30, 175, true);
+    ctx.fillStyle = '#ffffff';
+    ctx.font = 'bold 25px sans-serif';
+    ctx.textAlign = 'right';
+    ctx.fillText('IMMOBILIARE GIANCANI', w - 28, 66);
+
+    const imgTop = styleKey === 'split_screen' ? 114 : 132;
+    const imgH = styleKey === 'split_screen' ? 680 : 700;
+    const padX = styleKey === 'split_screen' ? 0 : 24;
+    drawCoverPhoto(ctx, imgObj, padX, imgTop, w - padX * 2, imgH, styleKey === 'split_screen' ? 0 : 22, zoomFactor);
+
+    // Ribbon 3D centrale o badge prezzo
+    ctx.fillStyle = pal.accent;
+    roundRectPath(ctx, w - 266, imgTop + 20, 238, 54, 27);
+    ctx.fill();
+    ctx.fillStyle = '#0f172a';
     ctx.font = 'bold 24px sans-serif';
     ctx.textAlign = 'center';
-    ctx.fillText((item.prezzo || 'Trattativa Ris.').slice(0, 18), w - 152, imgTop + 57);
+    ctx.fillText(prezzoStr, w - 147, imgTop + 56);
 
-    // Card descrittiva semi-trasparente in basso (Colonna F + metri quadri + — Immobiliare Giancani)
-    const cardY = 830;
-    ctx.fillStyle = palette.card;
-    ctx.strokeStyle = palette.primary;
+    const cardY = 824;
+    ctx.fillStyle = pal.card;
+    ctx.strokeStyle = pal.primary;
     ctx.lineWidth = 4;
-    ctx.beginPath();
-    ctx.roundRect(24, cardY, w - 48, 420, 26);
+    roundRectPath(ctx, 24, cardY, w - 48, 424, 26);
     ctx.fill();
     ctx.stroke();
 
     ctx.fillStyle = '#0f172a';
     ctx.font = 'bold 30px sans-serif';
     ctx.textAlign = 'left';
-    const titoloClean = normalizzaMetriQuadri(item.titolo || 'Immobile Esclusivo');
     ctx.fillText(titoloClean.slice(0, 34), 48, cardY + 52);
-
-    ctx.fillStyle = palette.primary;
-    ctx.font = 'bold 24px sans-serif';
-    const subInfo = `📍 ${item.zona || 'Sicilia'} • 📐 ${normalizzaMetriQuadriStr(item.mq || '120')}`;
-    ctx.fillText(subInfo.slice(0, 44), 48, cardY + 94);
-
-    // Testo Colonna F wrappato
+    ctx.fillStyle = pal.primary;
+    ctx.font = 'bold 23px sans-serif';
+    ctx.fillText(`📍 ${zonaStr} • 📐 ${mqStr}`, 48, cardY + 92);
     ctx.fillStyle = '#334155';
     ctx.font = '21px sans-serif';
-    const colF = forzaBrandingChiusura(normalizzaMetriQuadri(item.colonnaF || `${titoloClean} in zona ${item.zona || 'Sicilia'} di ${normalizzaMetriQuadriStr(item.mq || '120')}.`));
-    const words = colF.split(/\s+/);
-    let line = '';
-    let y = cardY + 142;
-    for (const wd of words) {
-      const test = line ? `${line} ${wd}` : wd;
-      if (ctx.measureText(test).width > w - 104) {
-        ctx.fillText(line, 48, y);
-        line = wd;
-        y += 30;
-        if (y > cardY + 356) break;
-      } else {
-        line = test;
-      }
-    }
-    if (line && y <= cardY + 360) ctx.fillText(line, 48, y);
-
-    ctx.fillStyle = palette.accent;
+    drawWrappedText(ctx, colF, 48, cardY + 138, w - 96, 30, 7);
+    ctx.fillStyle = pal.primary;
     ctx.font = 'bold 22px sans-serif';
     ctx.textAlign = 'right';
-    ctx.fillText('— Immobiliare Giancani', w - 48, cardY + 396);
-  };
-
-  if (item.pic) {
-    const img = new Image();
-    img.crossOrigin = 'anonymous';
-    img.onload = () => drawRest(img);
-    img.onerror = () => drawRest(null);
-    img.src = item.pic;
-  } else {
-    drawRest(null);
+    ctx.fillText('— Immobiliare Giancani', w - 48, cardY + 398);
   }
 }
 
@@ -1470,22 +2057,187 @@ function getCaptionGraficaColF(item) {
   return forzaBrandingChiusura(normalizzaMetriQuadri(base));
 }
 
+async function decodeMusicAudioBuffer(musicUrl, actx) {
+  if (_audioBufferCache.has(musicUrl)) return _audioBufferCache.get(musicUrl);
+  const res = await fetch(musicUrl);
+  if (!res.ok) throw new Error(`Audio HTTP ${res.status}`);
+  const ab = await res.arrayBuffer();
+  const decoded = await actx.decodeAudioData(ab);
+  _audioBufferCache.set(musicUrl, decoded);
+  return decoded;
+}
+
+async function generaVideoStoriaConMusicaBlob(idx, durationSec = 10) {
+  const item = (state.grafiche0840Items || [])[idx];
+  if (!item) throw new Error('Grafica non trovata');
+  const styleKey = getResolvedStyleKey(idx);
+  const palette = getPaletteGiornoCorrente(idx);
+  const music = getGraficaMusicChoice(idx);
+  const cacheKey = `${idx}|${styleKey}|${music.url}|${item.titolo}|${item.pic}`;
+  if (item._cachedVideo && item._cachedVideo.key === cacheKey) {
+    return item._cachedVideo;
+  }
+
+  const progBox = $('#graficheDownloadProgress');
+  const pBar = $('#graficheDownloadBar');
+  const pPct = $('#graficheDownloadPct');
+  const pLbl = $('#graficheDownloadStatus');
+  if (progBox) progBox.style.display = 'block';
+  if (pLbl) pLbl.textContent = `🎬 Creazione Storia Video con Musica (${music.label})...`;
+
+  if (!item.imgObj && item.pic) {
+    try {
+      const loaded = await loadFotoImmagineGarantita(item.pic, item.tabName);
+      if (loaded?.img) {
+        item.imgObj = loaded.img;
+        item.pic = loaded.url || item.pic;
+      }
+    } catch {}
+  }
+
+  const offCvs = document.createElement('canvas');
+  offCvs.width = 720;
+  offCvs.height = 1280;
+  disegnaGraficaSocialCanvas(offCvs, item, styleKey, palette, item.imgObj || null, 1.0);
+
+  if (!_grafAudioCtx) {
+    const AC = window.AudioContext || window.webkitAudioContext;
+    _grafAudioCtx = new AC();
+  }
+  if (_grafAudioCtx.state === 'suspended') {
+    await _grafAudioCtx.resume();
+  }
+
+  const dest = _grafAudioCtx.createMediaStreamDestination();
+  const masterGain = _grafAudioCtx.createGain();
+  const nowA = _grafAudioCtx.currentTime;
+  masterGain.gain.setValueAtTime(0.01, nowA);
+  masterGain.gain.linearRampToValueAtTime(0.75, nowA + 0.4);
+  masterGain.gain.setValueAtTime(0.75, nowA + Math.max(0.6, durationSec - 1.2));
+  masterGain.gain.linearRampToValueAtTime(0.01, nowA + durationSec);
+  masterGain.connect(dest);
+
+  let audioSrcNode = null;
+  let synthTimer = null;
+  try {
+    const audioBuf = await decodeMusicAudioBuffer(music.url, _grafAudioCtx);
+    audioSrcNode = _grafAudioCtx.createBufferSource();
+    audioSrcNode.buffer = audioBuf;
+    audioSrcNode.loop = true;
+    audioSrcNode.connect(masterGain);
+    audioSrcNode.start(nowA);
+    audioSrcNode.stop(nowA + durationSec + 0.1);
+  } catch {
+    // Fallback accordo morbido 124 BPM
+    const freqs = [261.63, 329.63, 392.0, 523.25];
+    let step = 0;
+    synthTimer = setInterval(() => {
+      try {
+        const osc = _grafAudioCtx.createOscillator();
+        const g = _grafAudioCtx.createGain();
+        osc.type = 'sine';
+        osc.frequency.value = freqs[step++ % freqs.length];
+        g.gain.setValueAtTime(0.18, _grafAudioCtx.currentTime);
+        g.gain.exponentialRampToValueAtTime(0.001, _grafAudioCtx.currentTime + 0.45);
+        osc.connect(g);
+        g.connect(masterGain);
+        osc.start();
+        osc.stop(_grafAudioCtx.currentTime + 0.48);
+      } catch {}
+    }, 480);
+  }
+
+  const vStream = offCvs.captureStream(24);
+  const combined = new MediaStream([...vStream.getVideoTracks(), ...dest.stream.getAudioTracks()]);
+  const mimeCandidates = [
+    'video/mp4;codecs=avc1.42E01E,mp4a.40.2',
+    'video/mp4',
+    'video/webm;codecs=vp8,opus',
+    'video/webm'
+  ];
+  const chosenMime = mimeCandidates.find((m) => window.MediaRecorder && MediaRecorder.isTypeSupported(m)) || '';
+  const mr = chosenMime ? new MediaRecorder(combined, { mimeType: chosenMime, videoBitsPerSecond: 2400000 }) : new MediaRecorder(combined);
+  const chunks = [];
+  mr.ondataavailable = (ev) => { if (ev.data && ev.data.size > 0) chunks.push(ev.data); };
+
+  const videoBlob = await new Promise((resolve, reject) => {
+    mr.onerror = (e) => reject(e?.error || new Error('Errore MediaRecorder'));
+    mr.onstop = () => {
+      if (synthTimer) clearInterval(synthTimer);
+      try { audioSrcNode?.stop(); } catch {}
+      const outMime = mr.mimeType || chosenMime || 'video/webm';
+      resolve(new Blob(chunks, { type: outMime }));
+    };
+    mr.start(250);
+    const startTs = performance.now();
+    const totalMs = durationSec * 1000;
+    const renderTimer = setInterval(() => {
+      const elapsed = performance.now() - startTs;
+      const pct = Math.min(100, Math.round((elapsed / totalMs) * 100));
+      const zoom = 1.0 + 0.08 * Math.min(1, elapsed / totalMs);
+      disegnaGraficaSocialCanvas(offCvs, item, styleKey, palette, item.imgObj || null, zoom);
+      if (pBar) pBar.style.width = `${pct}%`;
+      if (pPct) pPct.textContent = `${pct}%`;
+      if (pLbl) pLbl.textContent = `🎬 Generazione Video Storia 9:16 + Musica... ${pct}%`;
+      if (elapsed >= totalMs) {
+        clearInterval(renderTimer);
+        if (mr.state !== 'inactive') mr.stop();
+      }
+    }, 42);
+  });
+
+  const finalMime = videoBlob.type || 'video/webm';
+  const ext = finalMime.includes('mp4') ? 'mp4' : 'webm';
+  const dataUrl = await new Promise((resolve, reject) => {
+    const rd = new FileReader();
+    rd.onload = () => resolve(String(rd.result || ''));
+    rd.onerror = reject;
+    rd.readAsDataURL(videoBlob);
+  });
+
+  if (pLbl) pLbl.textContent = `✅ Video Storia 9:16 con Musica pronto (${formatBytesMB(videoBlob.size)})!`;
+  const result = { key: cacheKey, blob: videoBlob, mimeType: finalMime, ext, dataUrl };
+  item._cachedVideo = result;
+  return result;
+}
+
 async function condividiGraficaSuStoriaApp(idx, target) {
   const item = (state.grafiche0840Items || [])[idx];
   const cvs = $(`#grafica-cvs-${idx}`);
   if (!cvs || !item) return;
   const caption = getCaptionGraficaColF(item);
-  const dataUrl = cvs.toDataURL('image/png');
+  const formato = $('#selGraficheFormatoInvio')?.value || 'video_musica';
+
+  let shareDataUrl = '';
+  let shareBlob = null;
+  let shareExt = 'png';
+  let shareMime = 'image/png';
+
+  if (formato === 'video_musica') {
+    try {
+      showToast('🎬 Preparazione Video Storia 9:16 con musica...');
+      const vid = await generaVideoStoriaConMusicaBlob(idx, 10);
+      shareDataUrl = vid.dataUrl;
+      shareBlob = vid.blob;
+      shareExt = vid.ext;
+      shareMime = vid.mimeType;
+    } catch (errVid) {
+      showToast(`ℹ️ Fallback immagine HD (${errVid.message})`);
+      shareDataUrl = cvs.toDataURL('image/png');
+    }
+  } else {
+    shareDataUrl = cvs.toDataURL('image/png');
+  }
 
   if (window.GiancaniNative && typeof window.GiancaniNative.shareStoryToApp === 'function') {
-    window.GiancaniNative.shareStoryToApp(dataUrl, caption, target);
+    window.GiancaniNative.shareStoryToApp(shareDataUrl, caption, target);
     showToast(`📲 Apertura ${target.replace(/_/g, ' ')} con testo Colonna F copiato!`);
     return;
   }
 
   try {
-    const blob = await new Promise((res) => cvs.toBlob(res, 'image/png'));
-    const file = new File([blob], `immobiliare_giancani_storia_${idx + 1}.png`, { type: 'image/png' });
+    const blob = shareBlob || await new Promise((res) => cvs.toBlob(res, 'image/png'));
+    const file = new File([blob], `immobiliare_giancani_storia_${idx + 1}.${shareExt}`, { type: shareMime });
     if (navigator.canShare && navigator.canShare({ files: [file] })) {
       await navigator.share({ title: item.titolo, text: caption, files: [file] });
       return;
@@ -1493,8 +2245,8 @@ async function condividiGraficaSuStoriaApp(idx, target) {
   } catch {}
 
   const a = document.createElement('a');
-  a.href = dataUrl;
-  a.download = `storia_giancani_${idx + 1}.png`;
+  a.href = shareDataUrl;
+  a.download = `storia_giancani_${idx + 1}.${shareExt}`;
   a.click();
   try { await navigator.clipboard.writeText(caption); } catch {}
   showToast('⬇️ Storia salvata e testo Colonna F copiato negli appunti!');
@@ -1507,26 +2259,45 @@ async function inviaGraficaBotCanali(idx, silentBatch = false) {
 
   const cfg = getBotChannelsCfg();
   const caption = getCaptionGraficaColF(item).slice(0, 1000);
-  const blob = await new Promise((res) => cvs.toBlob(res, 'image/png'));
-  const dataUrl = cvs.toDataURL('image/png');
-  const chats = String(cfg.tgChats || '').split(/[,;\s]+/).map((s) => s.trim()).filter(Boolean);
+  const formato = $('#selGraficheFormatoInvio')?.value || 'video_musica';
+  const pngBlob = await new Promise((res) => cvs.toBlob(res, 'image/png'));
+  const pngDataUrl = cvs.toDataURL('image/png');
 
+  let vidOut = null;
+  if (formato === 'video_musica') {
+    try { vidOut = await generaVideoStoriaConMusicaBlob(idx, 10); } catch {}
+  }
+
+  const chats = String(cfg.tgChats || '').split(/[,;\s]+/).map((s) => s.trim()).filter(Boolean);
   let tgOk = 0;
   let tgFail = 0;
   if (cfg.tgToken && chats.length) {
     for (const chatId of chats) {
-      try {
-        const fd = new FormData();
-        fd.append('chat_id', chatId);
-        fd.append('photo', blob, `grafica_giancani_${idx + 1}.png`);
-        fd.append('caption', caption);
-        const r = await fetch(`https://api.telegram.org/bot${cfg.tgToken}/sendPhoto`, { method: 'POST', body: fd });
-        const j = await r.json();
-        if (j && j.ok) tgOk++;
-        else tgFail++;
-      } catch {
-        tgFail++;
+      let sentThis = false;
+      if (vidOut?.blob) {
+        try {
+          const fdV = new FormData();
+          fdV.append('chat_id', chatId);
+          fdV.append('video', vidOut.blob, `storia_giancani_${idx + 1}.${vidOut.ext}`);
+          fdV.append('caption', caption);
+          const rV = await fetch(`https://api.telegram.org/bot${cfg.tgToken}/sendVideo`, { method: 'POST', body: fdV });
+          const jV = await rV.json();
+          if (jV && jV.ok) sentThis = true;
+        } catch {}
       }
+      if (!sentThis) {
+        try {
+          const fd = new FormData();
+          fd.append('chat_id', chatId);
+          fd.append('photo', pngBlob, `grafica_giancani_${idx + 1}.png`);
+          fd.append('caption', caption);
+          const r = await fetch(`https://api.telegram.org/bot${cfg.tgToken}/sendPhoto`, { method: 'POST', body: fd });
+          const j = await r.json();
+          if (j && j.ok) sentThis = true;
+        } catch {}
+      }
+      if (sentThis) tgOk++;
+      else tgFail++;
     }
   }
 
@@ -1537,7 +2308,7 @@ async function inviaGraficaBotCanali(idx, silentBatch = false) {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
-          imageBase64: dataUrl,
+          imageBase64: vidOut?.dataUrl || pngDataUrl,
           caption,
           channelUrl: cfg.waChannelUrl || '',
           title: item.titolo || 'Immobile Giancani'
@@ -1553,7 +2324,7 @@ async function inviaGraficaBotCanali(idx, silentBatch = false) {
       stBox.style.display = 'block';
       stBox.innerHTML = `🤖 <strong>Bot Canali:</strong> Telegram <strong>${tgOk}</strong> inviati${tgFail ? ` (${tgFail} errori)` : ''}${waAuto ? ' • WhatsApp Webhook <strong>OK</strong>' : ' • Ora puoi scegliere il tuo Canale WhatsApp!'}`;
     }
-    showToast(tgOk > 0 ? `✅ Grafica inviata dal Bot su ${tgOk} canali Telegram!` : '⚠️ Controlla ID canale o token Telegram in ⚙️ Canali Bot.');
+    showToast(tgOk > 0 ? `✅ Storia inviata dal Bot su ${tgOk} canali Telegram!` : '⚠️ Controlla ID canale o token Telegram in ⚙️ Canali Bot.');
     if (!waAuto) {
       await condividiGraficaSuStoriaApp(idx, 'whatsapp_channel');
     }
@@ -1561,7 +2332,7 @@ async function inviaGraficaBotCanali(idx, silentBatch = false) {
   return { tgOk, tgFail, waAuto };
 }
 
-function renderGrafiche0840Cards(items, palette) {
+function renderGrafiche0840Cards(items) {
   const grid = $('#grafiche0840Grid');
   if (!grid) return;
   state.grafiche0840Items = items;
@@ -1569,44 +2340,80 @@ function renderGrafiche0840Cards(items, palette) {
   aggiornaGlobalKpiStrip();
 
   if (!items.length) {
-    grid.innerHTML = '<div class="card muted" style="grid-column:1/-1;text-align:center;">Nessuna grafica trovata al momento. Carica una foto dal telefono qui sopra oppure premi 🔄 Aggiorna.</div>';
+    grid.innerHTML = '<div class="card muted" style="grid-column:1/-1;text-align:center;">Nessun annuncio con foto disponibile al momento. Controlla la connessione e premi 🔄 Aggiorna oppure carica una foto dal telefono qui sopra.</div>';
     return;
   }
 
-  const stylesCycle = ['marketing_banner', 'split_screen', 'luxury_glass', 'editorial'];
-  const selStyle = $('#selGraficheStile0840')?.value || 'auto';
-
-  grid.innerHTML = items.map((it, idx) => `
-    <div class="grafica-card">
-      <canvas id="grafica-cvs-${idx}"></canvas>
-      <div class="grafica-card-body">
-        <strong style="font-size:13.5px; color:#0f172a;">${escapeHtml(normalizzaMetriQuadri(it.titolo))}</strong>
-        <span class="muted">${escapeHtml(it.prezzo)} • ${escapeHtml(normalizzaMetriQuadriStr(it.mq))}</span>
-        <div class="graf-stories-row">
-          <button type="button" class="btn-story-social btn-story-fb" data-graf-story="facebook_stories" data-graf-idx="${idx}">📘 Storia FB</button>
-          <button type="button" class="btn-story-social btn-story-ig" data-graf-story="instagram_stories" data-graf-idx="${idx}">📸 Storia IG</button>
-          <button type="button" class="btn-story-social btn-story-wa" data-graf-story="whatsapp" data-graf-idx="${idx}">💬 Stato WA</button>
-          <button type="button" class="btn-story-social btn-story-tt" data-graf-story="tiktok" data-graf-idx="${idx}">🎵 TikTok</button>
-        </div>
-        <div class="row-actions" style="margin-top:6px;">
-          <button type="button" class="btn-bot-channels" data-graf-bot="${idx}" style="flex:2;">🤖 Bot Canali (TG+WA)</button>
-          <button type="button" class="btn btn-outline btn-sm" data-graf-dl="${idx}" style="flex:1;">⬇️ HD</button>
+  grid.innerHTML = items.map((it, idx) => {
+    const stKey = getResolvedStyleKey(idx);
+    const stLabel = STILI_BOT_10.find((s) => s.id === stKey)?.label || stKey;
+    const music = getGraficaMusicChoice(idx);
+    return `
+      <div class="grafica-card">
+        <canvas id="grafica-cvs-${idx}"></canvas>
+        <div class="grafica-card-body">
+          <div style="display:flex; justify-content:space-between; align-items:center; gap:4px; flex-wrap:wrap;">
+            <span class="grafica-style-pill">${escapeHtml(stLabel)} • ${escapeHtml(music.label)}</span>
+          </div>
+          <strong style="font-size:13.5px; color:#0f172a;">${escapeHtml(normalizzaMetriQuadri(it.titolo))}</strong>
+          <span class="muted">${escapeHtml(it.prezzo)} • ${escapeHtml(normalizzaMetriQuadriStr(it.mq))}</span>
+          <button type="button" class="btn-story-music" data-graf-play="${idx}">🎵 Prova Storia con Musica</button>
+          <div class="graf-stories-row">
+            <button type="button" class="btn-story-social btn-story-fb" data-graf-story="facebook_stories" data-graf-idx="${idx}">📘 Storia FB</button>
+            <button type="button" class="btn-story-social btn-story-ig" data-graf-story="instagram_stories" data-graf-idx="${idx}">📸 Storia IG</button>
+            <button type="button" class="btn-story-social btn-story-wa" data-graf-story="whatsapp" data-graf-idx="${idx}">💬 Stato WA</button>
+            <button type="button" class="btn-story-social btn-story-tt" data-graf-story="tiktok" data-graf-idx="${idx}">🎵 TikTok</button>
+          </div>
+          <div class="row-actions" style="margin-top:6px;">
+            <button type="button" class="btn-bot-channels" data-graf-bot="${idx}" style="flex:2;">🤖 Bot Canali</button>
+            <button type="button" class="btn btn-outline btn-sm" data-graf-dlvid="${idx}" style="flex:1;">🎬 Video</button>
+            <button type="button" class="btn btn-outline btn-sm" data-graf-dl="${idx}" style="flex:0.8;">🖼️ PNG</button>
+          </div>
         </div>
       </div>
-    </div>
-  `).join('');
+    `;
+  }).join('');
 
   items.forEach((it, idx) => {
     const cvs = $(`#grafica-cvs-${idx}`);
-    const stKey = selStyle === 'auto' ? stylesCycle[idx % stylesCycle.length] : selStyle;
-    disegnaGraficaSocialCanvas(cvs, it, stKey, palette);
+    const stKey = getResolvedStyleKey(idx);
+    const pal = getPaletteGiornoCorrente(idx);
+    disegnaGraficaSocialCanvas(cvs, it, stKey, pal, it.imgObj || null, 1.0);
+    if (!it.imgObj && it.pic) {
+      loadFotoImmagineGarantita(it.pic, it.tabName).then((loaded) => {
+        if (loaded?.img) {
+          it.imgObj = loaded.img;
+          it.pic = loaded.url || it.pic;
+          const liveCvs = $(`#grafica-cvs-${idx}`);
+          if (liveCvs) disegnaGraficaSocialCanvas(liveCvs, it, getResolvedStyleKey(idx), getPaletteGiornoCorrente(idx), loaded.img, 1.0);
+        }
+      }).catch(() => {});
+    }
   });
 
+  grid.querySelectorAll('[data-graf-play]').forEach((b) => {
+    b.onclick = () => toggleGraficaMusicPreview(Number(b.dataset.grafPlay));
+  });
   grid.querySelectorAll('[data-graf-story]').forEach((b) => {
     b.onclick = () => condividiGraficaSuStoriaApp(Number(b.dataset.grafIdx), b.dataset.grafStory);
   });
   grid.querySelectorAll('[data-graf-bot]').forEach((b) => {
     b.onclick = () => inviaGraficaBotCanali(Number(b.dataset.grafBot), false);
+  });
+  grid.querySelectorAll('[data-graf-dlvid]').forEach((b) => {
+    b.onclick = async () => {
+      const idx = Number(b.dataset.grafDlvid);
+      try {
+        const vid = await generaVideoStoriaConMusicaBlob(idx, 10);
+        const a = document.createElement('a');
+        a.href = vid.dataUrl;
+        a.download = `storia_giancani_musica_${idx + 1}.${vid.ext}`;
+        a.click();
+        showToast('🎬 Video Storia con Musica scaricato!');
+      } catch (err) {
+        showToast(`⚠️ Errore video: ${err.message}`);
+      }
+    };
   });
   grid.querySelectorAll('[data-graf-dl]').forEach((b) => {
     b.onclick = () => {
@@ -1617,9 +2424,52 @@ function renderGrafiche0840Cards(items, palette) {
       a.href = cvs.toDataURL('image/png');
       a.download = `grafica_giancani_${idx + 1}.png`;
       a.click();
-      showToast('⬇️ Grafica 9:16 HD scaricata!');
+      showToast('🖼️ Grafica 9:16 HD scaricata!');
     };
   });
+}
+
+function isFoglioImmobileValido(im) {
+  const tab = String(im?.tabName || im?.name || '').trim();
+  const up = tab.toUpperCase();
+  if (!tab) return false;
+  if (up.includes('POSE_AVATAR') || up.includes('PUBBLICITA') || up.includes('FRASI_PRESTIGIO') || up.includes('IMPOSTAZIONI')) return false;
+  if (Number(im?.totFoto || 0) <= 0) return false;
+  if (!im?.fotoUrl || String(im.fotoUrl).includes('unsplash.com')) return false;
+  return true;
+}
+
+async function caricaFeedXmlGraficheFallback() {
+  try {
+    const xmlTxt = await nativeOrWebFetchText(`https://www.immobiliaregiancani.it/feed-trovit.xml?t=${Date.now()}`, false);
+    const doc = new DOMParser().parseFromString(xmlTxt, 'text/xml');
+    const ads = Array.from(doc.querySelectorAll('ad'));
+    const out = [];
+    for (const ad of ads) {
+      const getTxt = (tag) => (ad.querySelector(tag)?.textContent || '').trim();
+      const pic = getTxt('picture_url');
+      if (!pic) continue;
+      const title = getTxt('title') || 'Immobile Esclusivo';
+      const city = getTxt('city') || 'Favara';
+      const priceNum = getTxt('price');
+      const price = priceNum ? `€ ${Number(priceNum).toLocaleString('it-IT')}` : 'Trattativa Riservata';
+      const mq = getTxt('floor_area') || '120';
+      const content = getTxt('content') || `${title} a ${city} (${mq} metri quadri) — Immobiliare Giancani`;
+      out.push({
+        tabName: '',
+        titolo: title,
+        prezzo: price,
+        mq: normalizzaMetriQuadriStr(mq),
+        zona: city,
+        colonnaF: content,
+        pic
+      });
+      if (out.length >= 10) break;
+    }
+    return out;
+  } catch {
+    return [];
+  }
 }
 
 async function caricaGraficheDelGiorno0840(force = false) {
@@ -1631,84 +2481,130 @@ async function caricaGraficheDelGiorno0840(force = false) {
   const pLbl = $('#graficheDownloadStatus');
   if (!grid) return;
 
-  if (state.grafiche0840Items && state.grafiche0840Items.length && !force) {
-    renderGrafiche0840Cards(state.grafiche0840Items, getPaletteGiornoCorrente());
+  stopGraficaMusicPreview();
+  const selTab = $('#selGraficheImmobileFilter')?.value || 'TUTTI';
+
+  if (!force && state.grafiche0840Items?.length && state.graficheLoadedForTab === selTab) {
+    renderGrafiche0840Cards(state.grafiche0840Items);
     return;
   }
 
   if (progBox) progBox.style.display = 'block';
-  if (pBar) pBar.style.width = '10%';
-  if (pPct) pPct.textContent = '10%';
+  if (pBar) pBar.style.width = '12%';
+  if (pPct) pPct.textContent = '12%';
   if (pSpeed) pSpeed.textContent = '⚡ Connessione...';
-  if (pLbl) pLbl.textContent = 'Caricamento immobili reali da Google Drive / Sheet...';
+  if (pLbl) pLbl.textContent = 'Caricamento immobili e foto reali da Google Sheet & Feed XML...';
 
-  const palette = getPaletteGiornoCorrente();
+  const palToday = getPaletteGiornoCorrente(0);
   if ($('#grafichePaletteLabel')) {
-    $('#grafichePaletteLabel').textContent = `🎨 Palette del Giorno: ${palette.name}`;
+    $('#grafichePaletteLabel').textContent = `🎨 10 Stili Bot GitHub • ${palToday.name} & Rotazione 7 Palette`;
   }
 
   let items = [];
-  // 1) Fonte primaria senza blocchi CORS: Google Apps Script (foto reali Google Drive + Scheda + Colonna F)
+  // 1) Fonte Primaria: 1 sola chiamata veloce a get_elenco_immobili (fotoUrl, prezzo, mq, Colonna F già inclusi!)
   try {
     const rawListJson = await fetchTextWithSpeedMonitor(
       `${GAS_WEBAPP_URL}?action=get_elenco_immobili`,
       ({ pct, speedBps, loaded }) => {
-        if (pBar) pBar.style.width = `${Math.max(15, Math.min(45, pct / 2))}%`;
-        if (pPct) pPct.textContent = `${Math.min(45, Math.round(pct / 2))}%`;
+        if (pBar) pBar.style.width = `${Math.max(15, Math.min(50, pct / 2))}%`;
+        if (pPct) pPct.textContent = `${Math.min(50, Math.round(pct / 2))}%`;
         if (pSpeed) pSpeed.textContent = `⚡ ${formatSpeedReadable(speedBps)}`;
-        if (pLbl) pLbl.textContent = `Lettura immobili Drive (${formatBytesMB(loaded)})...`;
+        if (pLbl) pLbl.textContent = `Lettura annunci reali Drive/Sheet (${formatBytesMB(loaded)})...`;
       }
     );
     const listData = JSON.parse(rawListJson || '{}');
-    const immobili = (listData.immobili || []).slice(0, 8);
-    if (immobili.length) state.sheetImmobili = listData.immobili;
+    const allSheet = listData.immobili || [];
+    if (allSheet.length) state.sheetImmobili = allSheet;
+    const validImmobili = allSheet.filter(isFoglioImmobileValido);
 
-    for (let i = 0; i < immobili.length; i++) {
-      const im = immobili[i];
-      const tabName = im.tabName || im.name || '';
-      if (!tabName) continue;
-      const stepPct = 45 + Math.round(((i + 1) / immobili.length) * 50);
-      if (pBar) pBar.style.width = `${stepPct}%`;
-      if (pPct) pPct.textContent = `${stepPct}%`;
-      if (pLbl) pLbl.textContent = `Scaricamento foto immobile ${i + 1}/${immobili.length}: ${tabName.replace(/_/g, ' ')}...`;
-      try {
-        const mediaTxt = await fetchTextWithSpeedMonitor(
-          `${GAS_WEBAPP_URL}?action=get_immobile_media&tab=${encodeURIComponent(tabName)}`,
-          ({ speedBps }) => { if (pSpeed) pSpeed.textContent = `⚡ ${formatSpeedReadable(speedBps)}`; }
-        );
-        const mediaData = JSON.parse(mediaTxt || '{}');
-        const mediaItems = mediaData.items || [];
-        const firstImg = mediaItems.find((x) => (x.tipo || 'foto').toLowerCase() !== 'video' && x.url);
-        const scheda = mediaData.scheda || {};
-        items.push({
-          titolo: (im.nome || tabName).replace(/_/g, ' '),
-          prezzo: scheda.prezzo || mediaItems[0]?.prezzo || 'Trattativa Riservata',
-          mq: scheda.metriQuadri || mediaItems[0]?.mq || '120',
-          zona: scheda.zona || tabName.replace(/_/g, ' '),
-          colonnaF: mediaItems[0]?.testo || `${tabName.replace(/_/g, ' ')} — Immobiliare Giancani`,
-          pic: firstImg ? firstImg.url : ''
-        });
-      } catch {}
+    // Popola selettore immobile specifico
+    const selImmEl = $('#selGraficheImmobileFilter');
+    if (selImmEl) {
+      const prevVal = selImmEl.value || 'TUTTI';
+      selImmEl.innerHTML = '<option value="TUTTI">🏠 Tutti gli Immobili Reali in Vendita</option>' +
+        validImmobili.map((im) => `<option value="${escapeHtml(im.tabName)}">🏡 ${escapeHtml((im.nome || im.tabName).replace(/_/g, ' '))} (${im.totFoto} foto)</option>`).join('');
+      if (Array.from(selImmEl.options).some((o) => o.value === prevVal)) selImmEl.value = prevVal;
+    }
+
+    if (selTab !== 'TUTTI') {
+      // Carica fino a 10 stanze/foto diverse dell'immobile scelto
+      const mediaTxt = await fetchTextWithSpeedMonitor(
+        `${GAS_WEBAPP_URL}?action=get_immobile_media&tab=${encodeURIComponent(selTab)}`,
+        ({ speedBps }) => { if (pSpeed) pSpeed.textContent = `⚡ ${formatSpeedReadable(speedBps)}`; }
+      );
+      const mediaData = JSON.parse(mediaTxt || '{}');
+      const scheda = mediaData.scheda || {};
+      const validPhotos = (mediaData.items || []).filter((x) => (x.tipo || 'foto').toLowerCase() !== 'video' && x.url && !String(x.url).includes('unsplash.com'));
+      items = validPhotos.slice(0, 10).map((m) => ({
+        tabName: selTab,
+        titolo: `${selTab.replace(/_/g, ' ')} — ${m.stanza || 'Ambiente'}`.trim(),
+        prezzo: scheda.prezzo || m.prezzo || 'Trattativa Riservata',
+        mq: scheda.metriQuadri || m.mq || '120 metri quadri',
+        zona: scheda.zona || selTab.replace(/_/g, ' '),
+        colonnaF: m.testo || `${selTab.replace(/_/g, ' ')} — Immobiliare Giancani`,
+        pic: m.url
+      }));
+    } else {
+      items = validImmobili.slice(0, 10).map((im) => ({
+        tabName: im.tabName,
+        titolo: (im.nome || im.tabName).replace(/_/g, ' '),
+        prezzo: im.prezzo || 'Trattativa Riservata',
+        mq: im.mq || '120 metri quadri',
+        zona: im.zona || (im.nome || im.tabName).replace(/_/g, ' '),
+        colonnaF: im.testoColonnaF || `${(im.nome || im.tabName).replace(/_/g, ' ')} — Immobiliare Giancani`,
+        pic: im.fotoUrl
+      }));
     }
   } catch {}
 
-  // 2) Fallback: Archivio Colonna F locale se offline
-  if (!items.length && Array.isArray(state.archivio) && state.archivio.length) {
-    items = state.archivio.slice(0, 8).map((a) => ({
-      titolo: `${a.tipologia || 'Immobile'} ${a.zona || ''}`.trim(),
-      prezzo: a.prezzo || 'Trattativa Riservata',
-      mq: a.metriQuadri || '120',
-      zona: a.zona || 'Favara',
-      colonnaF: a.testo || a.descrizione || '',
-      pic: a.fotoUrl || ''
+  // 2) Integrazione / Fallback Feed XML Ufficiale (sempre annunci e foto reali, MAI pillole legali!)
+  if (selTab === 'TUTTI' && items.length < 4) {
+    if (pLbl) pLbl.textContent = 'Integrazione annunci reali dal Feed XML ufficiale...';
+    const xmlItems = await caricaFeedXmlGraficheFallback();
+    const existingPics = new Set(items.map((x) => x.pic));
+    for (const xi of xmlItems) {
+      if (!existingPics.has(xi.pic)) {
+        items.push(xi);
+        existingPics.add(xi.pic);
+      }
+      if (items.length >= 10) break;
+    }
+  }
+
+  // 3) Mostra subito le card + carica tutte le foto reali senza bloccare l'UI
+  state.graficheLoadedForTab = selTab;
+  renderGrafiche0840Cards(items);
+
+  if (items.length) {
+    let loadedCount = 0;
+    await Promise.allSettled(items.map(async (it, idx) => {
+      try {
+        const resImg = await loadFotoImmagineGarantita(it.pic, it.tabName);
+        if (resImg?.img) {
+          it.imgObj = resImg.img;
+          it.pic = resImg.url || it.pic;
+          const liveCvs = $(`#grafica-cvs-${idx}`);
+          if (liveCvs) {
+            disegnaGraficaSocialCanvas(liveCvs, it, getResolvedStyleKey(idx), getPaletteGiornoCorrente(idx), resImg.img, 1.0);
+          }
+        }
+      } catch {}
+      loadedCount++;
+      const pct = 50 + Math.round((loadedCount / items.length) * 50);
+      if (pBar) pBar.style.width = `${pct}%`;
+      if (pPct) pPct.textContent = `${pct}%`;
+      if (pLbl) pLbl.textContent = `Scaricate foto reali ${loadedCount}/${items.length}...`;
     }));
   }
 
   if (pBar) pBar.style.width = '100%';
   if (pPct) pPct.textContent = '100%';
-  if (pLbl) pLbl.textContent = items.length ? `✅ ${items.length} Grafiche 9:16 pronte per Storie e Bot!` : '⚠️ Nessun immobile caricato. Prova ad aggiornare o carica una foto dal telefono.';
-
-  renderGrafiche0840Cards(items, palette);
+  if (pSpeed) pSpeed.textContent = '⚡ Pronto';
+  if (pLbl) {
+    pLbl.textContent = items.length
+      ? `✅ ${items.length} Grafiche 9:16 con Foto Reali, 10 Stili Bot & Musica pronte!`
+      : '⚠️ Nessun annuncio con foto trovato. Controlla la connessione e premi 🔄 Aggiorna.';
+  }
 }
 
 function apriModalModificaImmobileSheet() {
@@ -1739,10 +2635,10 @@ async function salvaModalModificaImmobileSheet() {
   if (stBox) { stBox.style.display = 'block'; stBox.textContent = '⏳ Salvataggio su Google Sheets in corso...'; }
   try {
     await gasPostJson({
-      action: 'aggiorna_dati_immobile_sheet',
+      action: 'salva_dati_immobile',
       tabName,
       prezzo,
-      metriQuadri,
+      mq: metriQuadri,
       zona,
       testoColonnaF: testoF
     });
@@ -1796,7 +2692,7 @@ async function salvaModalSchedaImmobileDarIA() {
   }
   if (state.activeSheetTab) {
     try {
-      await gasPostJson({ action: 'salva_scheda_immobile', tabName: state.activeSheetTab, datiScheda: nuovaScheda });
+      await gasPostJson({ action: 'salva_modifiche_galleria', tabName: state.activeSheetTab, datiScheda: nuovaScheda, modifiche: [] });
     } catch {}
   }
   showToast('✅ Scheda Immobile & Istruzioni Regia DarIA salvate!');
@@ -1863,7 +2759,36 @@ export function bindGalleriaEvents() {
     };
   });
   if ($('#btnRefreshGrafiche0840')) $('#btnRefreshGrafiche0840').onclick = () => caricaGraficheDelGiorno0840(true);
-  if ($('#selGraficheStile0840')) $('#selGraficheStile0840').onchange = () => caricaGraficheDelGiorno0840(false);
+  if ($('#selGraficheStile0840')) $('#selGraficheStile0840').onchange = () => {
+    stopGraficaMusicPreview();
+    (state.grafiche0840Items || []).forEach((it) => { delete it._cachedVideo; });
+    renderGrafiche0840Cards(state.grafiche0840Items || []);
+  };
+  if ($('#selGraficheImmobileFilter')) $('#selGraficheImmobileFilter').onchange = () => caricaGraficheDelGiorno0840(true);
+  if ($('#selGraficheMusica0840')) $('#selGraficheMusica0840').onchange = (e) => {
+    stopGraficaMusicPreview();
+    if (e.target.value === 'custom_file') {
+      $('#inpGraficheCustomMp3')?.click();
+      return;
+    }
+    (state.grafiche0840Items || []).forEach((it) => { delete it._cachedVideo; });
+    renderGrafiche0840Cards(state.grafiche0840Items || []);
+  };
+  if ($('#inpGraficheCustomMp3')) $('#inpGraficheCustomMp3').onchange = (e) => {
+    const f = e.target.files?.[0];
+    if (!f) return;
+    state.graficheCustomMusicName = f.name;
+    try {
+      if (state.graficheCustomMusicDataUrl && state.graficheCustomMusicDataUrl.startsWith('blob:')) {
+        URL.revokeObjectURL(state.graficheCustomMusicDataUrl);
+      }
+      state.graficheCustomMusicDataUrl = URL.createObjectURL(f);
+    } catch {}
+    (state.grafiche0840Items || []).forEach((it) => { delete it._cachedVideo; });
+    renderGrafiche0840Cards(state.grafiche0840Items || []);
+    showToast(`🎵 Base caricata: ${f.name}`);
+  };
+  if ($('#btnGrafichePlayMusicPreview')) $('#btnGrafichePlayMusicPreview').onclick = () => toggleGraficaMusicPreview(-1);
   if ($('#btnToggleBotChannelsCfg')) {
     $('#btnToggleBotChannelsCfg').onclick = () => {
       const box = $('#graficheBotCfgBox');

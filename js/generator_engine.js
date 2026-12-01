@@ -780,8 +780,15 @@ export function applicaFiltroEFotoEditorCanvas(canvas, img, logoImg, opts = {}) 
 }
 
 export async function preparaFileBase64ConEditorOpts(file, opts = {}, logoImg = null) {
-  const isImg = (file.type || '').startsWith('image/') || /\.(jpg|jpeg|png|webp|bmp)$/i.test(file.name || '');
+  const fType = String(file?.type || '').toLowerCase();
+  const fName = String(file?.name || '').toLowerCase();
+  const isVid = fType.startsWith('video/') || /\.(mp4|mov|m4v|webm|avi|3gp)$/i.test(fName);
+  const isImg = fType.startsWith('image/') || (!isVid && (/\.(jpg|jpeg|png|webp|bmp|heic|heif|gif)$/i.test(fName) || fType === ''));
+
   if (!isImg) {
+    if ((file?.size || 0) > 32 * 1024 * 1024) {
+      throw new Error('Video superiore a 32 MB: caricalo direttamente nella cartella Google Drive o accorcialo nello Studio Video');
+    }
     return await new Promise((resolve, reject) => {
       const reader = new FileReader();
       reader.onload = () => resolve(reader.result);
@@ -791,26 +798,45 @@ export async function preparaFileBase64ConEditorOpts(file, opts = {}, logoImg = 
   }
 
   return await new Promise((resolve, reject) => {
-    const reader = new FileReader();
-    reader.onerror = reject;
-    reader.onload = () => {
-      const img = new Image();
-      img.onerror = () => resolve(reader.result);
-      img.onload = () => {
+    let objUrl = '';
+    try {
+      objUrl = URL.createObjectURL(file);
+    } catch {}
+    const fallbackReader = () => {
+      const reader = new FileReader();
+      reader.onerror = reject;
+      reader.onload = () => resolve(reader.result);
+      reader.readAsDataURL(file);
+    };
+    if (!objUrl) {
+      fallbackReader();
+      return;
+    }
+    const img = new Image();
+    img.onerror = () => {
+      try { URL.revokeObjectURL(objUrl); } catch {}
+      fallbackReader();
+    };
+    img.onload = () => {
+      try {
         const cvs = document.createElement('canvas');
-        const is360 = (file.name || '').toLowerCase().includes('360');
+        const is360 = fName.includes('360');
         const effectivePos = opts.logoPosition || (is360 ? '360_nadir' : 'centrale_semitrasparente');
         applicaFiltroEFotoEditorCanvas(cvs, img, logoImg, {
           ...opts,
           logoPosition: effectivePos,
           showMaskGuide: false,
-          maxDim: 1920
+          maxDim: opts.maxDim || 1600
         });
-        resolve(cvs.toDataURL('image/jpeg', 0.88));
-      };
-      img.src = reader.result;
+        const out = cvs.toDataURL('image/jpeg', 0.84);
+        try { URL.revokeObjectURL(objUrl); } catch {}
+        resolve(out);
+      } catch (err) {
+        try { URL.revokeObjectURL(objUrl); } catch {}
+        fallbackReader();
+      }
     };
-    reader.readAsDataURL(file);
+    img.src = objUrl;
   });
 }
 

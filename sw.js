@@ -1,4 +1,4 @@
-const CACHE_NAME = 'giancani-studio-pwa-v14';
+const CACHE_NAME = 'giancani-studio-pwa-v16';
 const ASSETS = [
   './',
   './index.html',
@@ -20,6 +20,12 @@ const ASSETS = [
   './assets/icon-192.png',
   './assets/icon-512.png',
   './assets/logo_default.png',
+  './assets/musica/ambient_ispirazione.mp3',
+  './assets/musica/jazz_eleganza.mp3',
+  './assets/musica/pianoforte_armonia.mp3',
+  './assets/musica/cinematic_emozione.mp3',
+  './assets/musica/ambient_calma.mp3',
+  './assets/musica/electronic_modern.mp3',
   './data/archivio_colonna_f.json',
   './data/cacciatori_dataset.json'
 ];

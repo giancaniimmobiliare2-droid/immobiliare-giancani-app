@@ -17,17 +17,26 @@ import android.os.Bundle;
 import android.provider.ContactsContract;
 import android.util.Base64;
 import android.webkit.JavascriptInterface;
+import android.webkit.WebView;
 import android.widget.Toast;
 import androidx.core.app.ActivityCompat;
 import androidx.core.app.NotificationCompat;
 import androidx.core.content.ContextCompat;
 import androidx.core.content.FileProvider;
 import com.getcapacitor.BridgeActivity;
+import java.io.ByteArrayOutputStream;
 import java.io.File;
 import java.io.FileOutputStream;
+import java.io.IOException;
+import java.io.InputStream;
+import java.io.OutputStream;
+import java.net.HttpURLConnection;
+import java.net.URL;
+import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.Calendar;
 import java.util.List;
+import org.json.JSONObject;
 
 public class MainActivity extends BridgeActivity {
     private static final String CHANNEL_BADGE = "annunci_badge_channel";
@@ -115,6 +124,67 @@ public class MainActivity extends BridgeActivity {
         } catch (Exception e) {
             return false;
         }
+    }
+
+    private void evalJsOnUi(final String script) {
+        if (getBridge() == null || getBridge().getWebView() == null) return;
+        final WebView wv = getBridge().getWebView();
+        wv.post(() -> wv.evaluateJavascript(script, null));
+    }
+
+    private static byte[] readAllBytes(InputStream is) throws IOException {
+        if (is == null) return new byte[0];
+        ByteArrayOutputStream baos = new ByteArrayOutputStream();
+        byte[] buf = new byte[16384];
+        int n;
+        while ((n = is.read(buf)) != -1) {
+            baos.write(buf, 0, n);
+        }
+        return baos.toByteArray();
+    }
+
+    private static class HttpFetchResult {
+        int statusCode;
+        String contentType;
+        byte[] body;
+    }
+
+    private static HttpFetchResult followGetRedirects(String urlStr) throws IOException {
+        String current = urlStr;
+        for (int hop = 0; hop < 6; hop++) {
+            HttpURLConnection c = (HttpURLConnection) new URL(current).openConnection();
+            c.setRequestMethod("GET");
+            c.setInstanceFollowRedirects(false);
+            c.setConnectTimeout(25000);
+            c.setReadTimeout(60000);
+            c.setRequestProperty("User-Agent", "Mozilla/5.0 (Linux; Android 14) AppleWebKit/537.36");
+            int code = c.getResponseCode();
+            if (code == HttpURLConnection.HTTP_MOVED_PERM
+                    || code == HttpURLConnection.HTTP_MOVED_TEMP
+                    || code == HttpURLConnection.HTTP_SEE_OTHER
+                    || code == 307 || code == 308) {
+                String loc = c.getHeaderField("Location");
+                c.disconnect();
+                if (loc == null || loc.trim().isEmpty()) {
+                    HttpFetchResult err = new HttpFetchResult();
+                    err.statusCode = code;
+                    err.contentType = "";
+                    err.body = new byte[0];
+                    return err;
+                }
+                current = new URL(new URL(current), loc).toString();
+                continue;
+            }
+            HttpFetchResult res = new HttpFetchResult();
+            res.statusCode = code;
+            res.contentType = c.getContentType() != null ? c.getContentType() : "";
+            InputStream stream = code >= 400 ? c.getErrorStream() : c.getInputStream();
+            res.body = readAllBytes(stream);
+            if (stream != null) stream.close();
+            c.disconnect();
+            return res;
+        }
+        throw new IOException("Troppi redirect HTTP");
     }
 
     public class GiancaniNativeBridge {
@@ -220,15 +290,147 @@ public class MainActivity extends BridgeActivity {
         }
 
         @JavascriptInterface
+        public void uploadJsonToGasWithProgress(final String reqId, final String gasUrl, final String jsonBody) {
+            new Thread(() -> {
+                HttpURLConnection conn = null;
+                try {
+                    byte[] bytes = (jsonBody != null ? jsonBody : "{}").getBytes(StandardCharsets.UTF_8);
+                    int total = bytes.length;
+                    long startNs = System.nanoTime();
+                    long lastEmitMs = 0;
+
+                    conn = (HttpURLConnection) new URL(gasUrl).openConnection();
+                    conn.setRequestMethod("POST");
+                    conn.setInstanceFollowRedirects(false);
+                    conn.setDoOutput(true);
+                    conn.setConnectTimeout(25000);
+                    conn.setReadTimeout(90000);
+                    conn.setRequestProperty("Content-Type", "text/plain;charset=utf-8");
+                    conn.setRequestProperty("User-Agent", "Mozilla/5.0 (Linux; Android 14)");
+                    conn.setFixedLengthStreamingMode(total);
+
+                    try (OutputStream os = conn.getOutputStream()) {
+                        int offset = 0;
+                        int chunkSize = 16384;
+                        while (offset < total) {
+                            int len = Math.min(chunkSize, total - offset);
+                            os.write(bytes, offset, len);
+                            offset += len;
+                            long nowMs = System.currentTimeMillis();
+                            if (nowMs - lastEmitMs >= 120 || offset >= total) {
+                                lastEmitMs = nowMs;
+                                double elapsedSec = Math.max(0.1, (System.nanoTime() - startNs) / 1_000_000_000.0);
+                                double speedBps = offset / elapsedSec;
+                                evalJsOnUi("window.__onNativeUploadProgress && window.__onNativeUploadProgress("
+                                    + JSONObject.quote(reqId) + "," + offset + "," + total + "," + speedBps + ");");
+                            }
+                        }
+                        os.flush();
+                    }
+
+                    int status = conn.getResponseCode();
+                    int finalStatus = status;
+                    byte[] respBytes;
+
+                    if (status == HttpURLConnection.HTTP_MOVED_PERM
+                            || status == HttpURLConnection.HTTP_MOVED_TEMP
+                            || status == HttpURLConnection.HTTP_SEE_OTHER
+                            || status == 307 || status == 308) {
+                        String loc = conn.getHeaderField("Location");
+                        conn.disconnect();
+                        conn = null;
+                        if (loc != null && !loc.trim().isEmpty()) {
+                            String nextUrl = new URL(new URL(gasUrl), loc).toString();
+                            HttpFetchResult r = followGetRedirects(nextUrl);
+                            finalStatus = r.statusCode;
+                            respBytes = r.body;
+                        } else {
+                            respBytes = "{\"success\":false,\"error\":\"Redirect vuoto dal server Apps Script\"}".getBytes(StandardCharsets.UTF_8);
+                        }
+                    } else {
+                        InputStream is = status >= 400 ? conn.getErrorStream() : conn.getInputStream();
+                        respBytes = readAllBytes(is);
+                        if (is != null) is.close();
+                        conn.disconnect();
+                        conn = null;
+                    }
+
+                    boolean ok = (finalStatus >= 200 && finalStatus < 300);
+                    String b64Resp = Base64.encodeToString(respBytes, Base64.NO_WRAP);
+                    evalJsOnUi("window.__onNativeUploadDone && window.__onNativeUploadDone("
+                        + JSONObject.quote(reqId) + "," + ok + "," + JSONObject.quote(b64Resp) + ");");
+                } catch (Exception ex) {
+                    String errMsg = ex.getMessage() != null ? ex.getMessage() : ex.toString();
+                    String b64Err = Base64.encodeToString(errMsg.getBytes(StandardCharsets.UTF_8), Base64.NO_WRAP);
+                    evalJsOnUi("window.__onNativeUploadDone && window.__onNativeUploadDone("
+                        + JSONObject.quote(reqId) + ",false," + JSONObject.quote(b64Err) + ");");
+                } finally {
+                    if (conn != null) {
+                        try { conn.disconnect(); } catch (Exception ignored) {}
+                    }
+                }
+            }).start();
+        }
+
+        @JavascriptInterface
+        public void fetchUrlAsync(final String reqId, final String urlStr, final boolean asDataUrl) {
+            new Thread(() -> {
+                try {
+                    HttpFetchResult r = followGetRedirects(urlStr);
+                    if (r.statusCode >= 200 && r.statusCode < 300 && r.body != null && r.body.length > 0) {
+                        if (asDataUrl) {
+                            String ctype = (r.contentType != null ? r.contentType : "").toLowerCase();
+                            int semi = ctype.indexOf(';');
+                            if (semi >= 0) ctype = ctype.substring(0, semi).trim();
+                            if (ctype.startsWith("image/") || ctype.startsWith("audio/") || ctype.startsWith("video/")) {
+                                String b64 = Base64.encodeToString(r.body, Base64.NO_WRAP);
+                                String dataUrl = "data:" + ctype + ";base64," + b64;
+                                evalJsOnUi("window.__onNativeFetchDone && window.__onNativeFetchDone("
+                                    + JSONObject.quote(reqId) + ",true," + JSONObject.quote(dataUrl) + ");");
+                                return;
+                            }
+                            evalJsOnUi("window.__onNativeFetchDone && window.__onNativeFetchDone("
+                                + JSONObject.quote(reqId) + ",false,\"\");");
+                            return;
+                        } else {
+                            String b64Text = Base64.encodeToString(r.body, Base64.NO_WRAP);
+                            evalJsOnUi("window.__onNativeFetchDone && window.__onNativeFetchDone("
+                                + JSONObject.quote(reqId) + ",true," + JSONObject.quote(b64Text) + ");");
+                            return;
+                        }
+                    }
+                } catch (Exception ignored) {}
+                evalJsOnUi("window.__onNativeFetchDone && window.__onNativeFetchDone("
+                    + JSONObject.quote(reqId) + ",false,\"\");");
+            }).start();
+        }
+
+        @JavascriptInterface
         public void shareStoryToApp(final String base64DataUrl, final String caption, final String target) {
             try {
-                String cleanB64 = base64DataUrl != null ? base64DataUrl : "";
+                String raw = base64DataUrl != null ? base64DataUrl : "";
+                boolean isVideo = raw.startsWith("data:video/");
+                String mimeType = "image/png";
+                String ext = ".png";
+                if (isVideo) {
+                    int semi = raw.indexOf(';');
+                    String headerMime = (semi > 5) ? raw.substring(5, semi).toLowerCase() : "video/mp4";
+                    if (headerMime.contains("webm")) {
+                        mimeType = "video/webm";
+                        ext = ".webm";
+                    } else {
+                        mimeType = "video/mp4";
+                        ext = ".mp4";
+                    }
+                }
+
+                String cleanB64 = raw;
                 int commaIdx = cleanB64.indexOf(",");
                 if (commaIdx >= 0) {
                     cleanB64 = cleanB64.substring(commaIdx + 1);
                 }
                 byte[] bytes = Base64.decode(cleanB64, Base64.DEFAULT);
-                File outFile = new File(getCacheDir(), "storia_giancani_" + System.currentTimeMillis() + ".png");
+                File outFile = new File(getCacheDir(), "storia_giancani_" + System.currentTimeMillis() + ext);
                 try (FileOutputStream fos = new FileOutputStream(outFile)) {
                     fos.write(bytes);
                     fos.flush();
@@ -239,6 +441,7 @@ public class MainActivity extends BridgeActivity {
                     getPackageName() + ".fileprovider",
                     outFile
                 );
+                final String finalMime = mimeType;
 
                 runOnUiThread(() -> {
                     try {
@@ -251,7 +454,7 @@ public class MainActivity extends BridgeActivity {
 
                         if ("instagram_stories".equals(target) && isPackageInstalled("com.instagram.android")) {
                             Intent igStory = new Intent("com.instagram.share.ADD_TO_STORY");
-                            igStory.setDataAndType(contentUri, "image/png");
+                            igStory.setDataAndType(contentUri, finalMime);
                             igStory.putExtra("source_application", getPackageName());
                             igStory.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
                             grantUriPermission("com.instagram.android", contentUri, Intent.FLAG_GRANT_READ_URI_PERMISSION);
@@ -260,7 +463,7 @@ public class MainActivity extends BridgeActivity {
                                 return;
                             }
                             Intent igSend = new Intent(Intent.ACTION_SEND);
-                            igSend.setType("image/png");
+                            igSend.setType(finalMime);
                             igSend.putExtra(Intent.EXTRA_STREAM, contentUri);
                             igSend.putExtra(Intent.EXTRA_TEXT, caption);
                             igSend.setPackage("com.instagram.android");
@@ -271,7 +474,7 @@ public class MainActivity extends BridgeActivity {
 
                         if ("facebook_stories".equals(target) && isPackageInstalled("com.facebook.katana")) {
                             Intent fbStory = new Intent("com.facebook.stories.ADD_TO_STORY");
-                            fbStory.setDataAndType(contentUri, "image/png");
+                            fbStory.setDataAndType(contentUri, finalMime);
                             fbStory.putExtra("com.facebook.platform.extra.APPLICATION_ID", "234931856561526");
                             fbStory.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
                             grantUriPermission("com.facebook.katana", contentUri, Intent.FLAG_GRANT_READ_URI_PERMISSION);
@@ -280,7 +483,7 @@ public class MainActivity extends BridgeActivity {
                                 return;
                             }
                             Intent fbSend = new Intent(Intent.ACTION_SEND);
-                            fbSend.setType("image/png");
+                            fbSend.setType(finalMime);
                             fbSend.putExtra(Intent.EXTRA_STREAM, contentUri);
                             fbSend.putExtra(Intent.EXTRA_TEXT, caption);
                             fbSend.setPackage("com.facebook.katana");
@@ -295,7 +498,7 @@ public class MainActivity extends BridgeActivity {
                                 : (isPackageInstalled("com.whatsapp.w4b") ? "com.whatsapp.w4b" : null);
                             if (waPkg != null) {
                                 Intent waSend = new Intent(Intent.ACTION_SEND);
-                                waSend.setType("image/png");
+                                waSend.setType(finalMime);
                                 waSend.putExtra(Intent.EXTRA_STREAM, contentUri);
                                 waSend.putExtra(Intent.EXTRA_TEXT, caption);
                                 waSend.setPackage(waPkg);
@@ -311,7 +514,7 @@ public class MainActivity extends BridgeActivity {
                                 : (isPackageInstalled("com.ss.android.ugc.trill") ? "com.ss.android.ugc.trill" : null);
                             if (ttPkg != null) {
                                 Intent ttSend = new Intent(Intent.ACTION_SEND);
-                                ttSend.setType("image/png");
+                                ttSend.setType(finalMime);
                                 ttSend.putExtra(Intent.EXTRA_STREAM, contentUri);
                                 ttSend.putExtra(Intent.EXTRA_TEXT, caption);
                                 ttSend.setPackage(ttPkg);
@@ -322,7 +525,7 @@ public class MainActivity extends BridgeActivity {
                         }
 
                         Intent chooser = new Intent(Intent.ACTION_SEND);
-                        chooser.setType("image/png");
+                        chooser.setType(finalMime);
                         chooser.putExtra(Intent.EXTRA_STREAM, contentUri);
                         chooser.putExtra(Intent.EXTRA_TEXT, caption);
                         chooser.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
@@ -333,7 +536,7 @@ public class MainActivity extends BridgeActivity {
                 });
             } catch (Exception e) {
                 runOnUiThread(() ->
-                    Toast.makeText(MainActivity.this, "Impossibile preparare l'immagine: " + e.getMessage(), Toast.LENGTH_SHORT).show()
+                    Toast.makeText(MainActivity.this, "Impossibile preparare il file storia: " + e.getMessage(), Toast.LENGTH_SHORT).show()
                 );
             }
         }

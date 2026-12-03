@@ -390,12 +390,86 @@ export function compilaMessaggioPresentazione(item) {
   return msg;
 }
 
+export const CACCIATORI_LIVE_DB_URL = 'https://giancaniimmobiliare2-droid.github.io/cacciatori-immobili-live/cacciatore_db.json';
+
+function normalizzaItemCacciatoreLive(raw, keyId = '') {
+  if (!raw || typeof raw !== 'object') return null;
+  const id = String(raw.id || keyId || '').trim();
+  if (!id) return null;
+  const catRaw = String(raw.categoria_classificazione || raw.cat || '').toLowerCase();
+  let cat = 'privato';
+  if (catRaw === 'agenzia' || raw.is_privato === false) cat = 'agenzia';
+  else if (catRaw === 'sospetto_agenzia' || raw.is_sospetto_agenzia) cat = 'sospetto_agenzia';
+  else if (catRaw === 'privato' || raw.is_privato) cat = 'privato';
+
+  const desc = safeMq(raw.descrizione || `${raw.titolo || 'Immobile'} — Immobiliare Giancani`);
+  return {
+    id,
+    cat,
+    fonte: raw.fonte || 'Subito.it',
+    comune: raw.comune || 'Agrigento',
+    titolo: raw.titolo || 'Immobile in vendita',
+    via_zona: raw.via_zona || raw.titolo || raw.comune || '',
+    tipologia: raw.tipologia || 'Appartamento / Immobile',
+    superficie: safeMq(raw.superficie || ''),
+    prezzo: raw.prezzo || 'Su richiesta',
+    prezzo_iniziale: raw.prezzo_iniziale || raw.prezzo || 'Su richiesta',
+    ribasso_importo: Number(raw.ribasso_importo || 0),
+    ribasso_percentuale: Number(raw.ribasso_percentuale || 0),
+    ha_ribasso: Boolean(raw.ha_ribasso),
+    nome_privato: raw.nome_privato || raw.nome_inserzionista || 'Proprietario Privato',
+    nome_agenzia: raw.nome_agenzia || (cat === 'privato' ? 'Privato' : 'Agenzia'),
+    telefono: String(raw.telefono || '').trim(),
+    email_contatto: String(raw.email_contatto || (String(raw.email || '').includes('@') ? raw.email : '') || '').trim(),
+    motivo_sospetto: raw.motivo_sospetto || '',
+    url: raw.url || '',
+    foto_url: raw.foto_url || '',
+    descrizione: desc.includes('Immobiliare Giancani') ? desc : `${desc} — Immobiliare Giancani`,
+    timestamp: String(raw.ultimo_rilevamento || raw.timestamp || '').replace('T', ' ').slice(0, 16)
+  };
+}
+
 export async function loadCacciatoriDataset() {
   let base = { dataset: [], memoria_invii_30gg: {}, ultimo_aggiornamento: '' };
+
+  // 1. Tenta prima il feed live orario da GitHub Pages (cacciatori-immobili-live)
+  let liveRaw = null;
   try {
-    const res = await fetch('./data/cacciatori_dataset.json');
-    if (res.ok) base = await res.json();
+    const liveUrl = `${CACCIATORI_LIVE_DB_URL}?ts=${Date.now()}`;
+    const resLive = await fetch(liveUrl, { cache: 'no-store' });
+    if (resLive.ok) {
+      liveRaw = await resLive.json();
+    }
   } catch {}
+
+  if (liveRaw && liveRaw.immobili && typeof liveRaw.immobili === 'object') {
+    const mapped = Object.entries(liveRaw.immobili)
+      .map(([k, v]) => normalizzaItemCacciatoreLive(v, k))
+      .filter(Boolean)
+      .sort((a, b) => String(b.timestamp || '').localeCompare(String(a.timestamp || '')));
+    base = {
+      dataset: mapped,
+      memoria_invii_30gg: liveRaw.memoria_invii_30gg || {},
+      ultimo_aggiornamento: liveRaw.ultimo_aggiornamento || ''
+    };
+    try {
+      localStorage.setItem('GIANCANI_CACCIATORI_LIVE_CACHE', JSON.stringify(base));
+    } catch {}
+  } else {
+    // 2. Cache locale dell'ultimo scaricamento live
+    try {
+      const cached = JSON.parse(localStorage.getItem('GIANCANI_CACCIATORI_LIVE_CACHE') || 'null');
+      if (cached && Array.isArray(cached.dataset) && cached.dataset.length) base = cached;
+    } catch {}
+    // 3. Fallback sul JSON incluso nell'APK
+    if (!base.dataset.length) {
+      try {
+        const res = await fetch('./data/cacciatori_dataset.json');
+        if (res.ok) base = await res.json();
+      } catch {}
+    }
+  }
+
   let custom = [];
   try {
     custom = JSON.parse(localStorage.getItem('GIANCANI_VENDITORI_CUSTOM') || '[]');

@@ -303,8 +303,8 @@ public class MainActivity extends BridgeActivity {
                     conn.setRequestMethod("POST");
                     conn.setInstanceFollowRedirects(false);
                     conn.setDoOutput(true);
-                    conn.setConnectTimeout(25000);
-                    conn.setReadTimeout(90000);
+                    conn.setConnectTimeout(30000);
+                    conn.setReadTimeout(240000);
                     conn.setRequestProperty("Content-Type", "text/plain;charset=utf-8");
                     conn.setRequestProperty("User-Agent", "Mozilla/5.0 (Linux; Android 14)");
                     conn.setFixedLengthStreamingMode(total);
@@ -410,8 +410,9 @@ public class MainActivity extends BridgeActivity {
             try {
                 String raw = base64DataUrl != null ? base64DataUrl : "";
                 boolean isVideo = raw.startsWith("data:video/");
-                String mimeType = "image/png";
-                String ext = ".png";
+                boolean isJpeg = raw.startsWith("data:image/jpeg") || raw.startsWith("data:image/jpg");
+                String mimeType = isJpeg ? "image/jpeg" : "image/png";
+                String ext = isJpeg ? ".jpg" : ".png";
                 if (isVideo) {
                     int semi = raw.indexOf(';');
                     String headerMime = (semi > 5) ? raw.substring(5, semi).toLowerCase() : "video/mp4";
@@ -453,43 +454,44 @@ public class MainActivity extends BridgeActivity {
                         }
 
                         if ("instagram_stories".equals(target) && isPackageInstalled("com.instagram.android")) {
-                            Intent igStory = new Intent("com.instagram.share.ADD_TO_STORY");
-                            igStory.setDataAndType(contentUri, finalMime);
-                            igStory.putExtra("source_application", getPackageName());
-                            igStory.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
-                            grantUriPermission("com.instagram.android", contentUri, Intent.FLAG_GRANT_READ_URI_PERMISSION);
-                            if (igStory.resolveActivity(getPackageManager()) != null) {
-                                startActivity(igStory);
-                                return;
+                            if (!"video/webm".equals(finalMime)) {
+                                try {
+                                    Intent igStory = new Intent("com.instagram.share.ADD_TO_STORY");
+                                    igStory.setDataAndType(contentUri, finalMime);
+                                    igStory.putExtra("source_application", getPackageName());
+                                    igStory.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
+                                    grantUriPermission("com.instagram.android", contentUri, Intent.FLAG_GRANT_READ_URI_PERMISSION);
+                                    if (igStory.resolveActivity(getPackageManager()) != null) {
+                                        startActivity(igStory);
+                                        return;
+                                    }
+                                } catch (Exception ignored) {}
                             }
-                            Intent igSend = new Intent(Intent.ACTION_SEND);
-                            igSend.setType(finalMime);
-                            igSend.putExtra(Intent.EXTRA_STREAM, contentUri);
-                            igSend.putExtra(Intent.EXTRA_TEXT, caption);
-                            igSend.setPackage("com.instagram.android");
-                            igSend.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
-                            startActivity(igSend);
-                            return;
+                            try {
+                                Intent igSend = new Intent(Intent.ACTION_SEND);
+                                igSend.setType(finalMime);
+                                igSend.putExtra(Intent.EXTRA_STREAM, contentUri);
+                                igSend.putExtra(Intent.EXTRA_TEXT, caption);
+                                igSend.setPackage("com.instagram.android");
+                                igSend.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
+                                grantUriPermission("com.instagram.android", contentUri, Intent.FLAG_GRANT_READ_URI_PERMISSION);
+                                startActivity(igSend);
+                                return;
+                            } catch (Exception ignored) {}
                         }
 
                         if ("facebook_stories".equals(target) && isPackageInstalled("com.facebook.katana")) {
-                            Intent fbStory = new Intent("com.facebook.stories.ADD_TO_STORY");
-                            fbStory.setDataAndType(contentUri, finalMime);
-                            fbStory.putExtra("com.facebook.platform.extra.APPLICATION_ID", "234931856561526");
-                            fbStory.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
-                            grantUriPermission("com.facebook.katana", contentUri, Intent.FLAG_GRANT_READ_URI_PERMISSION);
-                            if (fbStory.resolveActivity(getPackageManager()) != null) {
-                                startActivity(fbStory);
+                            try {
+                                Intent fbSend = new Intent(Intent.ACTION_SEND);
+                                fbSend.setType(finalMime);
+                                fbSend.putExtra(Intent.EXTRA_STREAM, contentUri);
+                                fbSend.putExtra(Intent.EXTRA_TEXT, caption);
+                                fbSend.setPackage("com.facebook.katana");
+                                fbSend.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
+                                grantUriPermission("com.facebook.katana", contentUri, Intent.FLAG_GRANT_READ_URI_PERMISSION);
+                                startActivity(fbSend);
                                 return;
-                            }
-                            Intent fbSend = new Intent(Intent.ACTION_SEND);
-                            fbSend.setType(finalMime);
-                            fbSend.putExtra(Intent.EXTRA_STREAM, contentUri);
-                            fbSend.putExtra(Intent.EXTRA_TEXT, caption);
-                            fbSend.setPackage("com.facebook.katana");
-                            fbSend.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
-                            startActivity(fbSend);
-                            return;
+                            } catch (Exception ignored) {}
                         }
 
                         if ("whatsapp".equals(target) || "whatsapp_channel".equals(target)) {
@@ -497,14 +499,17 @@ public class MainActivity extends BridgeActivity {
                                 ? "com.whatsapp"
                                 : (isPackageInstalled("com.whatsapp.w4b") ? "com.whatsapp.w4b" : null);
                             if (waPkg != null) {
-                                Intent waSend = new Intent(Intent.ACTION_SEND);
-                                waSend.setType(finalMime);
-                                waSend.putExtra(Intent.EXTRA_STREAM, contentUri);
-                                waSend.putExtra(Intent.EXTRA_TEXT, caption);
-                                waSend.setPackage(waPkg);
-                                waSend.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
-                                startActivity(waSend);
-                                return;
+                                try {
+                                    Intent waSend = new Intent(Intent.ACTION_SEND);
+                                    waSend.setType(finalMime);
+                                    waSend.putExtra(Intent.EXTRA_STREAM, contentUri);
+                                    waSend.putExtra(Intent.EXTRA_TEXT, caption);
+                                    waSend.setPackage(waPkg);
+                                    waSend.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
+                                    grantUriPermission(waPkg, contentUri, Intent.FLAG_GRANT_READ_URI_PERMISSION);
+                                    startActivity(waSend);
+                                    return;
+                                } catch (Exception ignored) {}
                             }
                         }
 
@@ -513,14 +518,17 @@ public class MainActivity extends BridgeActivity {
                                 ? "com.zhiliaoapp.musically"
                                 : (isPackageInstalled("com.ss.android.ugc.trill") ? "com.ss.android.ugc.trill" : null);
                             if (ttPkg != null) {
-                                Intent ttSend = new Intent(Intent.ACTION_SEND);
-                                ttSend.setType(finalMime);
-                                ttSend.putExtra(Intent.EXTRA_STREAM, contentUri);
-                                ttSend.putExtra(Intent.EXTRA_TEXT, caption);
-                                ttSend.setPackage(ttPkg);
-                                ttSend.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
-                                startActivity(ttSend);
-                                return;
+                                try {
+                                    Intent ttSend = new Intent(Intent.ACTION_SEND);
+                                    ttSend.setType(finalMime);
+                                    ttSend.putExtra(Intent.EXTRA_STREAM, contentUri);
+                                    ttSend.putExtra(Intent.EXTRA_TEXT, caption);
+                                    ttSend.setPackage(ttPkg);
+                                    ttSend.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
+                                    grantUriPermission(ttPkg, contentUri, Intent.FLAG_GRANT_READ_URI_PERMISSION);
+                                    startActivity(ttSend);
+                                    return;
+                                } catch (Exception ignored) {}
                             }
                         }
 

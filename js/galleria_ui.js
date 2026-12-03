@@ -615,14 +615,15 @@ async function gasPostJsonWithProgress(payload, onProgress) {
       const timer = setTimeout(() => {
         _nativeUploadPending.delete(reqId);
         reject(new Error('Timeout invio a Google Drive'));
-      }, 95000);
+      }, 240000);
       _nativeUploadPending.set(reqId, { resolve, reject, timer, onProgress, totalBytes: totalPayloadBytes });
       window.GiancaniNative.uploadJsonToGasWithProgress(reqId, GAS_WEBAPP_URL, bodyStr);
     });
     try {
       return await runNative();
     } catch (firstErr) {
-      // Un retry automatico su errore transitorio di rete
+      if (totalPayloadBytes > 4 * 1024 * 1024) throw firstErr;
+      // Un retry automatico solo per payload leggeri su errore transitorio di rete
       return await runNative();
     }
   }
@@ -814,7 +815,9 @@ async function avviaUploadSuDriveESheet(retryOnlyFailed = false) {
         ...(item.editorOpts || {})
       };
       const b64 = await preparaFileBase64ConEditorOpts(item.file, edOpts, state.logoImgObj);
-      const isVid = (item.file.type || '').startsWith('video/');
+      const fTypeLow = String(item.file.type || '').toLowerCase();
+      const fNameLow = String(item.file.name || '').toLowerCase();
+      const isVid = fTypeLow.startsWith('video/') || /\.(mp4|mov|m4v|webm|avi|3gp)$/i.test(fNameLow);
       const colF = item.colonnaF?.trim() ? forzaBrandingChiusura(item.colonnaF) : generaTestoDescrittivoStanza(item.stanza, datiScheda, folderName);
       if (stEl) stEl.innerHTML = '🚀 Invio a Google Drive...';
 
@@ -2201,32 +2204,50 @@ async function generaVideoStoriaConMusicaBlob(idx, durationSec = 10) {
   return result;
 }
 
+function exportCanvasImageSafe(cvs, idx, item) {
+  try {
+    return cvs.toDataURL('image/jpeg', 0.93);
+  } catch {
+    const tmp = document.createElement('canvas');
+    tmp.width = cvs.width || 720;
+    tmp.height = cvs.height || 1280;
+    disegnaGraficaSocialCanvas(tmp, item, getResolvedStyleKey(idx), getPaletteGiornoCorrente(idx), null, 1.0);
+    return tmp.toDataURL('image/jpeg', 0.93);
+  }
+}
+
 async function condividiGraficaSuStoriaApp(idx, target) {
   const item = (state.grafiche0840Items || [])[idx];
   const cvs = $(`#grafica-cvs-${idx}`);
   if (!cvs || !item) return;
   const caption = getCaptionGraficaColF(item);
-  const formato = $('#selGraficheFormatoInvio')?.value || 'video_musica';
+  const formato = $('#selGraficheFormatoInvio')?.value || 'foto_png';
+  const isSocialStoryApp = ['facebook_stories', 'instagram_stories', 'whatsapp', 'whatsapp_channel', 'tiktok'].includes(target);
 
   let shareDataUrl = '';
   let shareBlob = null;
-  let shareExt = 'png';
-  let shareMime = 'image/png';
+  let shareExt = 'jpg';
+  let shareMime = 'image/jpeg';
 
   if (formato === 'video_musica') {
     try {
       showToast('🎬 Preparazione Video Storia 9:16 con musica...');
       const vid = await generaVideoStoriaConMusicaBlob(idx, 10);
-      shareDataUrl = vid.dataUrl;
-      shareBlob = vid.blob;
-      shareExt = vid.ext;
-      shareMime = vid.mimeType;
+      if (isSocialStoryApp && !String(vid.mimeType || '').includes('mp4')) {
+        showToast('ℹ️ Storie Social: uso Immagine HD (formato WebM compatibile solo con Telegram/Download)');
+        shareDataUrl = exportCanvasImageSafe(cvs, idx, item);
+      } else {
+        shareDataUrl = vid.dataUrl;
+        shareBlob = vid.blob;
+        shareExt = vid.ext;
+        shareMime = vid.mimeType;
+      }
     } catch (errVid) {
       showToast(`ℹ️ Fallback immagine HD (${errVid.message})`);
-      shareDataUrl = cvs.toDataURL('image/png');
+      shareDataUrl = exportCanvasImageSafe(cvs, idx, item);
     }
   } else {
-    shareDataUrl = cvs.toDataURL('image/png');
+    shareDataUrl = exportCanvasImageSafe(cvs, idx, item);
   }
 
   if (window.GiancaniNative && typeof window.GiancaniNative.shareStoryToApp === 'function') {
@@ -2236,7 +2257,7 @@ async function condividiGraficaSuStoriaApp(idx, target) {
   }
 
   try {
-    const blob = shareBlob || await new Promise((res) => cvs.toBlob(res, 'image/png'));
+    const blob = shareBlob || await new Promise((res) => cvs.toBlob(res, 'image/jpeg', 0.93));
     const file = new File([blob], `immobiliare_giancani_storia_${idx + 1}.${shareExt}`, { type: shareMime });
     if (navigator.canShare && navigator.canShare({ files: [file] })) {
       await navigator.share({ title: item.titolo, text: caption, files: [file] });

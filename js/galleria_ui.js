@@ -767,7 +767,7 @@ async function avviaUploadSuDriveESheet(retryOnlyFailed = false) {
   progWrap.style.display = 'block';
   pBar.style.width = '2%';
   if (pPct) pPct.textContent = '0%';
-  if (pSpeed) pSpeed.textContent = '⚡ Calcolo velocità...';
+  if (pSpeed) pSpeed.textContent = '⚡ Preparazione...';
   if (pTransferred) pTransferred.textContent = '0.00 MB';
   if (pEta) pEta.textContent = '⏱️ Calcolo tempo...';
   btn.disabled = true;
@@ -778,7 +778,9 @@ async function avviaUploadSuDriveESheet(retryOnlyFailed = false) {
   if (reportBox) {
     reportBox.innerHTML = targetQueue.map((it, idx) => {
       const mb = (it.file.size / (1024 * 1024)).toFixed(2);
-      const isVid = (it.file.type || '').startsWith('video/');
+      const fTypeLow = String(it.file.type || '').toLowerCase();
+      const fNameLow = String(it.file.name || '').toLowerCase();
+      const isVid = fTypeLow.startsWith('video/') || /\.(mp4|mov|m4v|webm|avi|3gp)$/i.test(fNameLow);
       const icon = isVid ? '🎥' : (it.tipoMedia === '360' ? '🌐' : '🖼️');
       return `<div class="upload-report-row" id="up-rep-row-${idx}">
         <span style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:62%;font-weight:700;">${icon} ${escapeHtml(it.file.name)} <small class="muted">(${mb} MB)</small></span>
@@ -790,6 +792,89 @@ async function avviaUploadSuDriveESheet(retryOnlyFailed = false) {
   const datiScheda = leggiSchedaDrivePayload();
   const applyWm = $('#drvChkWatermark').checked;
   const defLogoPos = $('#drvWatermarkPos')?.value || 'centrale_semitrasparente';
+
+  const hasNativeBgService = typeof window !== 'undefined'
+    && window.GiancaniNative
+    && typeof window.GiancaniNative.enqueueBackgroundUploadItem === 'function'
+    && typeof window.GiancaniNative.startBackgroundUploadService === 'function';
+
+  if (hasNativeBgService) {
+    state.activeBgUploadTargetQueue = targetQueue.slice();
+    try {
+      window.GiancaniNative.acquireUploadPrepLock?.();
+      window.GiancaniNative.clearBackgroundUploadQueue?.();
+      let enqueuedCount = 0;
+      const prepFails = [];
+
+      for (let i = 0; i < total; i++) {
+        const item = targetQueue[i];
+        const stEl = $(`#up-rep-status-${i}`);
+        pLbl.textContent = `⚙️ Preparazione coda background ${i + 1} di ${total}: ${item.file.name}...`;
+        if (stEl) stEl.innerHTML = '🎨 Preparazione coda...';
+        try {
+          const edOpts = {
+            brightness: 100, contrast: 100, saturation: 100, maskEnabled: false,
+            logoPosition: item.tipoMedia === '360' ? '360_nadir' : defLogoPos,
+            applyWatermark: applyWm,
+            ...(item.editorOpts || {})
+          };
+          const b64 = await preparaFileBase64ConEditorOpts(item.file, edOpts, state.logoImgObj);
+          const fTypeLow = String(item.file.type || '').toLowerCase();
+          const fNameLow = String(item.file.name || '').toLowerCase();
+          const isVid = fTypeLow.startsWith('video/') || /\.(mp4|mov|m4v|webm|avi|3gp)$/i.test(fNameLow);
+          const colF = item.colonnaF?.trim() ? forzaBrandingChiusura(item.colonnaF) : generaTestoDescrittivoStanza(item.stanza, datiScheda, folderName);
+
+          const payloadStr = JSON.stringify({
+            action: 'carica_singolo_file',
+            nomeCartella: folderName,
+            datiScheda,
+            file: {
+              fileName: item.file.name,
+              mimeType: isVid ? (item.file.type || 'video/mp4') : 'image/jpeg',
+              base64Data: b64,
+              noteVideo: item.noteVideo || '',
+              tipoMedia: isVid ? 'video' : (item.tipoMedia || (fNameLow.includes('360') ? '360' : 'foto')),
+              stanzaCustom: item.stanza,
+              descrizioneColonnaF: colF
+            }
+          });
+          const enqRes = window.GiancaniNative.enqueueBackgroundUploadItem(
+            i,
+            item.file.name,
+            Number(item.file?.size || 0),
+            folderName,
+            GAS_WEBAPP_URL,
+            payloadStr
+          );
+          if (enqRes !== 'OK') throw new Error(enqRes || 'Errore salvataggio coda');
+          enqueuedCount++;
+          if (stEl) stEl.innerHTML = '📡 Pronto in coda background...';
+        } catch (prepErr) {
+          prepFails.push({ idx: i, name: item.file.name, err: prepErr.message });
+          if (stEl) stEl.innerHTML = `<span style="color:#dc2626;">❌ ${escapeHtml(prepErr.message)}</span>`;
+        }
+      }
+
+      if (enqueuedCount > 0) {
+        window.GiancaniNative.startBackgroundUploadService(folderName);
+        pBar.style.width = '6%';
+        if (pPct) pPct.textContent = '6%';
+        pLbl.textContent = `📡 Upload attivo in background (${enqueuedCount} file): puoi anche spegnere lo schermo o cambiare app!`;
+        showToast('📡 Upload avviato in background: continua anche a schermo spento!');
+        return;
+      }
+
+      window.GiancaniNative.releaseUploadPrepLock?.();
+      btn.disabled = false;
+      pLbl.textContent = `⚠️ Nessun file accodato su ${total}.`;
+      showToast('⚠️ Errore preparazione file per Google Drive');
+      return;
+    } catch (bgErr) {
+      window.GiancaniNative.releaseUploadPrepLock?.();
+      console.warn('Fallback upload foreground:', bgErr);
+    }
+  }
+
   const successes = [];
   const fails = [];
   const failedItemsToRetry = [];
@@ -878,24 +963,51 @@ async function avviaUploadSuDriveESheet(retryOnlyFailed = false) {
     ? speedSamples.reduce((a, b) => a + b, 0) / speedSamples.length
     : (totalBytesAll / totalSec);
 
-  pBar.style.width = '100%';
+  const last = successes[successes.length - 1] || {};
+  const cleanTabTarget = last.tabName || folderName.replace(/[\[\]\*?:/\\']/g, '').replace(/\s+/g, '_').trim();
+  renderUploadFinalSummaryUI({
+    total,
+    successCount: successes.length,
+    fails,
+    totalBytesAll,
+    avgSpeedBps,
+    totalSec,
+    cleanTabTarget,
+    cartellaImmobileUrl: last.cartellaImmobileUrl || '',
+    sheetUrl: last.sheetUrl || ''
+  });
+}
+
+function renderUploadFinalSummaryUI({ total, successCount, fails, totalBytesAll, avgSpeedBps, totalSec, cleanTabTarget, cartellaImmobileUrl, sheetUrl }) {
+  const progWrap = $('#drvUploadProgress');
+  const pBar = $('#drvUploadBar');
+  const pPct = $('#drvUploadPct');
+  const pLbl = $('#drvUploadStatus');
+  const pSpeed = $('#drvUploadSpeedBadge');
+  const pTransferred = $('#drvUploadTransferred');
+  const pEta = $('#drvUploadEta');
+  const resBox = $('#drvUploadResultBox');
+  const btn = $('#btnDrvUploadAll');
+
+  if (progWrap) progWrap.style.display = 'block';
+  if (pBar) pBar.style.width = '100%';
   if (pPct) pPct.textContent = '100%';
-  if (pSpeed) pSpeed.textContent = `⚡ Media ${formatSpeedReadable(avgSpeedBps)}`;
-  if (pTransferred) pTransferred.textContent = `📦 ${formatBytesMB(totalBytesAll)}`;
-  if (pEta) pEta.textContent = `⏱️ Completato in ${totalSec.toFixed(1)}s`;
-  pLbl.textContent = fails.length === 0
-    ? `✅ OK! Tutti i ${total} file caricati su Drive!`
-    : `⚠️ Attenzione: ${fails.length} su ${total} foto/video NON caricati su Drive!`;
-  btn.disabled = false;
+  if (pSpeed) pSpeed.textContent = `⚡ Media ${formatSpeedReadable(avgSpeedBps || 0)}`;
+  if (pTransferred) pTransferred.textContent = `📦 ${formatBytesMB(totalBytesAll || 0)}`;
+  if (pEta) pEta.textContent = `⏱️ Completato in ${Number(totalSec || 0).toFixed(1)}s`;
+  if (pLbl) {
+    pLbl.textContent = fails.length === 0
+      ? `✅ OK! Tutti i ${total} file caricati su Drive!`
+      : `⚠️ Attenzione: ${fails.length} su ${total} foto/video NON caricati su Drive!`;
+  }
+  if (btn) btn.disabled = false;
 
   if (fails.length > 0) {
     showToast(`⚠️ Vedi che ${fails.length} foto/video non sono state caricate su Drive!`);
   } else {
-    showToast(`✅ Caricamento su Drive completato: ${successes.length}/${total} OK!`);
+    showToast(`✅ Caricamento su Drive completato: ${successCount}/${total} OK!`);
   }
 
-  const last = successes[successes.length - 1] || {};
-  const cleanTabTarget = last.tabName || folderName.replace(/[\[\]\*?:/\\']/g, '').replace(/\s+/g, '_').trim();
   const failsHtml = fails.length > 0
     ? `<div style="background:#fef2f2; border:1.5px solid #ef4444; color:#991b1b; padding:12px; border-radius:12px; margin-bottom:10px;">
         <strong>⚠️ ATTENZIONE: vedi che ${fails.length} su ${total} foto/video NON sono state caricate su Drive!</strong>
@@ -905,21 +1017,23 @@ async function avviaUploadSuDriveESheet(retryOnlyFailed = false) {
         <button type="button" id="btnRetryFailedUploads" class="btn btn-danger btn-sm" style="width:100%;">🔄 Riprova SOLO le ${fails.length} foto non caricate</button>
       </div>`
     : '';
-  resBox.innerHTML = `<div class="info-banner ${fails.length ? '' : 'gold-banner'}">
-    ${failsHtml}
-    ${fails.length === 0 ? `✅ <strong>Drive: ${successes.length}/${total} Foto Caricate OK</strong> (velocità media ${formatSpeedReadable(avgSpeedBps)})` : '⚠️ <strong>CARICAMENTO PARZIALE SU GOOGLE DRIVE</strong>'}<br>
-    Archiviati <strong>${successes.length}/${total}</strong> file sul Foglio <strong>${escapeHtml(cleanTabTarget)}</strong> con testi descrittivi da Colonna F per DarIA!
-    <div style="display:flex; gap:12px; flex-wrap:wrap; margin:8px 0;">
-      ${last.cartellaImmobileUrl ? `<a href="${last.cartellaImmobileUrl}" target="_blank" style="color:#0284c7; font-weight:800;">📂 Apri Cartella Immobile Drive ↗</a>` : ''}
-      ${last.sheetUrl ? `<a href="${last.sheetUrl}" target="_blank" style="color:#b45309; font-weight:800;">📊 Apri Foglio Google Sheet ↗</a>` : ''}
-    </div>
-    <div class="row-actions" style="margin-top:8px;">
-      <button type="button" class="btn btn-emerald btn-sm" id="btnPostUpOpenGal" style="flex:1;">🖼️ Apri in Galleria Foto</button>
-      <button type="button" class="btn btn-cyan btn-sm" id="btnPostUpOpenReel" style="flex:1;">🎬 Genera Subito Video Reel 9:16</button>
-      <button type="button" class="btn btn-gold btn-sm" id="btnPostUpOpenSuno" style="width:auto; flex:1;">🎵 Crea Canzone 3+ Min</button>
-    </div>
-    <div style="margin-top:6px; font-weight:800;">— Immobiliare Giancani</div>
-  </div>`;
+  if (resBox) {
+    resBox.innerHTML = `<div class="info-banner ${fails.length ? '' : 'gold-banner'}">
+      ${failsHtml}
+      ${fails.length === 0 ? `✅ <strong>Drive: ${successCount}/${total} Foto/Video Caricati OK</strong> (velocità media ${formatSpeedReadable(avgSpeedBps || 0)})` : '⚠️ <strong>CARICAMENTO PARZIALE SU GOOGLE DRIVE</strong>'}<br>
+      Archiviati <strong>${successCount}/${total}</strong> file sul Foglio <strong>${escapeHtml(cleanTabTarget)}</strong> con testi descrittivi da Colonna F per DarIA!
+      <div style="display:flex; gap:12px; flex-wrap:wrap; margin:8px 0;">
+        ${cartellaImmobileUrl ? `<a href="${cartellaImmobileUrl}" target="_blank" style="color:#0284c7; font-weight:800;">📂 Apri Cartella Immobile Drive ↗</a>` : ''}
+        ${sheetUrl ? `<a href="${sheetUrl}" target="_blank" style="color:#b45309; font-weight:800;">📊 Apri Foglio Google Sheet ↗</a>` : ''}
+      </div>
+      <div class="row-actions" style="margin-top:8px;">
+        <button type="button" class="btn btn-emerald btn-sm" id="btnPostUpOpenGal" style="flex:1;">🖼️ Apri in Galleria Foto</button>
+        <button type="button" class="btn btn-cyan btn-sm" id="btnPostUpOpenReel" style="flex:1;">🎬 Genera Subito Video Reel 9:16</button>
+        <button type="button" class="btn btn-gold btn-sm" id="btnPostUpOpenSuno" style="width:auto; flex:1;">🎵 Crea Canzone 3+ Min</button>
+      </div>
+      <div style="margin-top:6px; font-weight:800;">— Immobiliare Giancani</div>
+    </div>`;
+  }
 
   if ($('#btnRetryFailedUploads')) {
     $('#btnRetryFailedUploads').onclick = () => avviaUploadSuDriveESheet(true);
@@ -939,6 +1053,108 @@ async function avviaUploadSuDriveESheet(retryOnlyFailed = false) {
 
   caricaCartelleDrive();
   caricaElencoFogliSheet();
+}
+
+function applicaStatoBgUploadNative(st, isFinalEvent = false) {
+  if (!st || !st.total) return;
+  const progWrap = $('#drvUploadProgress');
+  const pBar = $('#drvUploadBar');
+  const pPct = $('#drvUploadPct');
+  const pLbl = $('#drvUploadStatus');
+  const pSpeed = $('#drvUploadSpeedBadge');
+  const pTransferred = $('#drvUploadTransferred');
+  const pEta = $('#drvUploadEta');
+  const reportBox = $('#drvUploadFilesReportBox');
+  const btn = $('#btnDrvUploadAll');
+
+  if (progWrap) progWrap.style.display = 'block';
+  const items = Array.isArray(st.items) ? st.items : [];
+  if (reportBox && !reportBox.children.length && items.length) {
+    reportBox.innerHTML = items.map((it, idx) => {
+      const mb = ((it.bytes || 0) / (1024 * 1024)).toFixed(2);
+      return `<div class="upload-report-row" id="up-rep-row-${idx}">
+        <span style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:62%;font-weight:700;">📤 ${escapeHtml(it.name || `file_${idx + 1}`)} <small class="muted">(${mb} MB)</small></span>
+        <span id="up-rep-status-${idx}" style="color:#d97706;font-weight:800;">⏳ In attesa...</span>
+      </div>`;
+    }).join('');
+  }
+
+  items.forEach((it, i) => {
+    const stEl = $(`#up-rep-status-${i}`);
+    if (!stEl) return;
+    if (it.status === 'ok') stEl.innerHTML = `<span style="color:#059669;">✅ Caricato (${escapeHtml(it.stanza || '')})</span>`;
+    else if (it.status === 'fail') stEl.innerHTML = `<span style="color:#dc2626;">❌ ${escapeHtml(it.error || 'Errore')}</span>`;
+    else if (it.status === 'uploading') stEl.innerHTML = `🚀 Invio ${st.currentPct || 0}% (${formatSpeedReadable(st.currentSpeedBps || 0)})`;
+    else stEl.innerHTML = '📡 In coda background...';
+  });
+
+  if (st.running && !st.finished) {
+    const pct = Math.min(99, Math.max(4, Math.round(((Number(st.doneCount || 0) + ((st.currentPct || 0) / 100)) / Math.max(1, st.total)) * 100)));
+    const remaining = Math.max(0, (st.totalBytes || 0) - (st.uploadedBytes || 0));
+    const spd = st.currentSpeedBps || st.avgSpeedBps || 0;
+    const etaSec = spd > 0 ? Math.max(1, Math.round(remaining / spd)) : 0;
+    if (pBar) pBar.style.width = `${pct}%`;
+    if (pPct) pPct.textContent = `${pct}%`;
+    if (pSpeed) pSpeed.textContent = `⚡ ${formatSpeedReadable(spd)}`;
+    if (pTransferred) pTransferred.textContent = `📦 ${formatBytesMB(st.uploadedBytes || 0)} / ${formatBytesMB(st.totalBytes || 0)}`;
+    if (pEta) pEta.textContent = etaSec > 0 ? `⏱️ ~${etaSec}s rimasti` : '⏱️ Background attivo...';
+    if (pLbl) pLbl.textContent = `📡 Upload background ${(st.doneCount || 0) + 1}/${st.total} (anche a schermo spento)...`;
+    if (btn) btn.disabled = true;
+    return;
+  }
+
+  if (st.finished) {
+    const fails = [];
+    const failedQueue = [];
+    const srcQueue = state.activeBgUploadTargetQueue || [];
+    items.forEach((it, idx) => {
+      if (it.status === 'fail') {
+        fails.push({ name: it.name, err: it.error || 'Errore' });
+        if (srcQueue[idx]) failedQueue.push(srcQueue[idx]);
+      }
+    });
+    if (state._lastBgUploadFinishedTs === st.updatedAt && !isFinalEvent) return;
+    state._lastBgUploadFinishedTs = st.updatedAt;
+
+    if (st.successCount > 0 && srcQueue.length) {
+      state.lastFailedUploadItems = failedQueue;
+      state.uploadQueueFiles = failedQueue.slice();
+      state.grafiche0840Items = [];
+      renderUploadQueueList();
+      aggiornaGlobalKpiStrip();
+    }
+    const cleanTab = st.lastTabName || String(st.folderName || 'Immobile').replace(/[\[\]\*?:/\\']/g, '').replace(/\s+/g, '_').trim();
+    renderUploadFinalSummaryUI({
+      total: st.total,
+      successCount: st.successCount || 0,
+      fails,
+      totalBytesAll: st.totalBytes || 0,
+      avgSpeedBps: st.avgSpeedBps || 0,
+      totalSec: st.elapsedSec || 1,
+      cleanTabTarget: cleanTab,
+      cartellaImmobileUrl: st.lastFolderUrl || '',
+      sheetUrl: st.lastSheetUrl || ''
+    });
+  }
+}
+
+window.__onBgUploadProgress = (jsonStr) => {
+  try { applicaStatoBgUploadNative(JSON.parse(jsonStr || '{}'), false); } catch {}
+};
+window.__onBgUploadComplete = (jsonStr) => {
+  try { applicaStatoBgUploadNative(JSON.parse(jsonStr || '{}'), true); } catch {}
+};
+
+function syncBgUploadUiFromNative() {
+  try {
+    if (window.GiancaniNative && typeof window.GiancaniNative.getBackgroundUploadStatus === 'function') {
+      const raw = window.GiancaniNative.getBackgroundUploadStatus();
+      const st = JSON.parse(raw || '{}');
+      if (st && st.total && (st.running || (st.finished && Date.now() - (st.updatedAt || 0) < 3600000))) {
+        applicaStatoBgUploadNative(st, false);
+      }
+    }
+  } catch {}
 }
 
 async function caricaCartelleDrive() {
@@ -3241,7 +3457,10 @@ export function bindGalleriaEvents() {
   $('#btnBasiDriveRefresh').onclick = caricaBasiDrive;
   $('#btnCloseBasiDrive').onclick = () => $('#modalBasiDrive').classList.remove('open');
 
-
+  document.addEventListener('visibilitychange', () => {
+    if (!document.hidden) syncBgUploadUiFromNative();
+  });
+  syncBgUploadUiFromNative();
 }
 
 export {

@@ -14,6 +14,7 @@ import android.database.Cursor;
 import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
+import android.os.PowerManager;
 import android.provider.ContactsContract;
 import android.util.Base64;
 import android.webkit.JavascriptInterface;
@@ -24,28 +25,31 @@ import androidx.core.app.NotificationCompat;
 import androidx.core.content.ContextCompat;
 import androidx.core.content.FileProvider;
 import com.getcapacitor.BridgeActivity;
-import java.io.ByteArrayOutputStream;
 import java.io.File;
 import java.io.FileOutputStream;
-import java.io.IOException;
 import java.io.InputStream;
 import java.io.OutputStream;
+import java.lang.ref.WeakReference;
 import java.net.HttpURLConnection;
 import java.net.URL;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.Calendar;
 import java.util.List;
+import java.util.Locale;
 import org.json.JSONObject;
 
 public class MainActivity extends BridgeActivity {
     private static final String CHANNEL_BADGE = "annunci_badge_channel";
     private static final int NOTIF_ID_BADGE = 9001;
     private static final int REQ_PERMISSIONS = 1001;
+    private static WeakReference<MainActivity> activeInstance = new WeakReference<>(null);
+    private PowerManager.WakeLock prepWakeLock;
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
+        activeInstance = new WeakReference<>(this);
 
         requestAppPermissionsIfNeeded();
         createNotificationChannels();
@@ -132,59 +136,27 @@ public class MainActivity extends BridgeActivity {
         wv.post(() -> wv.evaluateJavascript(script, null));
     }
 
-    private static byte[] readAllBytes(InputStream is) throws IOException {
-        if (is == null) return new byte[0];
-        ByteArrayOutputStream baos = new ByteArrayOutputStream();
-        byte[] buf = new byte[16384];
-        int n;
-        while ((n = is.read(buf)) != -1) {
-            baos.write(buf, 0, n);
-        }
-        return baos.toByteArray();
+    static void emitBgUploadEvent(final String jsFn, final String jsonPayload) {
+        MainActivity act = activeInstance.get();
+        if (act == null || act.isFinishing()) return;
+        act.evalJsOnUi("if(" + jsFn + "){" + jsFn + "(" + JSONObject.quote(jsonPayload) + ");}");
     }
 
-    private static class HttpFetchResult {
-        int statusCode;
-        String contentType;
-        byte[] body;
-    }
-
-    private static HttpFetchResult followGetRedirects(String urlStr) throws IOException {
-        String current = urlStr;
-        for (int hop = 0; hop < 6; hop++) {
-            HttpURLConnection c = (HttpURLConnection) new URL(current).openConnection();
-            c.setRequestMethod("GET");
-            c.setInstanceFollowRedirects(false);
-            c.setConnectTimeout(25000);
-            c.setReadTimeout(60000);
-            c.setRequestProperty("User-Agent", "Mozilla/5.0 (Linux; Android 14) AppleWebKit/537.36");
-            int code = c.getResponseCode();
-            if (code == HttpURLConnection.HTTP_MOVED_PERM
-                    || code == HttpURLConnection.HTTP_MOVED_TEMP
-                    || code == HttpURLConnection.HTTP_SEE_OTHER
-                    || code == 307 || code == 308) {
-                String loc = c.getHeaderField("Location");
-                c.disconnect();
-                if (loc == null || loc.trim().isEmpty()) {
-                    HttpFetchResult err = new HttpFetchResult();
-                    err.statusCode = code;
-                    err.contentType = "";
-                    err.body = new byte[0];
-                    return err;
-                }
-                current = new URL(new URL(current), loc).toString();
-                continue;
+    private void releasePrepLockInternal() {
+        try {
+            if (prepWakeLock != null && prepWakeLock.isHeld()) {
+                prepWakeLock.release();
             }
-            HttpFetchResult res = new HttpFetchResult();
-            res.statusCode = code;
-            res.contentType = c.getContentType() != null ? c.getContentType() : "";
-            InputStream stream = code >= 400 ? c.getErrorStream() : c.getInputStream();
-            res.body = readAllBytes(stream);
-            if (stream != null) stream.close();
-            c.disconnect();
-            return res;
+        } catch (Exception ignored) {}
+    }
+
+    @Override
+    public void onDestroy() {
+        releasePrepLockInternal();
+        if (activeInstance.get() == this) {
+            activeInstance = new WeakReference<>(null);
         }
-        throw new IOException("Troppi redirect HTTP");
+        super.onDestroy();
     }
 
     public class GiancaniNativeBridge {
@@ -341,7 +313,7 @@ public class MainActivity extends BridgeActivity {
                         conn = null;
                         if (loc != null && !loc.trim().isEmpty()) {
                             String nextUrl = new URL(new URL(gasUrl), loc).toString();
-                            HttpFetchResult r = followGetRedirects(nextUrl);
+                            UploadForegroundService.HttpFetchResult r = UploadForegroundService.followGetRedirects(nextUrl);
                             finalStatus = r.statusCode;
                             respBytes = r.body;
                         } else {
@@ -349,7 +321,7 @@ public class MainActivity extends BridgeActivity {
                         }
                     } else {
                         InputStream is = status >= 400 ? conn.getErrorStream() : conn.getInputStream();
-                        respBytes = readAllBytes(is);
+                        respBytes = UploadForegroundService.readAllBytes(is);
                         if (is != null) is.close();
                         conn.disconnect();
                         conn = null;
@@ -376,7 +348,7 @@ public class MainActivity extends BridgeActivity {
         public void fetchUrlAsync(final String reqId, final String urlStr, final boolean asDataUrl) {
             new Thread(() -> {
                 try {
-                    HttpFetchResult r = followGetRedirects(urlStr);
+                    UploadForegroundService.HttpFetchResult r = UploadForegroundService.followGetRedirects(urlStr);
                     if (r.statusCode >= 200 && r.statusCode < 300 && r.body != null && r.body.length > 0) {
                         if (asDataUrl) {
                             String ctype = (r.contentType != null ? r.contentType : "").toLowerCase();
@@ -403,6 +375,73 @@ public class MainActivity extends BridgeActivity {
                 evalJsOnUi("window.__onNativeFetchDone && window.__onNativeFetchDone("
                     + JSONObject.quote(reqId) + ",false,\"\");");
             }).start();
+        }
+
+        @JavascriptInterface
+        public void acquireUploadPrepLock() {
+            try {
+                PowerManager pm = (PowerManager) getSystemService(Context.POWER_SERVICE);
+                if (pm == null) return;
+                if (prepWakeLock == null) {
+                    prepWakeLock = pm.newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "giancani:UploadPrepWakeLock");
+                    prepWakeLock.setReferenceCounted(false);
+                }
+                prepWakeLock.acquire(3 * 60 * 1000L);
+            } catch (Exception ignored) {}
+        }
+
+        @JavascriptInterface
+        public void releaseUploadPrepLock() {
+            releasePrepLockInternal();
+        }
+
+        @JavascriptInterface
+        public void clearBackgroundUploadQueue() {
+            try {
+                File dir = UploadForegroundService.getQueueDir(MainActivity.this);
+                File[] existing = dir.listFiles();
+                if (existing != null) {
+                    for (File f : existing) {
+                        f.delete();
+                    }
+                }
+                UploadForegroundService.saveState(MainActivity.this, new JSONObject());
+            } catch (Exception ignored) {}
+        }
+
+        @JavascriptInterface
+        public String enqueueBackgroundUploadItem(int idx, String fileName, long displayBytes, String folderName, String gasUrl, String payloadJson) {
+            try {
+                File dir = UploadForegroundService.getQueueDir(MainActivity.this);
+                File outFile = new File(dir, String.format(Locale.US, "%04d_item.json", idx));
+                JSONObject wrapper = new JSONObject();
+                wrapper.put("idx", idx);
+                wrapper.put("fileName", fileName != null ? fileName : ("file_" + idx));
+                wrapper.put("displayBytes", displayBytes);
+                wrapper.put("folderName", folderName != null ? folderName : "Immobile");
+                wrapper.put("gasUrl", gasUrl);
+                wrapper.put("payloadJson", payloadJson);
+                try (FileOutputStream fos = new FileOutputStream(outFile)) {
+                    fos.write(wrapper.toString().getBytes(StandardCharsets.UTF_8));
+                    fos.flush();
+                }
+                return "OK";
+            } catch (Exception ex) {
+                return ex.getMessage() != null ? ex.getMessage() : ex.toString();
+            }
+        }
+
+        @JavascriptInterface
+        public void startBackgroundUploadService(String folderName) {
+            Intent svc = new Intent(MainActivity.this, UploadForegroundService.class);
+            svc.putExtra("folderName", folderName != null ? folderName : "Immobile");
+            ContextCompat.startForegroundService(MainActivity.this, svc);
+            releasePrepLockInternal();
+        }
+
+        @JavascriptInterface
+        public String getBackgroundUploadStatus() {
+            return UploadForegroundService.loadState(MainActivity.this);
         }
 
         @JavascriptInterface

@@ -965,6 +965,12 @@ async function avviaUploadSuDriveESheet(retryOnlyFailed = false) {
 
   const last = successes[successes.length - 1] || {};
   const cleanTabTarget = last.tabName || folderName.replace(/[\[\]\*?:/\\']/g, '').replace(/\s+/g, '_').trim();
+  const uploadedItems = successes.map((s) => ({
+    name: s.fileName || s.stanza || 'Foto',
+    url: s.url || '',
+    stanza: s.stanza || 'Immobile',
+    tipo: s.tipo || 'foto'
+  }));
   renderUploadFinalSummaryUI({
     total,
     successCount: successes.length,
@@ -974,11 +980,59 @@ async function avviaUploadSuDriveESheet(retryOnlyFailed = false) {
     totalSec,
     cleanTabTarget,
     cartellaImmobileUrl: last.cartellaImmobileUrl || '',
-    sheetUrl: last.sheetUrl || ''
+    sheetUrl: last.sheetUrl || '',
+    uploadedItems
   });
 }
 
-function renderUploadFinalSummaryUI({ total, successCount, fails, totalBytesAll, avgSpeedBps, totalSec, cleanTabTarget, cartellaImmobileUrl, sheetUrl }) {
+function renderUploadedThumbsHtml(list = []) {
+  if (!list.length) {
+    return '<div class="muted" style="font-size:12px;">Nessuna miniatura disponibile al momento.</div>';
+  }
+  return list.map((it, idx) => {
+    const url = String(it.url || '').trim();
+    const tipo = String(it.tipo || 'foto').toLowerCase();
+    const isVid = tipo === 'video' || /\.(mp4|mov|m4v|webm|avi|3gp)$/i.test(String(it.name || ''));
+    const is360 = tipo === '360' || String(it.stanza || '').toLowerCase().includes('360');
+    const badge = isVid ? '🎥 VIDEO' : (is360 ? '🌐 360°' : '📷');
+    const lbl = it.stanza || it.name || `Media ${idx + 1}`;
+    const mediaHtml = isVid
+      ? (url
+          ? `<video src="${escapeHtml(url)}" muted playsinline preload="metadata"></video>`
+          : '<span style="font-size:28px;">🎥</span>')
+      : (url
+          ? `<img src="${escapeHtml(url)}" data-drive-thumb-url="${escapeHtml(url)}" referrerpolicy="no-referrer" loading="lazy" alt="${escapeHtml(lbl)}">`
+          : '<span style="font-size:24px;">🖼️</span>');
+    return `
+      <a class="uploaded-thumb-card" href="${escapeHtml(url || '#')}" target="_blank" rel="noopener noreferrer" title="${escapeHtml(lbl)}">
+        <div class="uploaded-thumb-media">
+          ${mediaHtml}
+          <span class="uploaded-thumb-badge">${badge}</span>
+        </div>
+        <div class="uploaded-thumb-label">${escapeHtml(lbl)}</div>
+      </a>
+    `;
+  }).join('');
+}
+
+function hydrateUploadedDriveThumbs(container) {
+  if (!container) return;
+  container.querySelectorAll('img[data-drive-thumb-url]').forEach((img) => {
+    img.onerror = async () => {
+      if (img.dataset.retried) return;
+      img.dataset.retried = '1';
+      const u = img.dataset.driveThumbUrl;
+      try {
+        const dataUrl = await nativeOrWebFetchText(u, true);
+        if (dataUrl && dataUrl.startsWith('data:image/')) {
+          img.src = dataUrl;
+        }
+      } catch {}
+    };
+  });
+}
+
+function renderUploadFinalSummaryUI({ total, successCount, fails, totalBytesAll, avgSpeedBps, totalSec, cleanTabTarget, cartellaImmobileUrl, sheetUrl, uploadedItems = [] }) {
   const progWrap = $('#drvUploadProgress');
   const pBar = $('#drvUploadBar');
   const pPct = $('#drvUploadPct');
@@ -1017,11 +1071,19 @@ function renderUploadFinalSummaryUI({ total, successCount, fails, totalBytesAll,
         <button type="button" id="btnRetryFailedUploads" class="btn btn-danger btn-sm" style="width:100%;">🔄 Riprova SOLO le ${fails.length} foto non caricate</button>
       </div>`
     : '';
+  const initialThumbs = uploadedItems.filter((x) => x && (x.url || x.name));
   if (resBox) {
     resBox.innerHTML = `<div class="info-banner ${fails.length ? '' : 'gold-banner'}">
       ${failsHtml}
       ${fails.length === 0 ? `✅ <strong>Drive: ${successCount}/${total} Foto/Video Caricati OK</strong> (velocità media ${formatSpeedReadable(avgSpeedBps || 0)})` : '⚠️ <strong>CARICAMENTO PARZIALE SU GOOGLE DRIVE</strong>'}<br>
       Archiviati <strong>${successCount}/${total}</strong> file sul Foglio <strong>${escapeHtml(cleanTabTarget)}</strong> con testi descrittivi da Colonna F per DarIA!
+      <div class="uploaded-thumbs-wrap" id="drvUploadedThumbsBox">
+        <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; flex-wrap:wrap;">
+          <strong style="font-size:13px; color:#92400e;" id="drvUploadedThumbsTitle">📸 Miniature su Google Drive (${initialThumbs.length})</strong>
+          <span class="muted" style="font-size:11px;">Tocca una miniatura per aprirla</span>
+        </div>
+        <div class="uploaded-thumbs-grid" id="drvUploadedThumbsGrid">${renderUploadedThumbsHtml(initialThumbs)}</div>
+      </div>
       <div style="display:flex; gap:12px; flex-wrap:wrap; margin:8px 0;">
         ${cartellaImmobileUrl ? `<a href="${cartellaImmobileUrl}" target="_blank" style="color:#0284c7; font-weight:800;">📂 Apri Cartella Immobile Drive ↗</a>` : ''}
         ${sheetUrl ? `<a href="${sheetUrl}" target="_blank" style="color:#b45309; font-weight:800;">📊 Apri Foglio Google Sheet ↗</a>` : ''}
@@ -1033,6 +1095,36 @@ function renderUploadFinalSummaryUI({ total, successCount, fails, totalBytesAll,
       </div>
       <div style="margin-top:6px; font-weight:800;">— Immobiliare Giancani</div>
     </div>`;
+    hydrateUploadedDriveThumbs($('#drvUploadedThumbsGrid'));
+  }
+
+  if (cleanTabTarget) {
+    nativeOrWebFetchText(`${GAS_WEBAPP_URL}?action=get_immobile_media&tab=${encodeURIComponent(cleanTabTarget)}`, false)
+      .then((txt) => {
+        const parsed = JSON.parse(txt || '{}');
+        const remoteItems = (parsed.items || [])
+          .filter((x) => x && x.url)
+          .map((x) => ({ name: x.stanza || 'Foto', url: x.url, stanza: x.stanza || 'Immobile', tipo: x.tipo || 'foto' }));
+        if (!remoteItems.length) return;
+        const merged = [];
+        const seen = new Set();
+        [...remoteItems, ...initialThumbs].forEach((m) => {
+          const k = m.url || m.name;
+          if (!k || seen.has(k)) return;
+          seen.add(k);
+          merged.push(m);
+        });
+        const gridEl = $('#drvUploadedThumbsGrid');
+        const titleEl = $('#drvUploadedThumbsTitle');
+        if (gridEl && merged.length) {
+          gridEl.innerHTML = renderUploadedThumbsHtml(merged);
+          hydrateUploadedDriveThumbs(gridEl);
+        }
+        if (titleEl && merged.length) {
+          titleEl.textContent = `📸 Tutte le Foto/Video su Google Drive (${merged.length})`;
+        }
+      })
+      .catch(() => {});
   }
 
   if ($('#btnRetryFailedUploads')) {
@@ -1123,6 +1215,9 @@ function applicaStatoBgUploadNative(st, isFinalEvent = false) {
       renderUploadQueueList();
       aggiornaGlobalKpiStrip();
     }
+    const uploadedItems = items
+      .filter((it) => it && it.status === 'ok' && it.url)
+      .map((it) => ({ name: it.name, url: it.url, stanza: it.stanza || 'Immobile', tipo: it.tipo || 'foto' }));
     const cleanTab = st.lastTabName || String(st.folderName || 'Immobile').replace(/[\[\]\*?:/\\']/g, '').replace(/\s+/g, '_').trim();
     renderUploadFinalSummaryUI({
       total: st.total,
@@ -1133,7 +1228,8 @@ function applicaStatoBgUploadNative(st, isFinalEvent = false) {
       totalSec: st.elapsedSec || 1,
       cleanTabTarget: cleanTab,
       cartellaImmobileUrl: st.lastFolderUrl || '',
-      sheetUrl: st.lastSheetUrl || ''
+      sheetUrl: st.lastSheetUrl || '',
+      uploadedItems
     });
   }
 }

@@ -383,6 +383,8 @@ public class UploadForegroundService extends Service {
                 st.put("bytes", db);
                 st.put("status", "pending");
                 st.put("stanza", "");
+                st.put("url", "");
+                st.put("tipo", "foto");
                 st.put("error", "");
                 itemsState.put(st);
             } catch (Exception e) {
@@ -459,12 +461,16 @@ public class UploadForegroundService extends Service {
                 if (respJson.optBoolean("success", false)) {
                     successCount++;
                     String stanza = respJson.optString("stanza", "");
+                    String fileUrl = respJson.optString("url", "");
+                    String tipoMedia = respJson.optString("tipo", "foto");
                     if (!respJson.optString("tabName", "").isEmpty()) lastTabName = respJson.optString("tabName");
                     if (!respJson.optString("cartellaImmobileUrl", "").isEmpty()) lastFolderUrl = respJson.optString("cartellaImmobileUrl");
                     if (!respJson.optString("sheetUrl", "").isEmpty()) lastSheetUrl = respJson.optString("sheetUrl");
                     if (itemState != null) {
                         itemState.put("status", "ok");
                         itemState.put("stanza", stanza);
+                        itemState.put("url", fileUrl);
+                        itemState.put("tipo", tipoMedia);
                     }
                 } else {
                     failCount++;

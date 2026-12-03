@@ -1,6 +1,6 @@
 import { getLogoDataUrl } from './storage.js';
 
-export const GAS_WEBAPP_URL = 'https://script.google.com/macros/s/AKfycbwTAyOTWpm3mNGX-DAWbZ7XOtrog52md5-P_jUEHoEhsoXCrJGj_bLClOiDvo5FKUbpWg/exec';
+export const GAS_WEBAPP_URL = 'https://script.google.com/macros/s/AKfycbybBrjtTKwxkIBqe-pt0M9QYnkvzEYOjiu63X8HvnEXDP4VfrSb2T8kOu-8pVVNhKJhng/exec';
 export const ORDINALS_IT = ['1° Prima', '2° Seconda', '3° Terza', '4° Quarta', '5° Quinta', '6° Sesta', '7° Settima', '8° Ottava'];
 export const TIMELINE_PX_PER_SEC = 28;
 

@@ -373,8 +373,12 @@
                 <input id="fvNome" type="text" placeholder="Es. Marco Bianchi" required>
               </div>
               <div>
-                <label>Telefono WhatsApp</label>
+                <label>Telefono Cellulare / WhatsApp</label>
                 <input id="fvTelefono" type="tel" placeholder="Es. 333 123 4567">
+              </div>
+              <div>
+                <label>Email Cliente (OTP + Copia PDF gratis)</label>
+                <input id="fvEmail" type="email" placeholder="Es. cliente@email.it">
               </div>
               <div>
                 <label>Codice Fiscale / Documento</label>
@@ -392,6 +396,21 @@
                 <label>Ora Visita</label>
                 <input id="fvOra" type="time">
               </div>
+            </div>
+            <div style="margin:10px 0;padding:10px;border-radius:10px;border:1px solid rgba(16,185,129,0.35);background:rgba(16,185,129,0.06);">
+              <label style="margin:0 0 6px;display:block;color:#065f46;font-weight:700;">🔐 Autenticazione OTP Gratuita (Data, Ora, Minuti e Secondi su PDF)</label>
+              <div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:8px;">
+                <button id="btnFvOtpSms" type="button" class="btn btn-emerald btn-sm" style="flex:1;min-width:125px;">📱 SMS da SIM</button>
+                <button id="btnFvOtpWa" type="button" class="btn btn-outline btn-sm" style="flex:1;min-width:125px;border-color:#16a34a;color:#15803d;">💬 Link WhatsApp</button>
+                <button id="btnFvOtpEmail" type="button" class="btn btn-outline btn-sm" style="flex:1;min-width:110px;">📧 Email</button>
+                <button id="btnFvOtpTg" type="button" class="btn btn-outline btn-sm" style="flex:1;min-width:105px;">✈️ Telegram</button>
+              </div>
+              <div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap;">
+                <input id="fvOtpCode" type="text" inputmode="numeric" placeholder="Codice 6 cifre" style="flex:1;min-width:120px;text-align:center;font-weight:800;letter-spacing:2px;">
+                <button id="btnFvOtpVerify" type="button" class="btn btn-gold btn-sm" style="width:auto;">✅ Verifica Codice</button>
+                <button id="btnFvOtpPoll" type="button" class="btn btn-outline btn-sm" style="width:auto;">🔄 Controlla Link</button>
+              </div>
+              <div id="fvOtpStatus" style="margin-top:6px;font-size:12px;font-weight:700;color:#b45309;">⏳ In attesa di invio OTP al cliente</div>
             </div>
             <label>Note &amp; Osservazioni Cliente</label>
             <textarea id="fvNote" style="min-height:56px;" placeholder="Es. Interessato con mutuo 80%, valuta cucina abitabile..."></textarea>

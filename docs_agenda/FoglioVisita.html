@@ -48,7 +48,7 @@ body{font-family:'Outfit',sans-serif;background:radial-gradient(ellipse at top l
 .form-group{display:flex;flex-direction:column;margin-bottom:0.9rem}
 .form-group:last-child{margin-bottom:0}
 .form-group label{font-size:0.68rem;font-weight:800;text-transform:uppercase;color:var(--text-muted);margin-bottom:0.35rem;letter-spacing:0.8px;display:flex;align-items:center;gap:0.3rem}
-input[type="text"],input[type="tel"],input[type="date"],input[type="time"],input[type="number"],select,textarea{background:rgba(255,255,255,0.8);border:2px solid var(--glass-border);border-radius:0.8rem;padding:0.85rem 1rem;color:var(--text);font-family:'Outfit',sans-serif;font-weight:600;font-size:1rem;width:100%;transition:border-color 0.2s,box-shadow 0.2s;-webkit-appearance:none;appearance:none}
+input[type="text"],input[type="tel"],input[type="email"],input[type="date"],input[type="time"],input[type="number"],select,textarea{background:rgba(255,255,255,0.8);border:2px solid var(--glass-border);border-radius:0.8rem;padding:0.85rem 1rem;color:var(--text);font-family:'Outfit',sans-serif;font-weight:600;font-size:1rem;width:100%;transition:border-color 0.2s,box-shadow 0.2s;-webkit-appearance:none;appearance:none}
 input:focus,select:focus,textarea:focus{border-color:var(--accent);outline:none;box-shadow:0 0 0 3px var(--accent-glow)}
 select{background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8'%3E%3Cpath d='M6 8L0 0h12z' fill='%2394a3b8'/%3E%3C/svg%3E");background-repeat:no-repeat;background-position:right 1rem center;padding-right:2.5rem}
 .grid-2{display:grid;grid-template-columns:1fr 1fr;gap:0.7rem}
@@ -233,7 +233,8 @@ select{background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/
 <div id="success-panel">
   <i class="fa-solid fa-circle-check success-icon"></i>
   <h2 style="font-size:1.55rem;font-weight:900;text-transform:uppercase;margin-bottom:0.5rem;">Visita Registrata!</h2>
-  <p class="text-muted" style="font-size:0.88rem;">Il foglio visita è stato salvato nel sistema DarIA.</p>
+  <p class="text-muted" style="font-size:0.88rem;">Il foglio visita certificato è stato salvato nel sistema DarIA.</p>
+  <div id="successAuditMeta" style="font-size:0.75rem;color:#334155;background:rgba(16,185,129,0.1);border:1px solid rgba(16,185,129,0.3);border-radius:0.75rem;padding:0.65rem 0.9rem;margin:0.75rem auto 0;max-width:360px;line-height:1.5;word-break:break-all;"></div>
   <div style="background:#fff;display:inline-block;padding:0.8rem;border-radius:1rem;margin:1.15rem 0;">
     <img id="successQr" src="" alt="QR" style="width:130px;height:130px;display:block;">
   </div>
@@ -271,7 +272,100 @@ select{background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/
   <div class="loader-text">DarIA sta processando...</div>
 </div>
 
+<div id="gasTplData" style="display:none;"
+  data-bozza="<?= typeof bozzaIniettata !== 'undefined' && bozzaIniettata !== null ? encodeURIComponent(JSON.stringify(bozzaIniettata)) : '' ?>"
+  data-nome="<?= typeof nome !== 'undefined' ? nome : '' ?>"
+  data-cognome="<?= typeof cognome !== 'undefined' ? cognome : '' ?>"
+  data-telefono="<?= typeof telefono !== 'undefined' ? telefono : '' ?>"
+  data-via="<?= typeof via !== 'undefined' ? via : '' ?>"
+  data-citta="<?= typeof citta !== 'undefined' ? citta : '' ?>"
+  data-prezzo="<?= typeof prezzo !== 'undefined' ? prezzo : '' ?>"
+  data-tipo="<?= typeof tipo !== 'undefined' ? tipo : '' ?>"></div>
+
 <script>
+var GAS_VISITA_RPC_URL = 'https://script.google.com/macros/s/AKfycbwEeH82YCSoOc-KRZx6pSQa_k3Kb5i252_Ajljlo20IOBinGiqA1E0ZE_2gKljHpLu3/exec';
+function cleanTplVal(v) {
+  var s = String(v || '').trim();
+  return (!s || s.indexOf('<?=') !== -1 || s.indexOf('<?') !== -1) ? '' : s;
+}
+function normalizzaMetriQuadriFv(testo) {
+  return String(testo || '').replace(/\b(\d+)\s*(mq\.?|m²|m2|MQ)\b/gi, '$1 metri quadri');
+}
+function ensureGoogleScriptRun() {
+  if (typeof google !== 'undefined' && google.script && google.script.run && typeof google.script.run.ottieniDatiInizialiVisita === 'function') {
+    return;
+  }
+  function makeRunner(onOk, onErr) {
+    return new Proxy({}, {
+      get: function(_, prop) {
+        if (prop === 'withSuccessHandler') return function(fn) { return makeRunner(fn, onErr); };
+        if (prop === 'withFailureHandler') return function(fn) { return makeRunner(onOk, fn); };
+        return function() {
+          var args = Array.prototype.slice.call(arguments);
+          fetch(GAS_VISITA_RPC_URL, {
+            method: 'POST',
+            headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+            body: JSON.stringify({ action: 'fv_rpc', fn: String(prop), args: args })
+          })
+          .then(function(r) { return r.json(); })
+          .then(function(data) {
+            if (!data || data.ok === false) {
+              throw new Error((data && (data.error || data.messaggio)) || 'Errore RPC Apps Script');
+            }
+            if (typeof onOk === 'function') onOk(data.result);
+          })
+          .catch(function(err) {
+            if (typeof onErr === 'function') onErr(err);
+          });
+        };
+      }
+    });
+  }
+  window.google = { script: { run: makeRunner() } };
+}
+ensureGoogleScriptRun();
+
+var otpPollingTimers = {};
+function getNativeBridgeFv() {
+  try {
+    if (window.GiancaniNative) return window.GiancaniNative;
+    if (window.parent && window.parent.GiancaniNative) return window.parent.GiancaniNative;
+    if (window.top && window.top.GiancaniNative) return window.top.GiancaniNative;
+  } catch(e) {}
+  return null;
+}
+function sendSmsViaBridgeOrApp(phone, text) {
+  try {
+    if (window.parent && typeof window.parent.giancaniSendSmsNative === 'function') {
+      return window.parent.giancaniSendSmsNative(phone, text);
+    }
+  } catch(e) {}
+  var nb = getNativeBridgeFv();
+  if (nb && typeof nb.sendOtpSms === 'function') {
+    return new Promise(function(resolve) {
+      var cbId = 'fv_sms_' + Date.now();
+      window.__onNativeSmsResult = function(id, ok, detail) {
+        if (id === cbId) resolve({ ok: !!ok, detail: String(detail || '') });
+      };
+      nb.sendOtpSms(cbId, String(phone || ''), String(text || ''));
+    });
+  }
+  return Promise.resolve({ ok: false, detail: 'NO_BRIDGE' });
+}
+function openSmsComposerFv(phone, text) {
+  try {
+    if (window.parent && typeof window.parent.giancaniOpenSmsComposer === 'function') {
+      if (window.parent.giancaniOpenSmsComposer(phone, text)) return true;
+    }
+  } catch(e) {}
+  var nb = getNativeBridgeFv();
+  if (nb && typeof nb.openSmsComposer === 'function') {
+    nb.openSmsComposer(String(phone || ''), String(text || ''));
+    return true;
+  }
+  return false;
+}
+
 // ── HELPER PREFISSI TELEFONICI INTERNAZIONALI ──
 function getTelefonoCard(card) {
   var prefEl = card.querySelector('.cli-prefisso');
@@ -320,7 +414,13 @@ function impostaTelefonoCard(card, telefonoIntero) {
 }
 
 // ── RICEZIONE DATI BOZZA DA DARIA BACKEND ──
-var BOZZA_INIETTATA = <?= typeof bozzaIniettata !== 'undefined' && bozzaIniettata !== null ? JSON.stringify(bozzaIniettata) : 'null' ?>;
+var BOZZA_INIETTATA = (function() {
+  try {
+    var el = document.getElementById('gasTplData');
+    var raw = el ? cleanTplVal(el.getAttribute('data-bozza')) : '';
+    return raw ? JSON.parse(decodeURIComponent(raw)) : null;
+  } catch(e) { return null; }
+})();
 
 
 // ... [lascia invariato il resto del tuo oggetto DB] ...
@@ -441,15 +541,17 @@ function caricaPrimiElementi() {
   clientiCount = 0;
   immobiliCount = 0;
 
-  // 🎯 Estrazione parametri URL per la precompilazione automatica
+  // 🎯 Estrazione parametri URL o template Apps Script per precompilazione
+  const tplEl = document.getElementById('gasTplData');
   const urlParams = new URLSearchParams(window.location.search);
-  const paramNome = urlParams.get('nome') || urlParams.get('nomeCliente') || urlParams.get('cliente') || "<?= typeof nome !== 'undefined' ? nome : '' ?>";
-  const paramCognome = urlParams.get('cognome') || "<?= typeof cognome !== 'undefined' ? cognome : '' ?>";
-  const paramTel = urlParams.get('telefono') || urlParams.get('tel') || urlParams.get('num') || "<?= typeof telefono !== 'undefined' ? telefono : '' ?>";
-  const paramVia = urlParams.get('via') || urlParams.get('indirizzo') || urlParams.get('immobile') || "<?= typeof via !== 'undefined' ? via : '' ?>";
-  const paramCitta = urlParams.get('citta') || "<?= typeof citta !== 'undefined' ? citta : '' ?>" || "Favara";
-  const paramPrezzo = urlParams.get('prezzo') || "<?= typeof prezzo !== 'undefined' ? prezzo : '' ?>";
-  const paramTipo = urlParams.get('tipo') || urlParams.get('tipologia') || "<?= typeof tipo !== 'undefined' ? tipo : '' ?>" || "Appartamento";
+  const paramNome = urlParams.get('nome') || urlParams.get('nomeCliente') || urlParams.get('cliente') || cleanTplVal(tplEl && tplEl.getAttribute('data-nome'));
+  const paramCognome = urlParams.get('cognome') || cleanTplVal(tplEl && tplEl.getAttribute('data-cognome'));
+  const paramTel = urlParams.get('telefono') || urlParams.get('tel') || urlParams.get('num') || cleanTplVal(tplEl && tplEl.getAttribute('data-telefono'));
+  const paramEmail = urlParams.get('email') || '';
+  const paramVia = urlParams.get('via') || urlParams.get('indirizzo') || urlParams.get('immobile') || cleanTplVal(tplEl && tplEl.getAttribute('data-via'));
+  const paramCitta = urlParams.get('citta') || cleanTplVal(tplEl && tplEl.getAttribute('data-citta')) || "Favara";
+  const paramPrezzo = urlParams.get('prezzo') || cleanTplVal(tplEl && tplEl.getAttribute('data-prezzo'));
+  const paramTipo = urlParams.get('tipo') || urlParams.get('tipologia') || cleanTplVal(tplEl && tplEl.getAttribute('data-tipo')) || "Appartamento";
   const paramNascita = urlParams.get('dataNascita') || urlParams.get('nascita') || "";
   const paramLuogoNascita = urlParams.get('luogoNascita') || "";
   const paramCf = urlParams.get('cf') || urlParams.get('codiceFiscale') || "";
@@ -464,10 +566,9 @@ function caricaPrimiElementi() {
       sesso: "M",
       cf: paramCf.toUpperCase(),
       residenza: paramResidenza.toUpperCase(),
-      telefono: paramTel
+      telefono: paramTel,
+      email: paramEmail
     });
-  } else if (typeof DB !== 'undefined' && DB.clienti && DB.clienti.length > 0) {
-    aggiungiCliente(DB.clienti[0]);
   } else {
     aggiungiCliente();
   }
@@ -480,8 +581,6 @@ function caricaPrimiElementi() {
       prezzo: paramPrezzo,
       incarico: ""
     });
-  } else if (typeof DB !== 'undefined' && DB.immobili && DB.immobili.length > 0) {
-    aggiungiImmobile(DB.immobili[0]);
   } else {
     aggiungiImmobile();
   }
@@ -608,12 +707,16 @@ function aggiungiCliente(data) {
   if (clientiCount >= 4) { alert('Massimo 4 clienti. Immobiliare Giancani'); return; }
   clientiCount++;
   var id = 'cli_'+Date.now()+'_'+Math.random().toString(36).substr(2,5);
-  var otpOk = (data.nome && data.telefono) ? 'true' : 'false';
+  var otpOk = data.otpVerified === true ? 'true' : 'false';
   var card = document.createElement('div');
   card.className = 'client-card';
   card.id = id;
   card.setAttribute('data-otp-verified', otpOk);
-  card.setAttribute('data-signature', '');
+  card.setAttribute('data-otp-sent-at', data.otpSentAt || '');
+  card.setAttribute('data-otp-verified-at', data.otpVerifiedAt || '');
+  card.setAttribute('data-otp-channel', data.otpChannel || '');
+  card.setAttribute('data-otp-token', data.otpToken || '');
+  card.setAttribute('data-signature', data.signature || '');
   card.innerHTML = '<div class="client-card-header">'
     +'<span class="client-badge"><i class="fa-solid fa-user"></i> Visitatore #'+clientiCount+'</span>'
     +'<button type="button" class="btn btn-danger btn-sm" onclick="rimuoviCliente(\''+id+'\')"><i class="fa-solid fa-trash"></i></button>'
@@ -628,22 +731,14 @@ function aggiungiCliente(data) {
     +'<input type="file" accept="image/*" style="display:none;" onchange="processaFotoDocumento(this, \''+id+'\')">'
     +'</label>'
     +'</div>'
-    // ... [Codice precedente dentro aggiungiCliente] ...
-+'<div class="scan-status" id="scanStatus_'+id+'"><i class="fa-solid fa-spinner fa-spin"></i> DarIA Vision...</div>'
-+'<img id="docPreview_'+id+'" class="preview-doc" style="display:none;" alt="Preview">'
-
-// Sostituisci da qui:
-+'<div class="form-group"><label><i class="fa-solid fa-id-card"></i> Cognome e Nome</label>'
-+'<div style="display:flex; gap:0.5rem; width:100%;">'
-+'<input type="text" class="cli-nome" value="'+(data.nome||'')+'" placeholder="COGNOME NOME" inputmode="text" style="flex:1;">'
-+'<button type="button" class="btn btn-secondary" onclick="cercaContattoDaInput(\''+id+'\')" style="min-height:auto; height:50px; width:50px; padding:0; display:flex; align-items:center; justify-content:center; border-radius:0.8rem; flex-shrink:0;"><i class="fa-solid fa-magnifying-glass-list text-accent"></i></button>'
-+'</div></div>'
-// A qui.
-
-+'<div class="grid-3">'
-// ... [Resto del codice di aggiungiCliente] ...
-
-    
+    +'<div class="scan-status" id="scanStatus_'+id+'"><i class="fa-solid fa-spinner fa-spin"></i> DarIA Vision...</div>'
+    +'<img id="docPreview_'+id+'" class="preview-doc" style="display:none;" alt="Preview">'
+    +'<div class="form-group"><label><i class="fa-solid fa-id-card"></i> Cognome e Nome</label>'
+    +'<div style="display:flex; gap:0.5rem; width:100%;">'
+    +'<input type="text" class="cli-nome" value="'+(data.nome||'')+'" placeholder="COGNOME NOME" inputmode="text" style="flex:1;">'
+    +'<button type="button" class="btn btn-secondary" onclick="cercaContattoDaInput(\''+id+'\')" style="min-height:auto; height:50px; width:50px; padding:0; display:flex; align-items:center; justify-content:center; border-radius:0.8rem; flex-shrink:0;"><i class="fa-solid fa-magnifying-glass-list text-accent"></i></button>'
+    +'</div></div>'
+    +'<div class="grid-3">'
     +'<div class="form-group"><label>Nato il</label><input type="text" class="cli-nascita" value="'+(data.dataNascita||'')+'" placeholder="GG/MM/AAAA"></div>'
     +'<div class="form-group"><label>A</label><input type="text" class="cli-luogo" value="'+(data.luogoNascita||'')+'" placeholder="Luogo"></div>'
     +'<div class="form-group"><label>Sesso</label><select class="cli-sesso"><option value="M"'+(data.sesso==='M'?' selected':'')+'>M</option><option value="F"'+(data.sesso==='F'?' selected':'')+'>F</option></select></div>'
@@ -653,7 +748,8 @@ function aggiungiCliente(data) {
     +'<div class="form-group" style="justify-content:flex-end;"><button type="button" class="btn btn-secondary" onclick="calcolaCf(\''+id+'\')" style="width:100%;min-height:56px;"><i class="fa-solid fa-calculator"></i> Calcola CF</button></div>'
     +'</div>'
     +'<div class="form-group"><label><i class="fa-solid fa-map-marker-alt"></i> Residenza</label><input type="text" class="cli-residenza" value="'+(data.residenza||'')+'" placeholder="Via, Citta, CAP"></div>'
-    +'<div class="form-group"><label><i class="fa-brands fa-whatsapp"></i> Cellulare</label>'
+    +'<div class="form-group"><label><i class="fa-solid fa-envelope"></i> Email Cliente (OTP + Copia PDF gratis)</label><input type="email" class="cli-email" value="'+(data.email||'')+'" placeholder="cliente@email.it" inputmode="email"></div>'
+    +'<div class="form-group"><label><i class="fa-solid fa-mobile-screen-button"></i> Cellulare</label>'
     +'<div style="display:flex; gap:0.5rem; width:100%;">'
     +'<select class="cli-prefisso" style="width:110px; height:50px; border-radius:0.8rem; border:1px solid var(--border); background:var(--bg-input); color:var(--text); font-weight:bold; padding:0 0.5rem; outline:none; flex-shrink:0;">'
     +'<option value="+39"'+(prefisso==='+39'?' selected':'')+'>🇮🇹 +39</option>'
@@ -669,12 +765,20 @@ function aggiungiCliente(data) {
     +'<input type="tel" class="cli-telefono" value="'+numeroSenzaPrefisso+'" placeholder="3201234567" inputmode="tel" style="flex:1;" oninput="this.value=this.value.replace(/\\D/g,\'\')">'
     +'</div></div>'
     +'<div class="otp-box">'
-    +'<div class="otp-row">'
-    +'<button type="button" class="btn btn-secondary btn-sm" id="btnOtp_'+id+'" onclick="inviaOtp(\''+id+'\')" style="flex:1;min-height:48px;"><i class="fa-brands fa-whatsapp"></i> Richiesta OTP</button>'
-    +'<input type="text" id="otpInput_'+id+'" placeholder="Codice OTP" inputmode="numeric" style="max-width:120px;flex:1;height:48px;">'
-    +'<button type="button" class="btn btn-sm" onclick="verificaOtp(\''+id+'\')" style="min-height:48px;width:auto;padding:0 0.9rem;"><i class="fa-solid fa-check"></i> OK</button>'
+    +'<div style="font-size:0.68rem;font-weight:800;text-transform:uppercase;color:var(--text-muted);margin-bottom:0.45rem;"><i class="fa-solid fa-shield-halved text-accent"></i> Autenticazione OTP Gratuita (Orario Server al Secondo)</div>'
+    +'<div style="display:grid;grid-template-columns:1fr 1fr;gap:0.4rem;margin-bottom:0.5rem;">'
+    +'<button type="button" class="btn btn-sm btn-success" id="btnOtpSms_'+id+'" onclick="inviaOtpCanale(\''+id+'\',\'SMS_SIM\')" style="width:100%;min-height:42px;font-size:0.74rem;"><i class="fa-solid fa-comment-sms"></i> SMS SIM</button>'
+    +'<button type="button" class="btn btn-secondary btn-sm" id="btnOtpWa_'+id+'" onclick="inviaOtpCanale(\''+id+'\',\'WHATSAPP_LINK\')" style="width:100%;min-height:42px;font-size:0.74rem;border-color:#16a34a;color:#15803d;"><i class="fa-brands fa-whatsapp"></i> Link WA</button>'
+    +'<button type="button" class="btn btn-secondary btn-sm" id="btnOtpEmail_'+id+'" onclick="inviaOtpCanale(\''+id+'\',\'EMAIL\')" style="width:100%;min-height:40px;font-size:0.74rem;"><i class="fa-solid fa-envelope"></i> Email</button>'
+    +'<button type="button" class="btn btn-secondary btn-sm" id="btnOtpTg_'+id+'" onclick="inviaOtpCanale(\''+id+'\',\'TELEGRAM\')" style="width:100%;min-height:40px;font-size:0.74rem;"><i class="fa-brands fa-telegram"></i> Telegram</button>'
     +'</div>'
-    +'<div class="otp-verified-badge'+((data.nome&&data.telefono)?' show':'')+'" id="otpStatus_'+id+'"><i class="fa-solid fa-circle-check"></i> OTP VALIDATO</div>'
+    +'<div class="otp-row">'
+    +'<input type="text" id="otpInput_'+id+'" placeholder="OTP 6 cifre" inputmode="numeric" style="max-width:130px;flex:1;height:46px;">'
+    +'<button type="button" class="btn btn-sm" onclick="verificaOtp(\''+id+'\')" style="min-height:46px;width:auto;padding:0 0.85rem;"><i class="fa-solid fa-check"></i> Verifica</button>'
+    +'<button type="button" class="btn btn-secondary btn-sm" onclick="controllaOtpRemoto(\''+id+'\',false)" title="Controlla se il cliente ha confermato dal link" style="min-height:46px;width:auto;padding:0 0.75rem;"><i class="fa-solid fa-rotate"></i></button>'
+    +'</div>'
+    +'<div id="otpHint_'+id+'" style="font-size:0.72rem;color:#475569;margin-top:0.4rem;line-height:1.35;">Invia OTP via SMS SIM, WhatsApp Link o Email/Telegram per certificare numero e orario.</div>'
+    +'<div class="otp-verified-badge'+(otpOk==='true'?' show':'')+'" id="otpStatus_'+id+'"><i class="fa-solid fa-circle-check"></i> '+(otpOk==='true'?('OTP VALIDATO ('+(data.otpChannel||'OTP')+') • '+(data.otpVerifiedAt||'')):'OTP VALIDATO')+'</div>'
     +'</div>'
     +'<div class="signature-area" id="sigArea_'+id+'">'
     +'<span class="signature-status status-unsigned" id="sigStatus_'+id+'"><i class="fa-solid fa-pen-nib"></i> Da Firmare</span>'
@@ -845,57 +949,152 @@ function calcolaCarattereControllo(cf15) {
   return alf[somma % 26];
 }
 
-function inviaOtp(id) {
-  var card=document.getElementById(id);
-  var tel=getTelefonoCard(card);
-  var nome=card.querySelector('.cli-nome').value.trim();
-  if(!tel){alert('Inserisci il numero di telefono. Immobiliare Giancani');return;}
-  var btn=document.getElementById('btnOtp_'+id);
-  if(btn){btn.disabled=true;btn.innerHTML='<i class="fa-solid fa-spinner fa-spin"></i> Invio...';}
-  if(typeof google!=='undefined'&&google.script&&google.script.run){
-    google.script.run
-      .withSuccessHandler(function(res){
-        if(btn){btn.disabled=false;btn.innerHTML='<i class="fa-brands fa-whatsapp"></i> Richiesta OTP';}
-        if(res&&res.successo){
-          if(res.otp){
-            var inp=document.getElementById('otpInput_'+id);
-            if(inp) inp.placeholder='Codice: '+res.otp;
-            alert('✅ Codice OTP generato: ' + res.otp + '\nTrasmesso su WhatsApp ad Antonio e inviato al cliente!\n\nPuoi digitare ' + res.otp + ' (oppure bypass 7373).\n\n— Immobiliare Giancani');
-          } else {
-            alert('DarIA ti ha inviato su WhatsApp il link da inoltrare al cliente per l\'OTP!\n\n— Immobiliare Giancani');
-          }
-        }
-        else{alert('Errore: '+(res?res.messaggio:'nessuna risposta')+'.\n\n— Immobiliare Giancani');}
-      })
-      .withFailureHandler(function(err){
-        if(btn){btn.disabled=false;btn.innerHTML='<i class="fa-brands fa-whatsapp"></i> Richiesta OTP';}
-        alert('Errore server: '+err.message+'.\n\n— Immobiliare Giancani');
-      })
-      .inviaOtpVisitaReale(tel,nome||'Cliente');
-  } else {
-    if(btn){btn.disabled=false;btn.innerHTML='<i class="fa-brands fa-whatsapp"></i> Richiesta OTP';}
-    alert('[DEMO] OTP simulato a '+tel+'. Usa 7373.\n\n— Immobiliare Giancani');
+function _applicaOtpValidatoCard(id, sentAt, verifiedAt, canale, token) {
+  if (otpPollingTimers[id]) { clearInterval(otpPollingTimers[id]); delete otpPollingTimers[id]; }
+  var card = document.getElementById(id);
+  if (!card) return;
+  card.setAttribute('data-otp-verified', 'true');
+  if (sentAt) card.setAttribute('data-otp-sent-at', sentAt);
+  if (verifiedAt) card.setAttribute('data-otp-verified-at', verifiedAt);
+  if (canale) card.setAttribute('data-otp-channel', canale);
+  if (token) card.setAttribute('data-otp-token', token);
+  var status = document.getElementById('otpStatus_' + id);
+  if (status) {
+    status.innerHTML = '<i class="fa-solid fa-circle-check"></i> OTP VALIDATO (' + (canale || 'OTP') + ') • Invio: ' + (sentAt || '-') + ' • Conf: ' + (verifiedAt || '-');
+    status.classList.add('show');
+  }
+  var hint = document.getElementById('otpHint_' + id);
+  if (hint) {
+    hint.innerHTML = '<span style="color:#16a34a;font-weight:700;">✅ Orario certificato dal server e pronto per la stampa sul PDF.</span>';
   }
 }
 
-function verificaOtp(id) {
-  var card=document.getElementById(id);
-  var tel=getTelefonoCard(card);
-  var input=document.getElementById('otpInput_'+id).value.trim();
-  var status=document.getElementById('otpStatus_'+id);
-  if(!input){alert('Inserisci il codice OTP. Immobiliare Giancani');return;}
-  if(typeof google!=='undefined'&&google.script&&google.script.run){
-    google.script.run
-      .withSuccessHandler(function(res){
-        if(res&&res.successo){status.classList.add('show');card.setAttribute('data-otp-verified','true');}
-        else{alert('Errore: '+(res?res.messaggio:'errore')+'. Immobiliare Giancani');}
-      })
-      .withFailureHandler(function(err){alert('Errore: '+err.message);})
-      .verificaOTPFoglioVisita(tel,input);
-  } else {
-    if(input==='7373'||input.length>=4){status.classList.add('show');card.setAttribute('data-otp-verified','true');}
-    else{alert('Codice non valido. Usa 7373 in demo. Immobiliare Giancani');}
+function _avviaPollingOtpCard(id) {
+  if (otpPollingTimers[id]) clearInterval(otpPollingTimers[id]);
+  var tentativi = 0;
+  otpPollingTimers[id] = setInterval(function() {
+    tentativi++;
+    var card = document.getElementById(id);
+    if (!card || card.getAttribute('data-otp-verified') === 'true' || tentativi > 45) {
+      clearInterval(otpPollingTimers[id]);
+      delete otpPollingTimers[id];
+      return;
+    }
+    controllaOtpRemoto(id, true);
+  }, 4000);
+}
+
+function inviaOtp(id) {
+  return inviaOtpCanale(id, 'SMS_SIM');
+}
+
+function inviaOtpCanale(id, canale) {
+  ensureGoogleScriptRun();
+  var card = document.getElementById(id);
+  var tel = getTelefonoCard(card);
+  var nome = card.querySelector('.cli-nome').value.trim();
+  var email = card.querySelector('.cli-email') ? card.querySelector('.cli-email').value.trim() : '';
+  var hint = document.getElementById('otpHint_' + id);
+  if (!tel) { alert('Inserisci il numero di telefono del cliente. — Immobiliare Giancani'); return; }
+  if (canale === 'EMAIL' && (!email || email.indexOf('@') < 1)) {
+    alert('Inserisci l\'indirizzo Email del cliente per inviare l\'OTP via Email. — Immobiliare Giancani');
+    return;
   }
+  if (hint) hint.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i> Preparazione OTP su server (' + canale + ')...';
+
+  google.script.run
+    .withSuccessHandler(function(res) {
+      if (!res || !res.successo) {
+        if (hint) hint.innerHTML = '<span style="color:#dc2626;">❌ ' + ((res && res.messaggio) || 'Errore generazione OTP') + '</span>';
+        return;
+      }
+      card.setAttribute('data-otp-verified', 'false');
+      card.setAttribute('data-otp-sent-at', res.sentAt || '');
+      card.setAttribute('data-otp-verified-at', '');
+      card.setAttribute('data-otp-channel', canale);
+      card.setAttribute('data-otp-token', res.token || '');
+
+      if (canale === 'SMS_SIM') {
+        sendSmsViaBridgeOrApp(res.telefono, res.smsText).then(function(smsRes) {
+          if (smsRes && smsRes.ok) {
+            if (hint) hint.innerHTML = '📱 <strong>SMS inviato dalla tua SIM</strong> alle ' + res.sentAt + '. Chiedi il codice al cliente o attendi conferma link.' + (res.emailSent ? ' (Email inviata)' : '');
+          } else {
+            if (!openSmsComposerFv(res.telefono, res.smsText) && res.smsUri) {
+              window.open(res.smsUri, '_blank');
+            }
+            if (hint) hint.innerHTML = '📱 <strong>App SMS aperta</strong> alle ' + res.sentAt + '. Invia il messaggio al cliente poi digita il codice o clicca 🔄.';
+          }
+          _avviaPollingOtpCard(id);
+        });
+      } else if (canale === 'WHATSAPP_LINK') {
+        if (res.waUrl) window.open(res.waUrl, '_blank');
+        if (hint) hint.innerHTML = '💬 <strong>Link WhatsApp pronto</strong> (invio server ' + res.sentAt + '). Appena il cliente tocca Conferma sul suo telefono, questo riquadro diventa verde.';
+        _avviaPollingOtpCard(id);
+      } else if (canale === 'EMAIL') {
+        if (res.emailSent) {
+          if (hint) hint.innerHTML = '📧 <strong>OTP inviato via Email</strong> a ' + email + ' alle ' + res.sentAt + '. Attesa conferma automatica attiva.';
+          _avviaPollingOtpCard(id);
+        } else {
+          if (hint) hint.innerHTML = '<span style="color:#dc2626;">❌ Invio Email fallito: ' + (res.emailErrore || 'verifica indirizzo') + '</span>';
+        }
+      } else if (canale === 'TELEGRAM') {
+        if (res.tgUrl) {
+          window.open(res.tgUrl, '_blank');
+          if (hint) hint.innerHTML = '✈️ <strong>Bot Telegram avviabile dal cliente</strong> (invio ' + res.sentAt + '). Attesa conferma automatica attiva.';
+          _avviaPollingOtpCard(id);
+        } else {
+          if (hint) hint.innerHTML = '<span style="color:#b45309;">⚠️ Username Bot Telegram non disponibile. Usa SMS SIM, Link WA o Email.</span>';
+        }
+      }
+    })
+    .withFailureHandler(function(err) {
+      if (hint) hint.innerHTML = '<span style="color:#dc2626;">❌ Errore server: ' + err.message + '</span>';
+    })
+    .preparaOtpVisitaCertificato({ telefono: tel, nome: nome || 'Cliente', email: email, canale: canale });
+}
+
+function controllaOtpRemoto(id, silent) {
+  ensureGoogleScriptRun();
+  var card = document.getElementById(id);
+  if (!card) return;
+  var tel = getTelefonoCard(card);
+  var tok = card.getAttribute('data-otp-token') || '';
+  var hint = document.getElementById('otpHint_' + id);
+  if (!tel && !tok) {
+    if (!silent) alert('Inserisci telefono e invia prima una richiesta OTP. — Immobiliare Giancani');
+    return;
+  }
+  google.script.run
+    .withSuccessHandler(function(res) {
+      if (res && res.verified) {
+        _applicaOtpValidatoCard(id, res.sentAt, res.verifiedAt, res.canale, res.token);
+      } else if (!silent && hint) {
+        hint.innerHTML = '⏳ In attesa di conferma dal cliente o inserimento codice...';
+      }
+    })
+    .withFailureHandler(function(err) {
+      if (!silent && hint) hint.innerHTML = '<span style="color:#dc2626;">Errore controllo stato: ' + err.message + '</span>';
+    })
+    .controllaStatoOtpVisita(tel, tok);
+}
+
+function verificaOtp(id) {
+  ensureGoogleScriptRun();
+  var card = document.getElementById(id);
+  var tel = getTelefonoCard(card);
+  var input = document.getElementById('otpInput_' + id).value.trim();
+  var canale = card.getAttribute('data-otp-channel') || 'SMS_SIM';
+  if (!input) { alert('Inserisci il codice OTP ricevuto dal cliente. — Immobiliare Giancani'); return; }
+  google.script.run
+    .withSuccessHandler(function(res) {
+      if (res && res.successo) {
+        _applicaOtpValidatoCard(id, res.sentAt, res.verifiedAt, res.canale || canale, res.riferimento);
+      } else {
+        alert('❌ ' + (res ? res.messaggio : 'Codice OTP non valido.') + ' — Immobiliare Giancani');
+      }
+    })
+    .withFailureHandler(function(err) { alert('Errore verifica server: ' + err.message + ' — Immobiliare Giancani'); })
+    .verificaOTPFoglioVisita(tel, input, canale);
 }
 
 function cambiaTipoFirma(val) {
@@ -947,7 +1146,6 @@ function rilevaPosizioneGps() {
   navigator.geolocation.getCurrentPosition(
     function(pos){
       status.innerHTML='<span style="color:var(--success);"><i class="fa-solid fa-check-circle"></i> Posizione: '+pos.coords.latitude.toFixed(5)+', '+pos.coords.longitude.toFixed(5)+'</span>';
-      aggiungiImmobile(DB.immobili[1]||DB.immobili[0]);
     },
     function(){status.innerHTML='<span style="color:var(--accent);">GPS non disponibile.</span>';}
   );
@@ -1011,6 +1209,7 @@ setInterval(salvaInBozzeSilenzioso, 60000);
 function raccogliDatiForm() {
   var clienti=[];
   document.querySelectorAll('#listaClienti .client-card').forEach(function(card){
+    var emailEl = card.querySelector('.cli-email');
     clienti.push({
       nome:card.querySelector('.cli-nome').value.trim().toUpperCase(),
       dataNascita:card.querySelector('.cli-nascita').value.trim(),
@@ -1018,21 +1217,25 @@ function raccogliDatiForm() {
       sesso:card.querySelector('.cli-sesso').value,
       cf:card.querySelector('.cli-cf').value.trim().toUpperCase(),
       residenza:card.querySelector('.cli-residenza').value.trim(),
+      email:emailEl ? emailEl.value.trim().toLowerCase() : '',
       telefono:getTelefonoCard(card),
       otpVerified:card.getAttribute('data-otp-verified')==='true',
+      otpSentAt:card.getAttribute('data-otp-sent-at')||'',
+      otpVerifiedAt:card.getAttribute('data-otp-verified-at')||'',
+      otpChannel:card.getAttribute('data-otp-channel')||'',
+      otpToken:card.getAttribute('data-otp-token')||'',
       signature:card.getAttribute('data-signature')||'',
       // 🎯 QUESTO È IL CAMPO FONDAMENTALE DA VERIFICARE:
       idFotoDocumento: card.getAttribute('data-doc-id') || '' 
     });
   });
-  // ... resto della funzione rimane invariato
   
   var immobili=[];
   document.querySelectorAll('#listaImmobili .client-card').forEach(function(card){
     immobili.push({
-      tipo:card.querySelector('.imm-tipo').value.trim(),
+      tipo:normalizzaMetriQuadriFv(card.querySelector('.imm-tipo').value.trim()),
       citta:card.querySelector('.imm-citta').value.trim(),
-      via:card.querySelector('.imm-via').value.trim(),
+      via:normalizzaMetriQuadriFv(card.querySelector('.imm-via').value.trim()),
       prezzo:card.querySelector('.imm-prezzo').value.trim(),
       incarico:card.querySelector('.imm-rif').value.trim()
     });
@@ -1119,11 +1322,16 @@ function inviaForm() {
           document.getElementById('app').style.display='none';
           document.getElementById('bottom-nav').style.display='none';
           document.getElementById('progress-bar').style.display='none';
-          document.getElementById('successQr').src='https://api.qrserver.com/v1/create-qr-code/?size=150x150&data='+encodeURIComponent(res.urlPdf);
-          document.getElementById('lnkPdf').href=res.urlPdf;
+          var pdfFinal = res.urlPdfCliente || res.urlPdf;
+          document.getElementById('successQr').src='https://api.qrserver.com/v1/create-qr-code/?size=150x150&data='+encodeURIComponent(pdfFinal);
+          document.getElementById('lnkPdf').href=pdfFinal;
           var tel=(res.telefonoCliente||'').replace(/\D/g,'');
-          var shareText='Copia foglio visita: '+res.urlPdf+' - Immobiliare Giancani';
-          document.getElementById('btnWaShare').href='https://wa.me/39'+tel+'?text='+encodeURIComponent(shareText);
+          var shareText='Copia foglio visita certificato ('+(res.tokenRif||'')+'): '+pdfFinal+' — Immobiliare Giancani';
+          document.getElementById('btnWaShare').href=res.waShareUrl || ('https://wa.me/'+(tel.startsWith('39')?tel:('39'+tel))+'?text='+encodeURIComponent(shareText));
+          var metaEl=document.getElementById('successAuditMeta');
+          if(metaEl){
+            metaEl.innerHTML='<strong>Ref:</strong> '+(res.tokenRif||'-')+'<br><strong>OTP:</strong> '+(res.otpAudit||'-')+'<br><strong>SHA-256 PDF:</strong> '+(res.pdfSha256||'-')+(res.emailCopiaInviate?('<br>📧 Copia PDF inviata via Email ('+res.emailCopiaInviate+')'):'');
+          }
           document.getElementById('success-panel').classList.add('success-active');
         } else {
           alert('Errore: '+(res?(res.messaggio||res.errore):'Risposta nulla')+'\nImmobiliare Giancani');
@@ -1209,6 +1417,8 @@ function processaFotoDocumento(input, id) {
                 setTimeout(function(){ statusEl.style.display='none'; }, 3000);
               }
             } else {
+              var cardFallback = document.getElementById((res && res.idCardHtml) || id);
+              if (cardFallback && res && res.fileId) cardFallback.setAttribute('data-doc-id', res.fileId);
               statusEl.style.display = 'block';
               statusEl.innerHTML = '<i class="fa-solid fa-triangle-exclamation" style="color:var(--accent);"></i> Archiviato su Drive, compila i dati mancanti.';
               setTimeout(function(){ statusEl.style.display='none'; }, 3000);
@@ -1302,6 +1512,7 @@ function autocompilaCampiCliente(datiCliente) {
   if (datiCliente.luogoNascita) card.querySelector('.cli-luogo').value = datiCliente.luogoNascita;
   if (datiCliente.sesso)        card.querySelector('.cli-sesso').value = datiCliente.sesso;
   if (datiCliente.residenza)    card.querySelector('.cli-residenza').value = datiCliente.residenza;
+  if (datiCliente.email && card.querySelector('.cli-email')) card.querySelector('.cli-email').value = datiCliente.email;
   if (datiCliente.telefono)     impostaTelefonoCard(card, datiCliente.telefono);
   
   if (datiCliente.cf) {
@@ -1309,11 +1520,14 @@ function autocompilaCampiCliente(datiCliente) {
     card.querySelector('.cli-cf').style.borderColor = "var(--success)";
   }
   
-  // Forza l'attivazione visiva dello stato se ha già un telefono associato storicamente
-  if (datiCliente.telefono && datiCliente.nome) {
-    card.setAttribute('data-otp-verified', 'true');
-    document.getElementById('otpStatus_' + cardAttivaPerRubrica).classList.add('show');
-  }
+  // Sicurezza legale: resetta verifica OTP finché non viene inviato e validato l'OTP reale sul posto
+  card.setAttribute('data-otp-verified', 'false');
+  card.setAttribute('data-otp-sent-at', '');
+  card.setAttribute('data-otp-verified-at', '');
+  card.setAttribute('data-otp-channel', '');
+  card.setAttribute('data-otp-token', '');
+  var stEl = document.getElementById('otpStatus_' + cardAttivaPerRubrica);
+  if (stEl) stEl.classList.remove('show');
 
   chiudiScelta();
 }

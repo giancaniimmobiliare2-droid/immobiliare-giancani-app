@@ -5,8 +5,93 @@
 
 const STORAGE_FOGLI_VISITA = 'giancani_fogli_visita_v1';
 const STORAGE_AGENDA_GIORNO = 'giancani_agenda_giorno_v1';
-const GAS_VISITA_URL =
+export const GAS_VISITA_URL =
   'https://script.google.com/macros/s/AKfycbwEeH82YCSoOc-KRZx6pSQa_k3Kb5i252_Ajljlo20IOBinGiqA1E0ZE_2gKljHpLu3/exec';
+
+const pendingSmsCallbacks = {};
+
+if (typeof window !== 'undefined') {
+  window.__onNativeSmsResult = (cbId, ok, detail) => {
+    const fn = pendingSmsCallbacks[cbId];
+    if (fn) {
+      delete pendingSmsCallbacks[cbId];
+      fn({ ok: !!ok, detail: String(detail || '') });
+    }
+  };
+  window.giancaniSendSmsNative = (phone, text) =>
+    new Promise((resolve) => {
+      const nb = window.GiancaniNative;
+      if (!nb || typeof nb.sendOtpSms !== 'function') {
+        resolve({ ok: false, detail: 'NO_BRIDGE' });
+        return;
+      }
+      const cbId = 'sms_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6);
+      const timer = setTimeout(() => {
+        if (pendingSmsCallbacks[cbId]) {
+          delete pendingSmsCallbacks[cbId];
+          resolve({ ok: true, detail: 'DISPATCHED_TIMEOUT' });
+        }
+      }, 15000);
+      pendingSmsCallbacks[cbId] = (res) => {
+        clearTimeout(timer);
+        resolve(res);
+      };
+      nb.sendOtpSms(cbId, String(phone || ''), String(text || ''));
+    });
+  window.giancaniOpenSmsComposer = (phone, text) => {
+    const nb = window.GiancaniNative;
+    if (nb && typeof nb.openSmsComposer === 'function') {
+      nb.openSmsComposer(String(phone || ''), String(text || ''));
+      return true;
+    }
+    return false;
+  };
+}
+
+export async function callGasVisitaRpc(fn, args = []) {
+  const resp = await fetch(GAS_VISITA_URL, {
+    method: 'POST',
+    headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+    body: JSON.stringify({ action: 'fv_rpc', fn, args })
+  });
+  if (!resp.ok) {
+    throw new Error('HTTP ' + resp.status);
+  }
+  const data = await resp.json();
+  if (!data || data.ok === false) {
+    throw new Error((data && (data.error || data.messaggio)) || 'Errore Apps Script');
+  }
+  return data.result;
+}
+
+if (typeof window !== 'undefined') {
+  window.giancaniCallVisitaRpc = callGasVisitaRpc;
+}
+
+function createGasScriptRunProxy(onSuccess, onFailure) {
+  return new Proxy(
+    {},
+    {
+      get(_, prop) {
+        if (prop === 'withSuccessHandler') {
+          return (fn) => createGasScriptRunProxy(fn, onFailure);
+        }
+        if (prop === 'withFailureHandler') {
+          return (fn) => createGasScriptRunProxy(onSuccess, fn);
+        }
+        return (...args) => {
+          callGasVisitaRpc(String(prop), args)
+            .then((res) => {
+              if (typeof onSuccess === 'function') onSuccess(res);
+            })
+            .catch((err) => {
+              if (typeof onFailure === 'function') onFailure(err);
+            });
+        };
+      }
+    }
+  );
+}
 
 export const MODULI_PER_SETTORE = {
   venditori: [
@@ -121,19 +206,18 @@ export function apriDocumentoSettore(filePath, titolo) {
   iframe.onload = () => {
     try {
       const win = iframe.contentWindow;
-      if (win && !win.google) {
+      if (win) {
         win.google = {
           script: {
-            run: new Proxy(
-              {},
-              {
-                get() {
-                  return () => {};
-                }
-              }
-            )
+            run: createGasScriptRunProxy()
           }
         };
+        if (window.GiancaniNative && !win.GiancaniNative) {
+          win.GiancaniNative = window.GiancaniNative;
+        }
+        if (typeof win.inizializzaPagina === 'function' && win.__fvInitialized !== true) {
+          win.__fvInitialized = true;
+        }
       }
     } catch (_) {
       // Cross-origin guard
@@ -264,6 +348,171 @@ export function initFoglioVisitaWidget() {
     });
   }
 
+  let fvOtpState = {
+    verified: false,
+    sentAt: '',
+    verifiedAt: '',
+    channel: '',
+    token: '',
+    pollTimer: null
+  };
+
+  const otpStatusEl = document.getElementById('fvOtpStatus');
+  const setFvOtpUi = (msg, color = '#b45309') => {
+    if (otpStatusEl) {
+      otpStatusEl.textContent = msg;
+      otpStatusEl.style.color = color;
+    }
+  };
+  const stopFvPolling = () => {
+    if (fvOtpState.pollTimer) {
+      clearInterval(fvOtpState.pollTimer);
+      fvOtpState.pollTimer = null;
+    }
+  };
+  const resetFvOtpState = () => {
+    stopFvPolling();
+    fvOtpState = { verified: false, sentAt: '', verifiedAt: '', channel: '', token: '', pollTimer: null };
+    setFvOtpUi('⏳ In attesa di invio OTP al cliente', '#b45309');
+  };
+
+  const applyFvVerified = (sentAt, verifiedAt, canale, token) => {
+    stopFvPolling();
+    fvOtpState.verified = true;
+    fvOtpState.sentAt = sentAt || fvOtpState.sentAt || '';
+    fvOtpState.verifiedAt = verifiedAt || '';
+    fvOtpState.channel = canale || fvOtpState.channel || 'OTP';
+    fvOtpState.token = token || fvOtpState.token || '';
+    setFvOtpUi(
+      `✅ OTP VERIFICATO (${fvOtpState.channel}) • Invio: ${fvOtpState.sentAt || '-'} • Conf: ${fvOtpState.verifiedAt || '-'}`,
+      '#059669'
+    );
+  };
+
+  const checkFvRemoteOtpStatus = async (silent = false) => {
+    const tel = document.getElementById('fvTelefono')?.value.trim();
+    if (!tel && !fvOtpState.token) {
+      if (!silent) alert('Inserisci prima il numero di telefono del cliente. — Immobiliare Giancani');
+      return;
+    }
+    try {
+      const res = await callGasVisitaRpc('controllaStatoOtpVisita', [tel || '', fvOtpState.token || '']);
+      if (res && res.verified) {
+        applyFvVerified(res.sentAt, res.verifiedAt, res.canale, res.token);
+      } else if (!silent) {
+        setFvOtpUi('⏳ Link inviato: in attesa che il cliente confermi sul suo telefono...', '#b45309');
+      }
+    } catch (err) {
+      if (!silent) setFvOtpUi('⚠️ Controllo stato non riuscito: ' + err.message, '#dc2626');
+    }
+  };
+
+  const startFvPolling = () => {
+    stopFvPolling();
+    let tries = 0;
+    fvOtpState.pollTimer = setInterval(() => {
+      tries++;
+      if (tries > 45 || fvOtpState.verified) {
+        stopFvPolling();
+        return;
+      }
+      checkFvRemoteOtpStatus(true);
+    }, 4000);
+  };
+
+  const sendFvOtpChannel = async (canale) => {
+    const nome = document.getElementById('fvNome')?.value.trim() || 'Cliente';
+    const telefono = document.getElementById('fvTelefono')?.value.trim();
+    const email = document.getElementById('fvEmail')?.value.trim() || '';
+    if (!telefono) {
+      alert('Inserisci il numero di telefono del cliente prima di inviare l’OTP. — Immobiliare Giancani');
+      return;
+    }
+    if (canale === 'EMAIL' && (!email || !email.includes('@'))) {
+      alert('Inserisci un indirizzo Email valido del cliente per inviare l’OTP via Email. — Immobiliare Giancani');
+      return;
+    }
+
+    setFvOtpUi(`⏳ Generazione OTP server (${canale})...`, '#2563eb');
+    try {
+      const res = await callGasVisitaRpc('preparaOtpVisitaCertificato', [{ telefono, nome, email, canale }]);
+      if (!res || !res.successo) {
+        setFvOtpUi('❌ Errore generazione OTP: ' + ((res && res.messaggio) || 'risposta vuota'), '#dc2626');
+        return;
+      }
+      fvOtpState.verified = false;
+      fvOtpState.sentAt = res.sentAt || '';
+      fvOtpState.verifiedAt = '';
+      fvOtpState.channel = canale;
+      fvOtpState.token = res.token || '';
+
+      if (canale === 'SMS_SIM') {
+        const smsRes = await window.giancaniSendSmsNative(res.telefono, res.smsText);
+        if (smsRes.ok) {
+          setFvOtpUi(`📱 SMS inviato dalla tua SIM alle ${res.sentAt}. Attendi che il cliente detti il codice o confermi il link.${res.emailSent ? ' (Copia inviata anche via Email)' : ''}`, '#2563eb');
+          startFvPolling();
+        } else if (smsRes.detail === 'NEED_PERMISSION') {
+          setFvOtpUi('⚠️ Concedi il permesso SMS ad Android e riprova, oppure usa il compositore SMS.', '#b45309');
+          window.giancaniOpenSmsComposer(res.telefono, res.smsText);
+          startFvPolling();
+        } else {
+          if (!window.giancaniOpenSmsComposer(res.telefono, res.smsText) && res.smsUri) {
+            window.open(res.smsUri, '_blank');
+          }
+          setFvOtpUi(`📱 Compositore SMS aperto alle ${res.sentAt}. Invia l'SMS al cliente e inserisci il codice o controlla il link.`, '#2563eb');
+          startFvPolling();
+        }
+      } else if (canale === 'WHATSAPP_LINK') {
+        if (res.waUrl) window.open(res.waUrl, '_blank');
+        setFvOtpUi(`💬 WhatsApp aperto (invio server ${res.sentAt}). Il sistema rileverà automaticamente il tap del cliente sul link!`, '#2563eb');
+        startFvPolling();
+      } else if (canale === 'EMAIL') {
+        if (res.emailSent) {
+          setFvOtpUi(`📧 OTP inviato via Email a ${email} alle ${res.sentAt}. Controllo conferma automatico attivo.`, '#2563eb');
+          startFvPolling();
+        } else {
+          setFvOtpUi('❌ Invio Email non riuscito: ' + (res.emailErrore || 'verifica Email'), '#dc2626');
+        }
+      } else if (canale === 'TELEGRAM') {
+        if (res.tgUrl) {
+          window.open(res.tgUrl, '_blank');
+          setFvOtpUi(`✈️ Link Bot Telegram pronto (invio ${res.sentAt}). Appena il cliente avvia il bot, si verifica automaticamente!`, '#2563eb');
+          startFvPolling();
+        } else {
+          setFvOtpUi('⚠️ Username Bot Telegram non disponibile. Usa SMS SIM, WhatsApp o Email.', '#b45309');
+        }
+      }
+    } catch (err) {
+      setFvOtpUi('❌ Errore connessione server OTP: ' + err.message, '#dc2626');
+    }
+  };
+
+  document.getElementById('btnFvOtpSms')?.addEventListener('click', () => sendFvOtpChannel('SMS_SIM'));
+  document.getElementById('btnFvOtpWa')?.addEventListener('click', () => sendFvOtpChannel('WHATSAPP_LINK'));
+  document.getElementById('btnFvOtpEmail')?.addEventListener('click', () => sendFvOtpChannel('EMAIL'));
+  document.getElementById('btnFvOtpTg')?.addEventListener('click', () => sendFvOtpChannel('TELEGRAM'));
+  document.getElementById('btnFvOtpPoll')?.addEventListener('click', () => checkFvRemoteOtpStatus(false));
+
+  document.getElementById('btnFvOtpVerify')?.addEventListener('click', async () => {
+    const tel = document.getElementById('fvTelefono')?.value.trim();
+    const code = document.getElementById('fvOtpCode')?.value.trim();
+    if (!tel || !code) {
+      alert('Inserisci Telefono e Codice OTP ricevuto dal cliente. — Immobiliare Giancani');
+      return;
+    }
+    setFvOtpUi('⏳ Verifica codice OTP sul server...', '#2563eb');
+    try {
+      const res = await callGasVisitaRpc('verificaOTPFoglioVisita', [tel, code, fvOtpState.channel || 'SMS_SIM']);
+      if (res && res.successo) {
+        applyFvVerified(res.sentAt, res.verifiedAt, res.canale, res.riferimento);
+      } else {
+        setFvOtpUi('❌ ' + ((res && res.messaggio) || 'Codice OTP non valido.'), '#dc2626');
+      }
+    } catch (err) {
+      setFvOtpUi('❌ Errore verifica server: ' + err.message, '#dc2626');
+    }
+  });
+
   const caricaLista = () => {
     if (!listEl) return;
     let items = [];
@@ -288,9 +537,12 @@ export function initFoglioVisitaWidget() {
         <div class="fv-saved-body">
           🏠 ${escapeHtml(v.immobile)}<br>
           📞 ${escapeHtml(v.telefono)} ${v.cf ? `• CF: ${escapeHtml(v.cf)}` : ''}
+          ${v.otpVerified ? ` • <span style="color:#059669;font-weight:700;">🔐 OTP OK (${escapeHtml(v.otpChannel || 'OTP')} ${escapeHtml(v.otpVerifiedAt || '')})</span>` : ' • <span style="color:#b45309;">⚠️ Senza OTP</span>'}
           ${v.firmato ? ' • <span class="badge-signed">✍️ Firmato</span>' : ''}
+          ${v.tokenRif ? `<br><small style="color:#475569;">Ref: ${escapeHtml(v.tokenRif)} ${v.pdfSha256 ? `• SHA-256: ${escapeHtml(String(v.pdfSha256).slice(0, 14))}…` : ''}</small>` : ''}
         </div>
         <div class="fv-saved-actions">
+          ${v.urlPdf ? `<a class="btn-mini" href="${escapeHtml(v.urlPdf)}" target="_blank" style="text-decoration:none;">📄 Apri PDF</a>` : ''}
           <button type="button" class="btn-mini btn-wa-fv" data-idx="${idx}">💬 Invia Riepilogo WhatsApp</button>
           <button type="button" class="btn-mini btn-del-fv" data-idx="${idx}">🗑️</button>
         </div>
@@ -304,6 +556,9 @@ export function initFoglioVisitaWidget() {
         if (!v) return;
         const msg =
           `Gentile ${v.nome}, confermiamo il Foglio Visita del ${v.data} alle ${v.ora} per l'immobile: ${v.immobile}.\n` +
+          (v.urlPdf ? `📄 PDF Certificato: ${v.urlPdf}\n` : '') +
+          (v.otpVerified ? `🔐 OTP (${v.otpChannel || 'OTP'}): ${v.otpVerifiedAt || ''}\n` : '') +
+          (v.pdfSha256 ? `🛡️ SHA-256: ${String(v.pdfSha256).slice(0, 16)}...\n` : '') +
           (v.note ? `Note: ${v.note}\n` : '') +
           `— Immobiliare Giancani`;
         const tel = String(v.telefono || '').replace(/\D/g, '');
@@ -327,6 +582,7 @@ export function initFoglioVisitaWidget() {
     e.preventDefault();
     const nome = document.getElementById('fvNome')?.value.trim();
     const telefono = document.getElementById('fvTelefono')?.value.trim();
+    const email = document.getElementById('fvEmail')?.value.trim();
     const cf = document.getElementById('fvCf')?.value.trim().toUpperCase();
     const immobile = normalizzaMetriQuadri(document.getElementById('fvImmobile')?.value.trim());
     const data = document.getElementById('fvData')?.value;
@@ -334,22 +590,63 @@ export function initFoglioVisitaWidget() {
     const note = normalizzaMetriQuadri(document.getElementById('fvNote')?.value.trim());
 
     if (!nome || !immobile) {
-      alert('Inserisci almeno Nome Visitatore e Immobile.');
+      alert('Inserisci almeno Nome Visitatore e Immobile. — Immobiliare Giancani');
       return;
     }
+    if (telefono && !fvOtpState.verified) {
+      const okProceed = confirm('⚠️ L’OTP di questo cliente non è ancora stato verificato. Vuoi generare comunque il PDF segnalato come "NON VERIFICATO VIA OTP"?');
+      if (!okProceed) return;
+    }
+
+    const submitBtn = form.querySelector('button[type="submit"]');
+    if (submitBtn) {
+      submitBtn.disabled = true;
+      submitBtn.textContent = '⏳ Generazione PDF & SHA-256...';
+    }
+
+    let gpsCoord = '';
+    try {
+      if (navigator.geolocation) {
+        gpsCoord = await new Promise((resolve) => {
+          navigator.geolocation.getCurrentPosition(
+            (p) => resolve(`${p.coords.latitude.toFixed(5)}, ${p.coords.longitude.toFixed(5)}`),
+            () => resolve(''),
+            { timeout: 3000 }
+          );
+        });
+      }
+    } catch (_) {}
 
     const record = {
       id: Date.now(),
       nome,
       telefono,
+      email,
       cf,
       immobile,
       data,
       ora,
       note,
+      gpsCoordinata: gpsCoord,
+      otpVerified: fvOtpState.verified,
+      otpSentAt: fvOtpState.sentAt,
+      otpVerifiedAt: fvOtpState.verifiedAt,
+      otpChannel: fvOtpState.channel,
+      otpToken: fvOtpState.token,
       firmato: hasSigned,
       firmaDataUrl: hasSigned && canvas ? canvas.toDataURL('image/png') : ''
     };
+
+    try {
+      const resServer = await callGasVisitaRpc('salvaFoglioVisitaRapido', [record]);
+      if (resServer && resServer.successo) {
+        record.urlPdf = resServer.urlPdfCliente || resServer.urlPdf || '';
+        record.tokenRif = resServer.tokenRif || '';
+        record.pdfSha256 = resServer.pdfSha256 || '';
+      }
+    } catch (errSrv) {
+      console.warn('Sync server salvaFoglioVisitaRapido:', errSrv);
+    }
 
     let items = [];
     try {
@@ -360,24 +657,23 @@ export function initFoglioVisitaWidget() {
     items.unshift(record);
     localStorage.setItem(STORAGE_FOGLI_VISITA, JSON.stringify(items.slice(0, 50)));
 
-    // Sincronizzazione leggera verso Google Apps Script
-    try {
-      fetch(GAS_VISITA_URL, {
-        method: 'POST',
-        mode: 'no-cors',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ action: 'salvaFoglioVisitaRapido', ...record })
-      }).catch(() => {});
-    } catch (_) {}
-
+    if (submitBtn) {
+      submitBtn.disabled = false;
+      submitBtn.textContent = '💾 Salva Foglio Visita';
+    }
     form.reset();
     if (dateInput) dateInput.value = new Date().toISOString().slice(0, 10);
     if (canvas) {
       canvas.getContext('2d').clearRect(0, 0, canvas.width, canvas.height);
       hasSigned = false;
     }
+    resetFvOtpState();
     caricaLista();
-    alert('✅ Foglio Visita salvato! — Immobiliare Giancani');
+    alert(
+      record.urlPdf
+        ? `✅ Foglio Visita PDF generato!\nRef: ${record.tokenRif || '-'}\nSHA-256: ${String(record.pdfSha256 || '').slice(0, 16)}...\n— Immobiliare Giancani`
+        : '✅ Foglio Visita salvato sul dispositivo (offline sync non riuscito). — Immobiliare Giancani'
+    );
   });
 
   caricaLista();

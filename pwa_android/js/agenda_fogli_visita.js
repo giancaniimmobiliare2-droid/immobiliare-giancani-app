@@ -168,6 +168,67 @@ function normalizzaMetriQuadri(testo) {
     .replace(/\b(\d+)\s*(mq\.?|m²|m2|MQ)\b/gi, '$1 metri quadri');
 }
 
+const BELFIORE_COMUNI_LOCAL = {
+  FAVARA: 'D514', AGRIGENTO: 'A089', 'SAN LEONE': 'A089', ARAGONA: 'A351',
+  CANICATTI: 'B602', PALERMO: 'G273', SCIACCA: 'I533', SICULIANA: 'I723',
+  'PORTO EMPEDOCLE': 'F299', RAVANUSA: 'H194', 'CAMPOBELLO DI LICATA': 'B520',
+  LICATA: 'E573', 'PALMA DI MONTECHIARO': 'G282', NARO: 'F845', RACALMUTO: 'H148',
+  GROTTE: 'E209', RAFFADALI: 'H159', REALMONTE: 'H205', RIBERA: 'H269',
+  MENFI: 'F126', CASTELTERMINI: 'C275', 'JOPPOLO GIANCAXIO': 'E390',
+  'SANTA ELISABETTA': 'I185', COMITINI: 'C928', 'CATTOLICA ERACLEA': 'C356',
+  CATANIA: 'C351', MESSINA: 'F158', TRAPANI: 'L331', CALTANISSETTA: 'B429',
+  ENNA: 'C342', RAGUSA: 'H163', SIRACUSA: 'I754',
+  ROMA: 'H501', MILANO: 'F205', TORINO: 'L219', NAPOLI: 'F839', BOLOGNA: 'A944'
+};
+
+function _cfLettere(str, isNome) {
+  let norm = String(str || '').toUpperCase();
+  if (norm.normalize) norm = norm.normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+  const clean = norm.replace(/[^A-Z]/g, '');
+  const cons = clean.replace(/[AEIOU]/g, '');
+  const voc = clean.replace(/[^AEIOU]/g, '');
+  if (isNome && cons.length >= 4) return cons[0] + cons[2] + cons[3];
+  return (cons + voc + 'XXX').substring(0, 3);
+}
+
+function _calcolaCodiceFiscaleRapido(nomeCompleto, dataRaw, sesso, belfiore) {
+  const parti = String(nomeCompleto || '').trim().toUpperCase().split(/\s+/).filter(Boolean);
+  if (!parti.length) return '';
+  const cognome = parti[0];
+  const nome = parti.slice(1).join(' ') || cognome;
+  const s = String(dataRaw || '').trim().replace(/[-.]/g, '/');
+  const mIso = s.match(/^(\d{4})\/(\d{2})\/(\d{2})$/);
+  const normData = mIso ? `${mIso[3]}/${mIso[2]}/${mIso[1]}` : s;
+  const p = normData.split('/');
+  if (p.length !== 3) return '';
+  const g = parseInt(p[0], 10);
+  const m = parseInt(p[1], 10);
+  const a = p[2];
+  if (!g || m < 1 || m > 12 || a.length !== 4) return '';
+  const mesi = ['A', 'B', 'C', 'D', 'E', 'H', 'L', 'M', 'P', 'R', 'S', 'T'];
+  const gg = (String(sesso || 'M').toUpperCase() === 'F' ? g + 40 : g);
+  const parz = _cfLettere(cognome, false) + _cfLettere(nome, true) + a.slice(-2) + mesi[m - 1] + String(gg).padStart(2, '0') + belfiore;
+  const disp = { '0':1,'1':0,'2':5,'3':7,'4':9,'5':13,'6':15,'7':17,'8':19,'9':21,A:1,B:0,C:5,D:7,E:9,F:13,G:15,H:17,I:19,J:21,K:2,L:4,M:18,N:20,O:11,P:3,Q:6,R:8,S:12,T:14,U:16,V:10,W:22,X:25,Y:24,Z:23 };
+  const pari = { '0':0,'1':1,'2':2,'3':3,'4':4,'5':5,'6':6,'7':7,'8':8,'9':9,A:0,B:1,C:2,D:3,E:4,F:5,G:6,H:7,I:8,J:9,K:10,L:11,M:12,N:13,O:14,P:15,Q:16,R:17,S:18,T:19,U:20,V:21,W:22,X:23,Y:24,Z:25 };
+  let sum = 0;
+  for (let i = 0; i < 15; i++) sum += ((i + 1) % 2 === 0 ? pari[parz[i]] : disp[parz[i]]);
+  return parz + 'ABCDEFGHIJKLMNOPQRSTUVWXYZ'[sum % 26];
+}
+
+function _suddividiResidenzaTesto(raw) {
+  const txt = String(raw || '').trim().toUpperCase();
+  if (!txt) return { via: '', num: '', luogo: '' };
+  const m = txt.match(/^(.*?(?:VIA|VIALE|PIAZZA|CORSO|LARGO|VICOLO|CONTRADA|C\.DA|STRADA)\s+[^\d,;]+?)[\s,]*(?:N\.?\s*)?(\d+[A-Z\/]*)\b[\s,\-]*(.*)$/i);
+  if (m) {
+    return { via: m[1].trim(), num: m[2].trim(), luogo: (m[3] || '').trim() };
+  }
+  const mNum = txt.match(/^([^,\d]+?)\s+(\d+[A-Z\/]*)(?:\s*[,\-]\s*(.*))?$/i);
+  if (mNum) {
+    return { via: mNum[1].trim(), num: mNum[2].trim(), luogo: (mNum[3] || '').trim() };
+  }
+  return { via: txt, num: '', luogo: '' };
+}
+
 export function renderGrigliaModuliSettore(settore, containerId) {
   const el = document.getElementById(containerId);
   if (!el) return;
@@ -290,6 +351,138 @@ export function initFoglioVisitaWidget() {
   const listEl = document.getElementById('fvSavedList');
   const dateInput = document.getElementById('fvData');
   const timeInput = document.getElementById('fvOra');
+  const cfInput = document.getElementById('fvCf');
+  const scanStatusEl = document.getElementById('fvDocScanStatus');
+  const belfioreCache = { ...BELFIORE_COMUNI_LOCAL };
+  const belfiorePending = {};
+  let cfEditedManually = false;
+  let ocrBelfioreHint = '';
+
+  const triggerAutoCfRapido = async (silent = true) => {
+    const nome = document.getElementById('fvNome')?.value.trim() || '';
+    const dataNascita = document.getElementById('fvDataNascita')?.value.trim() || '';
+    const luogo = document.getElementById('fvLuogoNascita')?.value.trim().toUpperCase() || '';
+    const sesso = document.getElementById('fvSesso')?.value || 'M';
+    if (!nome || !dataNascita || !luogo) {
+      if (!silent) alert('Inserisci prima Cognome e Nome, Data di Nascita (GG/MM/AAAA) e Luogo di Nascita. — Immobiliare Giancani');
+      return;
+    }
+    const parti = nome.split(/\s+/).filter(Boolean);
+    if (parti.length < 2 && silent) return;
+    const luogoClean = luogo.replace(/\s*[\(\[][^)\]]*[\)\]]\s*/g, '').replace(/\s+/g, ' ').trim();
+    const luogoAscii = luogoClean.normalize ? luogoClean.normalize('NFD').replace(/[\u0300-\u036f]/g, '') : luogoClean;
+    let bel = belfioreCache[luogoAscii] || belfioreCache[luogoClean] || (/^[A-Z]\d{3}$/.test(ocrBelfioreHint) ? ocrBelfioreHint : '');
+    if (!bel && luogoAscii.length >= 3 && !belfiorePending[luogoAscii]) {
+      belfiorePending[luogoAscii] = true;
+      try {
+        const resBel = await callGasVisitaRpc('ottieniCodiceBelfioreComune', [luogoClean]);
+        if (resBel && resBel.successo && /^[A-Z]\d{3}$/.test(String(resBel.belfiore || '').toUpperCase())) {
+          bel = String(resBel.belfiore).toUpperCase();
+          belfioreCache[luogoAscii] = bel;
+        }
+      } catch (_) {}
+      delete belfiorePending[luogoAscii];
+    }
+    if (!bel) {
+      if (!silent) alert('Comune non trovato in automatico: controlla il Luogo di Nascita o inserisci il CF manualmente. — Immobiliare Giancani');
+      return;
+    }
+    const cfCalc = _calcolaCodiceFiscaleRapido(nome, dataNascita, sesso, bel);
+    if (cfCalc && cfInput) {
+      cfInput.value = cfCalc;
+      cfEditedManually = false;
+      cfInput.style.borderColor = '#10b981';
+    }
+  };
+
+  let cfTimer = null;
+  ['fvNome', 'fvDataNascita', 'fvLuogoNascita', 'fvSesso'].forEach((idEl) => {
+    const el = document.getElementById(idEl);
+    el?.addEventListener('input', () => {
+      if (idEl === 'fvLuogoNascita') ocrBelfioreHint = '';
+      if (cfEditedManually) return;
+      clearTimeout(cfTimer);
+      cfTimer = setTimeout(() => triggerAutoCfRapido(true), 350);
+    });
+    el?.addEventListener('change', () => {
+      if (idEl === 'fvLuogoNascita') ocrBelfioreHint = '';
+      if (cfEditedManually) return;
+      triggerAutoCfRapido(true);
+    });
+  });
+  cfInput?.addEventListener('input', () => {
+    cfEditedManually = !!cfInput.value.trim();
+  });
+  document.getElementById('btnFvCalcCf')?.addEventListener('click', () => triggerAutoCfRapido(false));
+
+  const gestisciFotoDocumentoRapido = (inputEl) => {
+    const file = inputEl?.files && inputEl.files[0];
+    if (!file) return;
+    if (scanStatusEl) {
+      scanStatusEl.style.display = 'block';
+      scanStatusEl.textContent = '⏳ DarIA Scanner — Lettura OCR documento in corso...';
+      scanStatusEl.style.color = '#1d4ed8';
+    }
+    const reader = new FileReader();
+    reader.onload = (ev) => {
+      const img = new Image();
+      img.onload = async () => {
+        try {
+          const maxW = 1200;
+          let w = img.width;
+          let h = img.height;
+          if (w > maxW) {
+            h = Math.round((h * maxW) / w);
+            w = maxW;
+          }
+          const cTmp = document.createElement('canvas');
+          cTmp.width = w;
+          cTmp.height = h;
+          cTmp.getContext('2d').drawImage(img, 0, 0, w, h);
+          const b64 = cTmp.toDataURL('image/jpeg', 0.75);
+          const res = await callGasVisitaRpc('processaFotoCartaIdentita', [b64, 'fv_quick', file.name || 'documento.jpg']);
+          if (res && res.successo && res.ocrSuccesso) {
+            if (res.nome && document.getElementById('fvNome')) document.getElementById('fvNome').value = res.nome;
+            if (res.dataNascita && document.getElementById('fvDataNascita')) document.getElementById('fvDataNascita').value = res.dataNascita;
+            if (res.luogoNascita && document.getElementById('fvLuogoNascita')) document.getElementById('fvLuogoNascita').value = res.luogoNascita;
+            if (res.sesso && document.getElementById('fvSesso')) document.getElementById('fvSesso').value = res.sesso;
+            ocrBelfioreHint = String(res.belfiore || '').toUpperCase().trim();
+            if (res.residenza) {
+              const splitRes = _suddividiResidenzaTesto(res.residenza);
+              if (document.getElementById('fvResidenzaVia')) document.getElementById('fvResidenzaVia').value = splitRes.via;
+              if (document.getElementById('fvResidenzaNum')) document.getElementById('fvResidenzaNum').value = splitRes.num;
+              if (document.getElementById('fvResidenzaLuogo') && splitRes.luogo) document.getElementById('fvResidenzaLuogo').value = splitRes.luogo;
+            }
+            cfEditedManually = false;
+            const cfPulito = String(res.cf || '').toUpperCase().replace(/[^A-Z0-9]/g, '');
+            if (cfPulito.length === 16 && cfInput) {
+              cfInput.value = cfPulito;
+              cfInput.style.borderColor = '#10b981';
+            } else {
+              if (cfInput) cfInput.value = '';
+              await triggerAutoCfRapido(true);
+            }
+            if (scanStatusEl) {
+              scanStatusEl.textContent = '✅ Documento archiviato su Drive e campi compilati! Controlla il CF.';
+              scanStatusEl.style.color = '#059669';
+            }
+          } else if (scanStatusEl) {
+            scanStatusEl.textContent = '⚠️ Documento salvato su Drive: completa manualmente eventuali campi mancanti.';
+            scanStatusEl.style.color = '#b45309';
+          }
+        } catch (errOcr) {
+          if (scanStatusEl) {
+            scanStatusEl.textContent = '❌ Errore lettura documento: ' + errOcr.message;
+            scanStatusEl.style.color = '#dc2626';
+          }
+        }
+      };
+      img.src = ev.target.result;
+    };
+    reader.readAsDataURL(file);
+  };
+  document.getElementById('fvDocCamera')?.addEventListener('change', (e) => gestisciFotoDocumentoRapido(e.target));
+  document.getElementById('fvDocGallery')?.addEventListener('change', (e) => gestisciFotoDocumentoRapido(e.target));
 
   if (dateInput && !dateInput.value) {
     dateInput.value = new Date().toISOString().slice(0, 10);
@@ -525,6 +718,8 @@ export function initFoglioVisitaWidget() {
           <span>${escapeHtml(v.data)} ${escapeHtml(v.ora)}</span>
         </div>
         <div class="fv-saved-body">
+          ${v.dataNascita || v.luogoNascita ? `🎂 Nato il ${escapeHtml(v.dataNascita || '-')} a ${escapeHtml(v.luogoNascita || '-')} (${escapeHtml(v.sesso || 'M')})<br>` : ''}
+          ${v.residenza ? `📍 Residenza: ${escapeHtml(v.residenza)}<br>` : ''}
           🏠 ${escapeHtml(v.immobile)}<br>
           📞 ${escapeHtml(v.telefono)} ${v.cf ? `• CF: ${escapeHtml(v.cf)}` : ''}
           ${v.otpVerified ? ` • <span style="color:#059669;font-weight:700;">🔐 OTP OK (${escapeHtml(v.otpChannel || 'OTP')} ${escapeHtml(v.otpVerifiedAt || '')})</span>` : ' • <span style="color:#b45309;">⚠️ Senza OTP</span>'}
@@ -532,7 +727,8 @@ export function initFoglioVisitaWidget() {
           ${v.tokenRif ? `<br><small style="color:#475569;">Ref: ${escapeHtml(v.tokenRif)} ${v.pdfSha256 ? `• SHA-256: ${escapeHtml(String(v.pdfSha256).slice(0, 14))}…` : ''}</small>` : ''}
         </div>
         <div class="fv-saved-actions">
-          ${v.urlPdf ? `<a class="btn-mini" href="${escapeHtml(v.urlPdf)}" target="_blank" style="text-decoration:none;">📄 Apri PDF</a>` : ''}
+          ${v.urlPdf ? `<a class="btn-mini" href="${escapeHtml(v.urlPdf)}" target="_blank" style="text-decoration:none;">⬇️ Scarica PDF</a>` : ''}
+          ${v.urlPdfView ? `<a class="btn-mini" href="${escapeHtml(v.urlPdfView)}" target="_blank" style="text-decoration:none;">👁️ Drive</a>` : ''}
           <button type="button" class="btn-mini btn-wa-fv" data-idx="${idx}">💬 Invia Riepilogo WhatsApp</button>
           <button type="button" class="btn-mini btn-del-fv" data-idx="${idx}">🗑️</button>
         </div>
@@ -571,6 +767,14 @@ export function initFoglioVisitaWidget() {
   form?.addEventListener('submit', async (e) => {
     e.preventDefault();
     const nome = document.getElementById('fvNome')?.value.trim();
+    const dataNascita = document.getElementById('fvDataNascita')?.value.trim() || '';
+    const luogoNascita = document.getElementById('fvLuogoNascita')?.value.trim() || '';
+    const sesso = document.getElementById('fvSesso')?.value || 'M';
+    const resVia = document.getElementById('fvResidenzaVia')?.value.trim() || '';
+    const resNum = document.getElementById('fvResidenzaNum')?.value.trim() || '';
+    const resLuogo = document.getElementById('fvResidenzaLuogo')?.value.trim() || '';
+    const indirizzoParte = [resVia, resNum ? ('n. ' + resNum) : ''].filter(Boolean).join(' ');
+    const residenza = [indirizzoParte, resLuogo].filter(Boolean).join(', ');
     const telefono = document.getElementById('fvTelefono')?.value.trim();
     const email = document.getElementById('fvEmail')?.value.trim();
     const cf = document.getElementById('fvCf')?.value.trim().toUpperCase();
@@ -610,6 +814,10 @@ export function initFoglioVisitaWidget() {
     const record = {
       id: Date.now(),
       nome,
+      dataNascita,
+      luogoNascita,
+      sesso,
+      residenza,
       telefono,
       email,
       cf,
@@ -630,9 +838,13 @@ export function initFoglioVisitaWidget() {
     try {
       const resServer = await callGasVisitaRpc('salvaFoglioVisitaRapido', [record]);
       if (resServer && resServer.successo) {
-        record.urlPdf = resServer.urlPdfCliente || resServer.urlPdf || '';
+        record.urlPdf = resServer.urlPdf || resServer.urlPdfCliente || '';
+        record.urlPdfView = resServer.urlPdfView || '';
+        record.drivePath = resServer.drivePath || 'Google Drive / 📁 ARCHIVIO_VISITE_GIANCANI';
         record.tokenRif = resServer.tokenRif || '';
         record.pdfSha256 = resServer.pdfSha256 || '';
+        record.emailCopiaInviate = resServer.emailCopiaInviate || 0;
+        record.waShareUrl = resServer.waShareUrl || '';
       }
     } catch (errSrv) {
       console.warn('Sync server salvaFoglioVisitaRapido:', errSrv);
@@ -652,6 +864,9 @@ export function initFoglioVisitaWidget() {
       submitBtn.textContent = '💾 Salva Foglio Visita';
     }
     form.reset();
+    cfEditedManually = false;
+    ocrBelfioreHint = '';
+    if (scanStatusEl) scanStatusEl.style.display = 'none';
     if (dateInput) dateInput.value = new Date().toISOString().slice(0, 10);
     if (canvas) {
       canvas.getContext('2d').clearRect(0, 0, canvas.width, canvas.height);
@@ -659,9 +874,31 @@ export function initFoglioVisitaWidget() {
     }
     resetFvOtpState();
     caricaLista();
+
+    const resBox = document.getElementById('fvResultBox');
+    const resMeta = document.getElementById('fvResultMeta');
+    const resDl = document.getElementById('fvResDownloadLink');
+    const resView = document.getElementById('fvResViewLink');
+    const resWa = document.getElementById('fvResWaBtn');
+    if (record.urlPdf && resBox && resMeta) {
+      resMeta.innerHTML =
+        `<strong>Rif:</strong> ${escapeHtml(record.tokenRif || '-')}<br>` +
+        `<strong>Archivio:</strong> ${escapeHtml(record.drivePath || 'Google Drive / 📁 ARCHIVIO_VISITE_GIANCANI')}<br>` +
+        `<strong>SHA-256:</strong> ${escapeHtml(String(record.pdfSha256 || '').slice(0, 20))}...` +
+        (record.emailCopiaInviate ? `<br>📧 Copia PDF inviata via Email (${record.emailCopiaInviate})` : '');
+      if (resDl) resDl.href = record.urlPdf;
+      if (resView) resView.href = record.urlPdfView || record.urlPdf;
+      if (resWa) {
+        resWa.onclick = () => {
+          if (record.waShareUrl) window.open(record.waShareUrl, '_blank');
+        };
+      }
+      resBox.style.display = 'block';
+      resBox.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    }
     alert(
       record.urlPdf
-        ? `✅ Foglio Visita PDF generato!\nRef: ${record.tokenRif || '-'}\nSHA-256: ${String(record.pdfSha256 || '').slice(0, 16)}...\n— Immobiliare Giancani`
+        ? `✅ Foglio Visita PDF generato e salvato!\nDove scaricarlo:\n1) Pulsante "Scarica PDF" qui sotto o in "Ultimi Fogli Visita Salvati"\n2) Google Drive -> 📁 ARCHIVIO_VISITE_GIANCANI\n3) Email cliente (se inserita) e link su Telegram.\n\nRef: ${record.tokenRif || '-'}\n— Immobiliare Giancani`
         : '✅ Foglio Visita salvato sul dispositivo (offline sync non riuscito). — Immobiliare Giancani'
     );
   });

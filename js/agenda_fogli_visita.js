@@ -747,6 +747,10 @@ export function initFoglioVisitaWidget() {
           (v.pdfSha256 ? `🛡️ SHA-256: ${String(v.pdfSha256).slice(0, 16)}...\n` : '') +
           (v.note ? `Note: ${v.note}\n` : '') +
           `— Immobiliare Giancani`;
+        if (window.GiancaniNative && typeof window.GiancaniNative.openWhatsAppShare === 'function') {
+          window.GiancaniNative.openWhatsAppShare(v.telefono || '', msg);
+          return;
+        }
         const tel = String(v.telefono || '').replace(/\D/g, '');
         const url = tel
           ? `https://wa.me/${tel.startsWith('39') ? tel : '39' + tel}?text=${encodeURIComponent(msg)}`
@@ -835,6 +839,7 @@ export function initFoglioVisitaWidget() {
       firmaDataUrl: hasSigned && canvas ? canvas.toDataURL('image/png') : ''
     };
 
+    let serverErrMsg = '';
     try {
       const resServer = await callGasVisitaRpc('salvaFoglioVisitaRapido', [record]);
       if (resServer && resServer.successo) {
@@ -845,8 +850,11 @@ export function initFoglioVisitaWidget() {
         record.pdfSha256 = resServer.pdfSha256 || '';
         record.emailCopiaInviate = resServer.emailCopiaInviate || 0;
         record.waShareUrl = resServer.waShareUrl || '';
+      } else {
+        serverErrMsg = (resServer && (resServer.errore || resServer.messaggio)) || 'Generazione PDF non riuscita';
       }
     } catch (errSrv) {
+      serverErrMsg = errSrv?.message || 'Errore connessione server Apps Script';
       console.warn('Sync server salvaFoglioVisitaRapido:', errSrv);
     }
 
@@ -863,6 +871,31 @@ export function initFoglioVisitaWidget() {
       submitBtn.disabled = false;
       submitBtn.textContent = '💾 Salva Foglio Visita';
     }
+
+    if (!record.urlPdf) {
+      caricaLista();
+      alert(`⚠️ Foglio salvato sul dispositivo ma il PDF su server ha dato errore:\n${serverErrMsg}\n— Immobiliare Giancani`);
+      return;
+    }
+
+    const shareMsgWa =
+      `🏡 *IMMOBILIARE GIANCANI*\n\n` +
+      `Gentile *${record.nome}*,\n` +
+      `ecco il Foglio Visita certificato (${record.tokenRif || '-'}) del ${record.data} alle ${record.ora} per: ${record.immobile}.\n` +
+      `📄 Scarica PDF: ${record.urlPdf}\n` +
+      (record.otpVerified ? `🔐 OTP (${record.otpChannel || 'OTP'}): ${record.otpVerifiedAt || ''}\n` : '') +
+      (record.pdfSha256 ? `🛡️ SHA-256: ${String(record.pdfSha256).slice(0, 16)}...\n` : '') +
+      `\n— Immobiliare Giancani`;
+    const telWa = String(record.telefono || '').replace(/\D/g, '');
+    const waFinalUrl = record.waShareUrl || (telWa ? `https://wa.me/${telWa.startsWith('39') ? telWa : '39' + telWa}?text=${encodeURIComponent(shareMsgWa)}` : `https://wa.me/?text=${encodeURIComponent(shareMsgWa)}`);
+    const apriWaSubito = () => {
+      if (window.GiancaniNative && typeof window.GiancaniNative.openWhatsAppShare === 'function') {
+        window.GiancaniNative.openWhatsAppShare(record.telefono || '', shareMsgWa);
+      } else {
+        window.open(waFinalUrl, '_blank');
+      }
+    };
+
     form.reset();
     cfEditedManually = false;
     ocrBelfioreHint = '';
@@ -880,7 +913,7 @@ export function initFoglioVisitaWidget() {
     const resDl = document.getElementById('fvResDownloadLink');
     const resView = document.getElementById('fvResViewLink');
     const resWa = document.getElementById('fvResWaBtn');
-    if (record.urlPdf && resBox && resMeta) {
+    if (resBox && resMeta) {
       resMeta.innerHTML =
         `<strong>Rif:</strong> ${escapeHtml(record.tokenRif || '-')}<br>` +
         `<strong>Archivio:</strong> ${escapeHtml(record.drivePath || 'Google Drive / 📁 ARCHIVIO_VISITE_GIANCANI')}<br>` +
@@ -889,18 +922,12 @@ export function initFoglioVisitaWidget() {
       if (resDl) resDl.href = record.urlPdf;
       if (resView) resView.href = record.urlPdfView || record.urlPdf;
       if (resWa) {
-        resWa.onclick = () => {
-          if (record.waShareUrl) window.open(record.waShareUrl, '_blank');
-        };
+        resWa.onclick = apriWaSubito;
       }
       resBox.style.display = 'block';
       resBox.scrollIntoView({ behavior: 'smooth', block: 'center' });
     }
-    alert(
-      record.urlPdf
-        ? `✅ Foglio Visita PDF generato e salvato!\nDove scaricarlo:\n1) Pulsante "Scarica PDF" qui sotto o in "Ultimi Fogli Visita Salvati"\n2) Google Drive -> 📁 ARCHIVIO_VISITE_GIANCANI\n3) Email cliente (se inserita) e link su Telegram.\n\nRef: ${record.tokenRif || '-'}\n— Immobiliare Giancani`
-        : '✅ Foglio Visita salvato sul dispositivo (offline sync non riuscito). — Immobiliare Giancani'
-    );
+    apriWaSubito();
   });
 
   caricaLista();

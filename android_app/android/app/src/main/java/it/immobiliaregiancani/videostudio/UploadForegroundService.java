@@ -457,7 +457,11 @@ public class UploadForegroundService extends Service {
                     respText = postJsonWithProgress(gasUrl, payloadJson, itemBytes, listener);
                 }
 
-                JSONObject respJson = new JSONObject(respText);
+                String trimmedResp = respText != null ? respText.trim() : "";
+                if (!trimmedResp.startsWith("{")) {
+                    throw new IOException("Risposta non valida dal server Drive (" + trimmedResp.substring(0, Math.min(80, trimmedResp.length())).replaceAll("\\s+", " ") + ")");
+                }
+                JSONObject respJson = new JSONObject(trimmedResp);
                 if (respJson.optBoolean("success", false)) {
                     successCount++;
                     String stanza = respJson.optString("stanza", "");

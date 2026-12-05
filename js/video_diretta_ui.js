@@ -59,6 +59,85 @@ function leggiSchedaForm() {
 }
 
 let _timelinePreviewAudioEl = null;
+const _timelineUndoStack = [];
+const _timelineRedoStack = [];
+let _durSliderSnapshotPending = false;
+
+function _captureTimelineSnapshot(label = '') {
+  return {
+    label,
+    mediaFiles: state.mediaFiles.slice(),
+    mediaDurations: state.mediaDurations.slice(),
+    timelineClips: state.timelineClips.map((c) => {
+      const { _srcRef, ...rest } = c;
+      return { ...rest };
+    }),
+    selectedClipIndex: state.selectedClipIndex,
+    timelinePlayheadSec: state.timelinePlayheadSec,
+    centralClip: { ...state.centralClip }
+  };
+}
+
+function _applyTimelineSnapshot(snap) {
+  if (!snap) return;
+  stopTimelinePlayback();
+  state.mediaFiles = snap.mediaFiles.slice();
+  state.mediaDurations = snap.mediaDurations.slice();
+  state.timelineClips = snap.timelineClips.map((c, idx) => ({
+    ...c,
+    _srcRef: state.mediaFiles[idx]
+  }));
+  state.selectedClipIndex = snap.selectedClipIndex;
+  state.timelinePlayheadSec = Number(snap.timelinePlayheadSec || 0);
+  state.centralClip = { ...snap.centralClip };
+  assicuraPreviewMediaCache();
+  aggiornaListaMedia();
+  aggiornaWaveformTimeline();
+  aggiornaInfoDurataPreview();
+  updateUndoRedoButtons();
+}
+
+function updateUndoRedoButtons() {
+  const bU = $('#btnTimelineUndo');
+  const bR = $('#btnTimelineRedo');
+  if (bU) {
+    bU.disabled = _timelineUndoStack.length === 0;
+    bU.textContent = _timelineUndoStack.length ? `↩️ Indietro (${_timelineUndoStack.length})` : '↩️ Indietro';
+  }
+  if (bR) {
+    bR.disabled = _timelineRedoStack.length === 0;
+    bR.textContent = _timelineRedoStack.length ? `↪️ Avanti (${_timelineRedoStack.length})` : '↪️ Avanti';
+  }
+}
+
+function pushTimelineHistory(label = '') {
+  _timelineUndoStack.push(_captureTimelineSnapshot(label));
+  if (_timelineUndoStack.length > 40) _timelineUndoStack.shift();
+  _timelineRedoStack.length = 0;
+  updateUndoRedoButtons();
+}
+
+function undoTimelineAction() {
+  if (!_timelineUndoStack.length) {
+    showToast('Nessuna azione precedente da annullare.');
+    return;
+  }
+  const snap = _timelineUndoStack.pop();
+  _timelineRedoStack.push(_captureTimelineSnapshot(snap.label));
+  _applyTimelineSnapshot(snap);
+  showToast(`↩️ Annullato: ${snap.label || 'ultima modifica'}`);
+}
+
+function redoTimelineAction() {
+  if (!_timelineRedoStack.length) {
+    showToast('Nessuna azione successiva da ripristinare.');
+    return;
+  }
+  const snap = _timelineRedoStack.pop();
+  _timelineUndoStack.push(_captureTimelineSnapshot(snap.label));
+  _applyTimelineSnapshot(snap);
+  showToast(`↪️ Ripristinato: ${snap.label || 'modifica'}`);
+}
 
 function syncTimelineFromMediaFiles() {
   const defTrans = ($('#selEffetto') ? $('#selEffetto').value : 'zoom_in_fast') || 'zoom_in_fast';
@@ -76,7 +155,7 @@ function syncTimelineFromMediaFiles() {
         _srcRef: f,
         name: f.name || `Clip ${i + 1}`,
         isVid,
-        durationSec: prev?.durationSec || Math.max(1.5, Math.min(45, Math.round(baseDur * 2) / 2)),
+        durationSec: prev?.durationSec || Math.max(0.5, Math.min(180, Math.round(baseDur * 2) / 2)),
         clipStartSec: Number(prev?.clipStartSec || 0),
         clipEndSec: Number(prev?.clipEndSec || 0),
         rewind: Boolean(prev?.rewind),
@@ -137,9 +216,11 @@ function aggiornaListaMedia() {
     const isVid = f.type ? f.type.startsWith('video/') : (f.tipo === 'video');
     const isCentral = state.centralClip.index === i;
     const durVal = state.timelineClips[i]?.durationSec || state.mediaDurations[i];
+    const spdMult = SPEED_LEVEL_MAP[String(state.timelineClips[i]?.speedLevel ?? 0)] || 1.0;
+    const spdTag = Math.abs(spdMult - 1.0) > 0.01 ? ` • ${spdMult < 1 ? '🐢' : '⚡'}${spdMult.toFixed(2)}x` : '';
     return `
       <div class="media-pill${isCentral ? ' is-central' : ''}">
-        <span>${i + 1}. ${isVid ? '🎬' : '🖼️'}${f.fromDrive ? ' ☁️' : ''} ${escapeHtml((f.name || 'Media').slice(0, 16))} (${fmtMMSS(durVal)})</span>
+        <span>${i + 1}. ${isVid ? '🎬' : '🖼️'}${f.fromDrive ? ' ☁️' : ''} ${escapeHtml((f.name || 'Media').slice(0, 16))} (${fmtMMSS(durVal)}${spdTag})</span>
         ${isVid ? `<button type="button" class="move-btn" data-central="${i}">${isCentral ? '⭐ Centrale' : '☆'}</button>` : ''}
         <button type="button" class="move-btn" data-mv="-1" data-idx="${i}" ${i === 0 ? 'disabled' : ''}>⬆️</button>
         <button type="button" class="move-btn" data-mv="1" data-idx="${i}" ${i === state.mediaFiles.length - 1 ? 'disabled' : ''}>⬇️</button>
@@ -150,6 +231,7 @@ function aggiornaListaMedia() {
 
   box.querySelectorAll('button[data-central]').forEach((b) => {
     b.onclick = () => {
+      pushTimelineHistory('Clip Centrale');
       const idx = Number(b.dataset.central);
       state.centralClip.index = (state.centralClip.index === idx) ? -1 : idx;
       aggiornaListaMedia();
@@ -258,12 +340,12 @@ function aggiornaInfoDurataPreview() {
 }
 
 function getTimelineTotalDuration() {
-  return state.timelineClips.reduce((s, c) => s + Math.max(0.8, Number(c.durationSec) || 4), 0);
+  return state.timelineClips.reduce((s, c) => s + Math.max(0.5, Number(c.durationSec) || 4), 0);
 }
 
 function getClipStartOffset(idx) {
   let acc = 0;
-  for (let i = 0; i < idx && i < state.timelineClips.length; i++) acc += Math.max(0.8, Number(state.timelineClips[i].durationSec) || 4);
+  for (let i = 0; i < idx && i < state.timelineClips.length; i++) acc += Math.max(0.5, Number(state.timelineClips[i].durationSec) || 4);
   return acc;
 }
 
@@ -428,6 +510,7 @@ function shortTransLabel(tid) {
 
 function spostaClipTimeline(fromIdx, toIdx) {
   if (fromIdx < 0 || toIdx < 0 || fromIdx >= state.mediaFiles.length || toIdx >= state.mediaFiles.length || fromIdx === toIdx) return;
+  pushTimelineHistory('Sposta clip');
   [state.mediaFiles, state.mediaDurations, state.timelineClips, state.previewMediaCache].forEach((arr) => {
     if (arr && fromIdx < arr.length) {
       const [it] = arr.splice(fromIdx, 1);
@@ -441,6 +524,7 @@ function spostaClipTimeline(fromIdx, toIdx) {
 
 function eliminaClipTimeline(idx) {
   if (idx < 0 || idx >= state.mediaFiles.length) return;
+  pushTimelineHistory(`Elimina clip #${idx + 1}`);
   [state.mediaFiles, state.mediaDurations, state.timelineClips, state.previewMediaCache].forEach((arr) => {
     if (arr && idx < arr.length) arr.splice(idx, 1);
   });
@@ -449,10 +533,12 @@ function eliminaClipTimeline(idx) {
   if (state.selectedClipIndex >= state.timelineClips.length) state.selectedClipIndex = state.timelineClips.length - 1;
   aggiornaListaMedia();
   aggiornaInfoDurataPreview();
+  showToast('🗑️ Clip eliminata (usa ↩️ Indietro se vuoi recuperarla).');
 }
 
 function duplicaClipTimeline(idx) {
   if (idx < 0 || idx >= state.mediaFiles.length) return;
+  pushTimelineHistory(`Duplica clip #${idx + 1}`);
   const f = state.mediaFiles[idx];
   const dur = state.mediaDurations[idx] || 4;
   const copy = { ...state.timelineClips[idx], id: `clip_${Date.now()}_dup`, _srcRef: f };
@@ -469,7 +555,8 @@ function dividiClipSelezionata() {
   if (idx < 0 || idx >= state.timelineClips.length) { showToast('Seleziona prima una clip sulla Timeline!'); return; }
   const c = state.timelineClips[idx];
   const dur = Number(c.durationSec || 4);
-  if (dur < 1.8) { showToast('La clip è troppo breve per dividerla!'); return; }
+  if (dur < 1.2) { showToast('La clip è troppo breve per dividerla!'); return; }
+  pushTimelineHistory(`Dividi clip #${idx + 1}`);
 
   const segStart = getClipStartOffset(idx);
   let rel = state.timelinePlayheadSec - segStart;
@@ -507,6 +594,7 @@ function allineaTutteClipAiBeat() {
   if (!state.timelineClips.length) { showToast('Nessuna clip nella Timeline!'); return; }
   const beats = state.timelineWaveform.beats || [];
   if (beats.length < 2) { showToast('Aggiungi una canzone per rilevare i battiti!'); return; }
+  pushTimelineHistory('Allinea clip ai beat');
   let cursor = 0;
   state.timelineClips.forEach((c) => {
     const rawTarget = cursor + (Number(c.durationSec) || 4);
@@ -541,8 +629,10 @@ function renderTimelineInspector() {
   rewBtn.textContent = c.rewind ? '⏪ Rewind: ATTIVO (Torna Indietro)' : '⏪ Rewind: OFF';
   rewBtn.classList.toggle('btn-rewind-on', Boolean(c.rewind));
   $('#selClipSpeed').value = String(c.speedLevel ?? 0);
-  $('#rngClipDuration').value = Number(c.durationSec || 4);
-  $('#lblClipDurationVal').textContent = `${Number(c.durationSec || 4).toFixed(1)}s`;
+  const dVal = Number(c.durationSec || 4);
+  $('#rngClipDuration').value = dVal;
+  if ($('#numClipDuration')) $('#numClipDuration').value = dVal;
+  $('#lblClipDurationVal').textContent = `${dVal.toFixed(1)}s`;
   $('#selClipTransition').value = c.transition || 'zoom_in_fast';
   $('#inpClipCallout').value = c.calloutText || '';
   $('#inpClipSubtitle').value = c.subtitleText || '';
@@ -578,13 +668,26 @@ function renderTimelineStudio() {
     return;
   }
 
-  clipsTrack.innerHTML = state.timelineClips.map((c, i) => `
-    <div class="t-clip-block${state.selectedClipIndex === i ? ' selected' : ''}" data-cidx="${i}" style="width:${Math.max(68, Math.round((Number(c.durationSec) || 4) * TIMELINE_PX_PER_SEC))}px;">
-      <div class="t-clip-title">${i + 1}. ${c.isVid ? '🎬' : '🖼️'} ${escapeHtml(c.name)}</div>
-      <div class="t-clip-meta">${Number(c.durationSec).toFixed(1)}s${c.rewind ? ' ⏪' : ''}${c.calloutText ? ' 📝' : ''}</div>
+  clipsTrack.innerHTML = state.timelineClips.map((c, i) => {
+    const mult = SPEED_LEVEL_MAP[String(c.speedLevel ?? 0)] || 1.0;
+    const spdBadge = Math.abs(mult - 1.0) > 0.01 ? ` ${mult < 1 ? '🐢' : '⚡'}${mult.toFixed(2)}x` : '';
+    return `
+    <div class="t-clip-block${state.selectedClipIndex === i ? ' selected' : ''}" data-cidx="${i}" style="width:${Math.max(72, Math.round((Number(c.durationSec) || 4) * TIMELINE_PX_PER_SEC))}px; position:relative;">
+      <button type="button" class="t-clip-del-btn" data-cdel="${i}" title="Elimina clip" style="position:absolute;top:2px;right:14px;background:rgba(220,38,38,0.88);color:#fff;border:none;border-radius:999px;width:18px;height:18px;font-size:10px;line-height:1;cursor:pointer;z-index:3;">✕</button>
+      <div class="t-clip-title" style="padding-right:18px;">${i + 1}. ${c.isVid ? '🎬' : '🖼️'} ${escapeHtml(c.name)}</div>
+      <div class="t-clip-meta">${Number(c.durationSec).toFixed(1)}s${spdBadge}${c.rewind ? ' ⏪' : ''}${c.calloutText ? ' 📝' : ''}</div>
       <div class="t-clip-resize-handle" data-resize="${i}">⋮</div>
     </div>
-  `).join('');
+  `;
+  }).join('');
+
+  clipsTrack.querySelectorAll('.t-clip-del-btn').forEach((btnDel) => {
+    btnDel.addEventListener('pointerdown', (ev) => ev.stopPropagation());
+    btnDel.onclick = (ev) => {
+      ev.stopPropagation();
+      eliminaClipTimeline(Number(btnDel.dataset.cdel));
+    };
+  });
 
   if (transTrack) {
     transTrack.innerHTML = state.timelineClips.map((c, i) =>
@@ -611,11 +714,13 @@ function renderTimelineStudio() {
         handle.setPointerCapture(ev.pointerId);
         const startX = ev.clientX;
         const startDur = Number(state.timelineClips[idx]?.durationSec || 4);
+        let resizePushed = false;
         const onMove = (mEv) => {
-          const nextDur = Math.max(1.0, Math.min(60.0, Math.round((startDur + (mEv.clientX - startX) / TIMELINE_PX_PER_SEC) * 2) / 2));
+          if (!resizePushed) { pushTimelineHistory(`Durata clip #${idx + 1}`); resizePushed = true; }
+          const nextDur = Math.max(0.5, Math.min(180.0, Math.round((startDur + (mEv.clientX - startX) / TIMELINE_PX_PER_SEC) * 2) / 2));
           if (state.timelineClips[idx]) {
             state.timelineClips[idx].durationSec = nextDur;
-            block.style.width = `${Math.max(68, Math.round(nextDur * TIMELINE_PX_PER_SEC))}px`;
+            block.style.width = `${Math.max(72, Math.round(nextDur * TIMELINE_PX_PER_SEC))}px`;
           }
         };
         const onUp = () => {
@@ -782,7 +887,10 @@ function renderRisultatiStep5() {
 export function bindVideoDirettaEvents() {
   // BIND CATEGORIA 4 (TIMELINE TOUCH, CLIP CENTRALE, AUDIO, TESTI, MONTAGGIO)
   const onAddMediaFiles = async (e) => {
-    for (const f of Array.from(e.target.files || [])) {
+    const newFiles = Array.from(e.target.files || []);
+    if (!newFiles.length) return;
+    pushTimelineHistory(`Aggiungi ${newFiles.length} clip`);
+    for (const f of newFiles) {
       state.mediaFiles.push(f);
       let d = 4;
       if ((f.type || '').startsWith('video/')) {
@@ -803,6 +911,7 @@ export function bindVideoDirettaEvents() {
 
   if ($('#btnApplyFxToAllClips')) {
     $('#btnApplyFxToAllClips').onclick = () => {
+      pushTimelineHistory('Effetto su tutte le clip');
       const activeClip = state.timelineClips[state.selectedClipIndex];
       const chosen = activeClip ? (activeClip.transition || 'zoom_in_fast') : ($('#selEffetto')?.value || 'zoom_in_fast');
       state.timelineClips.forEach((c) => { c.transition = chosen; });
@@ -840,6 +949,21 @@ export function bindVideoDirettaEvents() {
   });
   $('#btnTimelinePlay').onclick = toggleTimelinePlayback;
   $('#btnTimelineResetPlayhead').onclick = () => { stopTimelinePlayback(); state.timelinePlayheadSec = 0; aggiornaPlayheadUI(); };
+  if ($('#btnTimelineUndo')) $('#btnTimelineUndo').onclick = undoTimelineAction;
+  if ($('#btnTimelineRedo')) $('#btnTimelineRedo').onclick = redoTimelineAction;
+  document.addEventListener('keydown', (ev) => {
+    if (state.step !== 4) return;
+    const tag = (ev.target?.tagName || '').toLowerCase();
+    if (tag === 'input' || tag === 'textarea' || tag === 'select') return;
+    if ((ev.ctrlKey || ev.metaKey) && ev.key.toLowerCase() === 'z') {
+      ev.preventDefault();
+      if (ev.shiftKey) redoTimelineAction();
+      else undoTimelineAction();
+    } else if ((ev.ctrlKey || ev.metaKey) && ev.key.toLowerCase() === 'y') {
+      ev.preventDefault();
+      redoTimelineAction();
+    }
+  });
   $('#btnTimelineSplitClip').onclick = dividiClipSelezionata;
   $('#btnTimelineSnapBeats').onclick = allineaTutteClipAiBeat;
   $('#btnClipMoveLeft').onclick = () => spostaClipTimeline(state.selectedClipIndex, state.selectedClipIndex - 1);
@@ -848,29 +972,71 @@ export function bindVideoDirettaEvents() {
   $('#btnClipDelete').onclick = () => eliminaClipTimeline(state.selectedClipIndex);
   $('#btnClipRewindToggle').onclick = () => {
     const c = state.timelineClips[state.selectedClipIndex];
-    if (c) { c.rewind = !c.rewind; renderTimelineStudio(); showToast(c.rewind ? '⏪ Rewind attivato!' : '▶️ Direzione normale'); }
+    if (c) { pushTimelineHistory('Rewind'); c.rewind = !c.rewind; renderTimelineStudio(); showToast(c.rewind ? '⏪ Rewind attivato!' : '▶️ Direzione normale'); }
   };
   $('#selClipSpeed').onchange = () => {
     const c = state.timelineClips[state.selectedClipIndex];
-    if (c) { c.speedLevel = Number($('#selClipSpeed').value || 0); renderTimelineStudio(); }
+    if (!c) return;
+    pushTimelineHistory(`Velocità clip #${state.selectedClipIndex + 1}`);
+    const oldMult = SPEED_LEVEL_MAP[String(c.speedLevel ?? 0)] || 1.0;
+    const nextLevel = Number($('#selClipSpeed').value || 0);
+    const newMult = SPEED_LEVEL_MAP[String(nextLevel)] || 1.0;
+    c.speedLevel = nextLevel;
+    if (c.isVid && oldMult > 0 && newMult > 0 && Math.abs(oldMult - newMult) > 0.01) {
+      c.durationSec = Math.max(0.5, Math.min(180.0, Math.round((Number(c.durationSec || 4) * (oldMult / newMult)) * 2) / 2));
+    }
+    aggiornaListaMedia();
+    aggiornaWaveformTimeline();
+    aggiornaInfoDurataPreview();
+    disegnaFrameTimelineCorrente();
+    showToast(`⚡ Velocità ${newMult.toFixed(2)}x (${Number(c.durationSec).toFixed(1)}s)`);
   };
-  const updClipDur = (val) => {
+  if ($('#btnApplySpeedToAll')) {
+    $('#btnApplySpeedToAll').onclick = () => {
+      if (!state.timelineClips.length) return;
+      pushTimelineHistory('Velocità tutte le clip');
+      const nextLevel = Number($('#selClipSpeed')?.value || 0);
+      const newMult = SPEED_LEVEL_MAP[String(nextLevel)] || 1.0;
+      state.timelineClips.forEach((c) => {
+        const oldMult = SPEED_LEVEL_MAP[String(c.speedLevel ?? 0)] || 1.0;
+        c.speedLevel = nextLevel;
+        if (c.isVid && oldMult > 0 && newMult > 0 && Math.abs(oldMult - newMult) > 0.01) {
+          c.durationSec = Math.max(0.5, Math.min(180.0, Math.round((Number(c.durationSec || 4) * (oldMult / newMult)) * 2) / 2));
+        }
+      });
+      aggiornaListaMedia();
+      aggiornaWaveformTimeline();
+      aggiornaInfoDurataPreview();
+      disegnaFrameTimelineCorrente();
+      showToast(`⚡ Velocità ${newMult.toFixed(2)}x applicata a tutte le ${state.timelineClips.length} clip!`);
+    };
+  }
+  const updClipDur = (val, pushHist = true) => {
     const c = state.timelineClips[state.selectedClipIndex];
     if (!c) return;
-    c.durationSec = Math.max(1.0, Math.min(60.0, Math.round(Number(val) * 2) / 2));
+    if (pushHist) pushTimelineHistory(`Durata clip #${state.selectedClipIndex + 1}`);
+    c.durationSec = Math.max(0.5, Math.min(180.0, Math.round(Number(val) * 2) / 2));
     renderTimelineStudio(); aggiornaWaveformTimeline(); aggiornaInfoDurataPreview();
   };
-  $('#rngClipDuration').oninput = (e) => updClipDur(e.target.value);
-  $('#btnClipDurMinus').onclick = () => { const c = state.timelineClips[state.selectedClipIndex]; if (c) updClipDur((c.durationSec || 4) - 0.5); };
-  $('#btnClipDurPlus').onclick = () => { const c = state.timelineClips[state.selectedClipIndex]; if (c) updClipDur((c.durationSec || 4) + 0.5); };
+  $('#rngClipDuration').addEventListener('pointerdown', () => { _durSliderSnapshotPending = true; });
+  $('#rngClipDuration').oninput = (e) => {
+    const pushNow = _durSliderSnapshotPending;
+    _durSliderSnapshotPending = false;
+    updClipDur(e.target.value, pushNow);
+  };
+  if ($('#numClipDuration')) {
+    $('#numClipDuration').onchange = (e) => updClipDur(e.target.value, true);
+  }
+  $('#btnClipDurMinus').onclick = () => { const c = state.timelineClips[state.selectedClipIndex]; if (c) updClipDur((c.durationSec || 4) - 0.5, true); };
+  $('#btnClipDurPlus').onclick = () => { const c = state.timelineClips[state.selectedClipIndex]; if (c) updClipDur((c.durationSec || 4) + 0.5, true); };
   $('#selClipTransition').onchange = () => {
     const c = state.timelineClips[state.selectedClipIndex];
-    if (c) { c.transition = $('#selClipTransition').value; renderTimelineStudio(); disegnaFrameTimelineCorrente(); }
+    if (c) { pushTimelineHistory('Transizione clip'); c.transition = $('#selClipTransition').value; renderTimelineStudio(); disegnaFrameTimelineCorrente(); }
   };
   $$('#clipEffectChips .chip').forEach((ch) => {
     ch.onclick = () => {
       const c = state.timelineClips[state.selectedClipIndex];
-      if (c) { c.effectFilter = ch.dataset.clipefx || 'none'; renderTimelineInspector(); disegnaFrameTimelineCorrente(); }
+      if (c) { pushTimelineHistory('Effetto colore'); c.effectFilter = ch.dataset.clipefx || 'none'; renderTimelineInspector(); disegnaFrameTimelineCorrente(); }
     };
   });
   $('#inpClipCallout').oninput = () => { const c = state.timelineClips[state.selectedClipIndex]; if (c) { c.calloutText = $('#inpClipCallout').value; disegnaFrameTimelineCorrente(); } };

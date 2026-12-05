@@ -2,7 +2,7 @@ import { GAS_WEBAPP_URL, ORDINALS_IT, TIMELINE_PX_PER_SEC, state, uiHooks, $, $$
 import { getSettings, saveSettings, resetLogoDefault } from './storage.js';
 import { generaTesti3In1, costruisciPromptSunoGemini, normalizzaMetriQuadri, applicaRegoleBrand } from './gemini_client.js';
 import {
-  renderizzaVideoOnDevice, caricaImmagine, formatGiancaniMq,
+  renderizzaVideoOnDevice, caricaImmagine, formatGiancaniMq, resolveVideoDimensions,
   SPEED_LEVEL_MAP, TRANSIZIONI_CATALOGO, calcolaDurataClipCentrale, disegnaAnteprimaTimelineFrame,
   generaCopertinaHDFromFiles
 } from './video_engine.js';
@@ -389,6 +389,18 @@ function aggiornaPlayheadUI() {
   if ($('#timelinePlayheadLine')) $('#timelinePlayheadLine').style.left = `${Math.round(state.timelinePlayheadSec * TIMELINE_PX_PER_SEC)}px`;
   if ($('#timelineTimeReadout')) $('#timelineTimeReadout').textContent = `${state.timelinePlayheadSec.toFixed(1)}s / ${totalDur.toFixed(1)}s`;
   disegnaWaveformCanvas();
+  disegnaFrameTimelineCorrente();
+}
+
+function aggiornaAspettoPreviewFormato(fmt) {
+  const cvs = $('#timelinePreviewCanvas');
+  if (!cvs) return;
+  const effFmt = (fmt === 'entrambi' || fmt === 'tutti_formati') ? '9:16' : (fmt || '9:16');
+  const dims = resolveVideoDimensions(effFmt);
+  if (cvs.width !== dims.previewW || cvs.height !== dims.previewH) {
+    cvs.width = dims.previewW;
+    cvs.height = dims.previewH;
+  }
   disegnaFrameTimelineCorrente();
 }
 
@@ -1189,10 +1201,27 @@ export function bindVideoDirettaEvents() {
   };
 
   // Avvio Montaggio Video On-Device
+  const syncFormatoControls = (val, showToastFlag = false) => {
+    const v = val || '9:16';
+    if ($('#selFormato') && $('#selFormato').value !== v) $('#selFormato').value = v;
+    if ($('#selStudioFormatoQuick') && $('#selStudioFormatoQuick').value !== v) $('#selStudioFormatoQuick').value = v;
+    aggiornaAspettoPreviewFormato(v);
+    if (showToastFlag) showToast(`📐 Formato video impostato: ${v}`);
+  };
+  if ($('#selStudioFormatoQuick')) {
+    $('#selStudioFormatoQuick').onchange = (e) => syncFormatoControls(e.target.value, true);
+  }
+  if ($('#selFormato')) {
+    $('#selFormato').onchange = (e) => syncFormatoControls(e.target.value, true);
+    syncFormatoControls($('#selFormato').value, false);
+  }
+
   $('#btnAvviaMontaggio').onclick = async () => {
     if (!state.mediaFiles.length) { showToast('Seleziona almeno 1 foto o video!'); return; }
     const fmtSel = $('#selFormato').value;
-    const formati = fmtSel === 'entrambi' ? ['9:16', '16:9'] : [fmtSel];
+    const formati = fmtSel === 'tutti_formati'
+      ? ['9:16', '16:9', '1:1', '4:5']
+      : (fmtSel === 'entrambi' ? ['9:16', '16:9'] : [fmtSel]);
     $('#progressBox').style.display = 'block';
     $('#btnAvviaMontaggio').disabled = true;
     state.risultati.forEach((r) => { if (r.videoUrl) URL.revokeObjectURL(r.videoUrl); if (r.coverUrl) URL.revokeObjectURL(r.coverUrl); });
@@ -1235,8 +1264,10 @@ export function bindVideoDirettaEvents() {
   // BIND CATEGORIA 5 (SHARE, COPERTINA HD, REGIA LIVE TV & FRASI PRESTIGIO)
   $('#btnGenQuickCover').onclick = async () => {
     const sched = leggiSchedaForm();
+    const fmtCoverRaw = $('#selFormato')?.value || '9:16';
+    const fmtCover = (fmtCoverRaw === 'entrambi' || fmtCoverRaw === 'tutti_formati') ? '9:16' : fmtCoverRaw;
     const coverBlob = await generaCopertinaHDFromFiles(
-      state.mediaFiles, state.logoUrl, sched, $('#selFormato')?.value === '16:9' ? '16:9' : '9:16',
+      state.mediaFiles, state.logoUrl, sched, fmtCover,
       $('#selLogoAnim')?.value || 'shimmer_glow', $('#selMostraLogo')?.value === 'si'
     );
     state.risultati.unshift({ formato: 'Cover HD', ext: 'jpg', durataEffettiva: 0, coverBlob, coverUrl: URL.createObjectURL(coverBlob), videoUrl: '' });

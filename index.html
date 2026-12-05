@@ -628,6 +628,7 @@
           <button type="button" class="sub-pill" data-ins-sub="galleria">🖼️ Galleria &amp; 360°</button>
           <button type="button" class="sub-pill" data-ins-sub="cartelle">📂 Cartelle Drive</button>
           <button type="button" class="sub-pill" data-ins-sub="storie">🎬 Storie &amp; Basi</button>
+          <button type="button" class="sub-pill" data-ins-sub="elenco_xml">🌐 Immobili &amp; XML</button>
         </div>
       </div>
 
@@ -1061,6 +1062,54 @@
             <button id="btnUseFraseInStudioVideo" type="button" class="btn btn-emerald" style="flex:1;">🎬 Usa nello Studio Video</button>
           </div>
           <div id="storiaDriveStatusMsg" class="info-banner" style="display:none; margin-top:8px;"></div>
+        </div>
+      </div>
+
+      <!-- SUB 5: ELENCO IMMOBILI CARICATI, ONLINE, STATO XML, FOTO, PREZZO & QUANTITÀ -->
+      <div id="insPanelElencoXml" style="display:none;">
+        <div class="card">
+          <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; flex-wrap:wrap;">
+            <div>
+              <h2 style="margin:0;">🌐 Immobili Caricati, Online &amp; Verifica XML</h2>
+              <div class="muted" style="margin-top:2px;">Stato nel feed XML ufficiale, numero foto, prezzo e quantità — <strong>Immobiliare Giancani</strong></div>
+            </div>
+            <div style="display:flex; gap:6px; flex-wrap:wrap;">
+              <button id="btnRefreshElencoXml" type="button" class="btn btn-gold btn-sm">🔄 Aggiorna &amp; Verifica XML</button>
+              <a href="https://www.immobiliaregiancani.it/feed-trovit.xml" target="_blank" class="btn btn-outline btn-sm" style="text-decoration:none;">📡 Feed XML ↗</a>
+            </div>
+          </div>
+
+          <div class="grid-2" style="margin-top:12px;">
+            <div class="info-banner" style="text-align:center; margin:0; padding:10px;">
+              <div id="kpiXmlTotImmobili" style="font-size:20px; font-weight:900; color:#0f172a;">—</div>
+              <div style="font-size:11px; font-weight:700; color:#475569;">🏠 Immobili Caricati</div>
+            </div>
+            <div class="info-banner gold-banner" style="text-align:center; margin:0; padding:10px;">
+              <div id="kpiXmlOkCount" style="font-size:20px; font-weight:900; color:#047857;">—</div>
+              <div style="font-size:11px; font-weight:700; color:#065f46;">✅ OK Online in XML</div>
+            </div>
+            <div class="info-banner" style="text-align:center; margin:0; padding:10px;">
+              <div id="kpiXmlTotFoto" style="font-size:20px; font-weight:900; color:#1d4ed8;">—</div>
+              <div style="font-size:11px; font-weight:700; color:#1e40af;">📸 Quantità Totale Foto</div>
+            </div>
+            <div class="info-banner" style="text-align:center; margin:0; padding:10px;">
+              <div id="kpiXmlWarnCount" style="font-size:20px; font-weight:900; color:#b45309;">—</div>
+              <div style="font-size:11px; font-weight:700; color:#92400e;">⚠️ Fuori XML / 0 Foto</div>
+            </div>
+          </div>
+
+          <div style="margin-top:10px; display:flex; gap:8px; flex-wrap:wrap; align-items:center;">
+            <input id="inpSearchElencoXml" type="text" placeholder="🔍 Cerca immobile, zona o prezzo..." style="flex:1; min-width:190px;">
+          </div>
+          <div class="chips" id="elencoXmlFilters" style="margin-top:8px;">
+            <button type="button" class="chip active" data-xml-filter="tutti">📋 Tutti</button>
+            <button type="button" class="chip" data-xml-filter="xml_ok">✅ OK in XML</button>
+            <button type="button" class="chip" data-xml-filter="xml_no">⚠️ Non in XML</button>
+            <button type="button" class="chip" data-xml-filter="no_foto">📭 Senza Foto</button>
+          </div>
+
+          <div id="elencoXmlStatus" class="muted" style="margin-top:8px; font-weight:700;">Premi "🔄 Aggiorna &amp; Verifica XML" o apri questa scheda per controllare tutti gli immobili.</div>
+          <div id="elencoXmlList" style="margin-top:10px; display:flex; flex-direction:column; gap:10px;"></div>
         </div>
       </div>
     </section>

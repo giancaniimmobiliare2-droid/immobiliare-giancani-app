@@ -1470,12 +1470,22 @@ function inviaForm() {
           if (lnkDrive) lnkDrive.href = pdfDrive;
           var tel=(res.telefonoCliente||'').replace(/\D/g,'');
           var shareText='Copia foglio visita certificato ('+(res.tokenRif||'')+'): '+pdfFinal+' — Immobiliare Giancani';
-          document.getElementById('btnWaShare').href=res.waShareUrl || ('https://wa.me/'+(tel.startsWith('39')?tel:('39'+tel))+'?text='+encodeURIComponent(shareText));
+          var waFinalUrl = res.waShareUrl || ('https://wa.me/'+(tel ? (tel.startsWith('39')?tel:('39'+tel)) : '')+'?text='+encodeURIComponent(shareText));
+          document.getElementById('btnWaShare').href = waFinalUrl;
           var metaEl=document.getElementById('successAuditMeta');
           if(metaEl){
             metaEl.innerHTML='<strong>Ref:</strong> '+(res.tokenRif||'-')+'<br><strong>OTP:</strong> '+(res.otpAudit||'-')+'<br><strong>Archivio:</strong> '+(res.drivePath||'Google Drive / 📁 ARCHIVIO_VISITE_GIANCANI')+'<br><strong>SHA-256 PDF:</strong> '+(res.pdfSha256||'-')+(res.emailCopiaInviate?('<br>📧 Copia PDF inviata via Email ('+res.emailCopiaInviate+')'):'');
           }
           document.getElementById('success-panel').classList.add('success-active');
+          setTimeout(function(){
+            try {
+              if (window.GiancaniNative && typeof window.GiancaniNative.openWhatsAppShare === 'function') {
+                window.GiancaniNative.openWhatsAppShare(res.telefonoCliente || '', shareText);
+              } else {
+                window.open(waFinalUrl, '_blank');
+              }
+            } catch(eWaOpen) {}
+          }, 250);
         } else {
           alert('Errore: '+(res?(res.messaggio||res.errore):'Risposta nulla')+'\nImmobiliare Giancani');
         }

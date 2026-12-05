@@ -5,6 +5,8 @@
 import { analizzaAudioBeat, buildMasterAudioBuffer, generaBeatRegolari } from './beat_detector.js';
 
 export const SPEED_LEVEL_MAP = {
+  '-6': 0.25,
+  '-5': 0.50,
   '-4': 0.60,
   '-3': 0.70,
   '-2': 0.80,
@@ -16,7 +18,8 @@ export const SPEED_LEVEL_MAP = {
   '4': 1.75,
   '5': 2.00,
   '6': 2.50,
-  '7': 3.00
+  '7': 3.00,
+  '8': 4.00
 };
 
 export const TRANSIZIONI_CATALOGO = [
@@ -879,7 +882,7 @@ function buildTimelineSegments(mediaList, timelineClips, bodyDuration, defaultTr
   for (let i = 0; i < count; i++) {
     const cfg = (hasCustom && timelineClips[i]) ? timelineClips[i] : {};
     const m = mediaList[i];
-    const baseDur = Math.max(0.8, Number(cfg.durationSec) || m.durationSec || (m.type === 'image' ? 4.0 : 5.0));
+    const baseDur = Math.max(0.5, Number(cfg.durationSec) || m.durationSec || (m.type === 'image' ? 4.0 : 5.0));
     items.push({
       media: m,
       clipIdx: i,

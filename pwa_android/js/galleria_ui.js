@@ -822,6 +822,8 @@ async function avviaUploadSuDriveESheet(retryOnlyFailed = false) {
           const fTypeLow = String(item.file.type || '').toLowerCase();
           const fNameLow = String(item.file.name || '').toLowerCase();
           const isVid = fTypeLow.startsWith('video/') || /\.(mp4|mov|m4v|webm|avi|3gp)$/i.test(fNameLow);
+          const b64MimeMatch = String(b64 || '').match(/^data:([^;]+);base64,/i);
+          const resolvedMime = (b64MimeMatch && b64MimeMatch[1]) ? b64MimeMatch[1] : (isVid ? (item.file.type || 'video/mp4') : 'image/jpeg');
           const colF = item.colonnaF?.trim() ? forzaBrandingChiusura(item.colonnaF) : generaTestoDescrittivoStanza(item.stanza, datiScheda, folderName);
 
           const payloadStr = JSON.stringify({
@@ -830,7 +832,7 @@ async function avviaUploadSuDriveESheet(retryOnlyFailed = false) {
             datiScheda,
             file: {
               fileName: item.file.name,
-              mimeType: isVid ? (item.file.type || 'video/mp4') : 'image/jpeg',
+              mimeType: resolvedMime,
               base64Data: b64,
               noteVideo: item.noteVideo || '',
               tipoMedia: isVid ? 'video' : (item.tipoMedia || (fNameLow.includes('360') ? '360' : 'foto')),
@@ -838,6 +840,9 @@ async function avviaUploadSuDriveESheet(retryOnlyFailed = false) {
               descrizioneColonnaF: colF
             }
           });
+          if (payloadStr.length > 8 * 1024 * 1024) {
+            throw new Error('BRIDGE_TOO_LARGE');
+          }
           const enqRes = window.GiancaniNative.enqueueBackgroundUploadItem(
             i,
             item.file.name,
@@ -851,11 +856,13 @@ async function avviaUploadSuDriveESheet(retryOnlyFailed = false) {
           if (stEl) stEl.innerHTML = '📡 Pronto in coda background...';
         } catch (prepErr) {
           prepFails.push({ idx: i, name: item.file.name, err: prepErr.message });
-          if (stEl) stEl.innerHTML = `<span style="color:#dc2626;">❌ ${escapeHtml(prepErr.message)}</span>`;
+          if (stEl) stEl.innerHTML = prepErr.message === 'BRIDGE_TOO_LARGE'
+            ? '⚡ Invio diretto ad alta capacità...'
+            : `<span style="color:#d97706;">⚠️ Passo a invio diretto (${escapeHtml(prepErr.message)})</span>`;
         }
       }
 
-      if (enqueuedCount > 0) {
+      if (enqueuedCount === total) {
         window.GiancaniNative.startBackgroundUploadService(folderName);
         pBar.style.width = '6%';
         if (pPct) pPct.textContent = '6%';
@@ -864,11 +871,10 @@ async function avviaUploadSuDriveESheet(retryOnlyFailed = false) {
         return;
       }
 
+      if (enqueuedCount > 0) {
+        window.GiancaniNative.clearBackgroundUploadQueue?.();
+      }
       window.GiancaniNative.releaseUploadPrepLock?.();
-      btn.disabled = false;
-      pLbl.textContent = `⚠️ Nessun file accodato su ${total}.`;
-      showToast('⚠️ Errore preparazione file per Google Drive');
-      return;
     } catch (bgErr) {
       window.GiancaniNative.releaseUploadPrepLock?.();
       console.warn('Fallback upload foreground:', bgErr);

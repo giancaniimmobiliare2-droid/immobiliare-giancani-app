@@ -37,6 +37,10 @@ function selezionaInsSubTab(sub) {
   if ($('#insPanelGalleria')) $('#insPanelGalleria').style.display = sub === 'galleria' ? 'block' : 'none';
   if ($('#insPanelCartelle')) $('#insPanelCartelle').style.display = sub === 'cartelle' ? 'block' : 'none';
   if ($('#insPanelStorieDrive')) $('#insPanelStorieDrive').style.display = sub === 'storie' ? 'block' : 'none';
+  if ($('#insPanelElencoXml')) $('#insPanelElencoXml').style.display = sub === 'elenco_xml' ? 'block' : 'none';
+  if (sub === 'elenco_xml') {
+    caricaElencoImmobiliOnlineEXml();
+  }
   if (sub === 'grafiche0840') {
     try {
       localStorage.setItem('GIANCANI_GRAFICHE_SEEN_DAY', new Date().toISOString().slice(0, 10));
@@ -849,6 +853,109 @@ async function controllaSheetECartelleVuote() {
   } finally {
     if (btn) { btn.disabled = false; btn.textContent = '🧹 Controlla Sheet Vuoti'; }
   }
+}
+
+let _elencoXmlData = null;
+let _elencoXmlFilterMode = 'tutti';
+
+async function caricaElencoImmobiliOnlineEXml() {
+  const listEl = $('#elencoXmlList');
+  const stEl = $('#elencoXmlStatus');
+  const btn = $('#btnRefreshElencoXml');
+  if (!listEl) return;
+  if (btn) { btn.disabled = true; btn.textContent = '⏳ Verifica...'; }
+  if (stEl) stEl.textContent = '⏳ Scansione Google Sheet e verifica Feed XML in corso...';
+
+  try {
+    const raw = await nativeOrWebFetchText(`${GAS_WEBAPP_URL}?action=get_stato_immobili_xml`, false);
+    const data = JSON.parse(raw || '{}');
+    if (!data || !data.success) {
+      if (stEl) stEl.textContent = `⚠️ Errore verifica XML: ${data?.error || 'risposta non valida'}`;
+      return;
+    }
+    _elencoXmlData = data;
+    const q = data.quantita || {};
+    if ($('#kpiXmlTotImmobili')) $('#kpiXmlTotImmobili').textContent = String(q.totaleImmobili ?? 0);
+    if ($('#kpiXmlOkCount')) $('#kpiXmlOkCount').textContent = `${q.okInXml ?? 0} / ${q.totaleAnnunciXml ?? 0} XML`;
+    if ($('#kpiXmlTotFoto')) $('#kpiXmlTotFoto').textContent = String(q.totaleFoto ?? 0);
+    if ($('#kpiXmlWarnCount')) $('#kpiXmlWarnCount').textContent = `${q.nonInXml ?? 0} • (${q.senzaFoto ?? 0} vuoti)`;
+    if (stEl) {
+      stEl.textContent = `✅ ${q.totaleImmobili ?? 0} immobili caricati • ${q.okInXml ?? 0} OK online in XML • ${q.totaleFoto ?? 0} foto totali — Immobiliare Giancani`;
+    }
+    renderElencoImmobiliOnlineEXml();
+  } catch (err) {
+    if (stEl) stEl.textContent = `❌ Errore caricamento elenco XML: ${err.message}`;
+  } finally {
+    if (btn) { btn.disabled = false; btn.textContent = '🔄 Aggiorna & Verifica XML'; }
+  }
+}
+
+function renderElencoImmobiliOnlineEXml() {
+  const listEl = $('#elencoXmlList');
+  if (!listEl || !_elencoXmlData) return;
+  const qText = ($('#inpSearchElencoXml')?.value || '').trim().toLowerCase();
+  const rows = (_elencoXmlData.immobili || []).filter((im) => {
+    if (_elencoXmlFilterMode === 'xml_ok' && !im.xmlOk) return false;
+    if (_elencoXmlFilterMode === 'xml_no' && im.xmlOk) return false;
+    if (_elencoXmlFilterMode === 'no_foto' && im.numeroFoto > 0) return false;
+    if (qText) {
+      const hay = `${im.cleanName} ${im.tabName} ${im.zona} ${im.prezzo}`.toLowerCase();
+      if (!hay.includes(qText)) return false;
+    }
+    return true;
+  });
+
+  if (!rows.length) {
+    listEl.innerHTML = '<div class="muted" style="padding:14px; text-align:center;">Nessun immobile corrisponde al filtro selezionato.</div>';
+    return;
+  }
+
+  listEl.innerHTML = rows.map((im) => {
+    const xmlBadge = im.xmlOk
+      ? '<span style="background:#dcfce7;color:#166534;border:1px solid #86efac;padding:3px 9px;border-radius:999px;font-size:11px;font-weight:800;">✅ OK IN XML</span>'
+      : '<span style="background:#fef2f2;color:#991b1b;border:1px solid #fecaca;padding:3px 9px;border-radius:999px;font-size:11px;font-weight:800;">❌ NON IN XML</span>';
+    const fotoTxt = im.numeroFoto > 0
+      ? `📸 <strong>${im.numeroFoto}</strong> foto sullo Sheet${im.xmlOk && im.xmlFotoCount ? ` (${im.xmlFotoCount} in XML)` : ''}`
+      : '<span style="color:#dc2626;font-weight:800;">📭 0 foto</span>';
+    return `
+      <div class="sheet-item-card" style="background:#fff;border:1px solid ${im.xmlOk ? '#bbf7d0' : '#fde68a'};border-radius:12px;padding:12px;">
+        <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:8px;flex-wrap:wrap;">
+          <div>
+            <div style="font-weight:800;font-size:14px;color:#0f172a;">🏠 ${escapeHtml(im.cleanName)}</div>
+            <div style="font-size:11px;color:#64748b;">Tab: ${escapeHtml(im.tabName)}${im.zona ? ` • 📍 ${escapeHtml(im.zona)}` : ''}</div>
+          </div>
+          ${xmlBadge}
+        </div>
+        <div style="display:flex;gap:12px;flex-wrap:wrap;margin:8px 0;font-size:12.5px;color:#334155;">
+          <span>${fotoTxt}</span>
+          <span>💰 <strong>${escapeHtml(im.prezzo)}</strong></span>
+          <span>📐 <strong>${escapeHtml(im.metriQuadri)}</strong></span>
+        </div>
+        <div style="display:flex;gap:6px;flex-wrap:wrap;">
+          ${im.xmlUrl ? `<a href="${escapeHtml(im.xmlUrl)}" target="_blank" class="btn btn-emerald btn-sm" style="text-decoration:none;flex:1;text-align:center;">🌐 Vedi Online ↗</a>` : ''}
+          <button type="button" class="btn btn-cyan btn-sm" data-xml-gal="${escapeHtml(im.tabName)}" style="flex:1;">🖼️ Galleria</button>
+          <button type="button" class="btn btn-outline btn-sm" data-xml-addfoto="${escapeHtml(im.cleanName)}" style="flex:1;">📸 Carica Foto</button>
+          <a href="${GAS_WEBAPP_URL}?page=report_proprietario&tab=${encodeURIComponent(im.tabName)}" target="_blank" class="btn btn-outline btn-sm" style="text-decoration:none;flex:1;text-align:center;">📊 Report ↗</a>
+        </div>
+      </div>
+    `;
+  }).join('');
+
+  listEl.querySelectorAll('[data-xml-gal]').forEach((b) => {
+    b.onclick = () => {
+      selezionaInsSubTab('galleria');
+      caricaMediaFoglioSheet(b.dataset.xmlGal);
+    };
+  });
+  listEl.querySelectorAll('[data-xml-addfoto]').forEach((b) => {
+    b.onclick = () => {
+      const name = b.dataset.xmlAddfoto;
+      selezionaInsSubTab('upload');
+      if ($('#drvUploadFolderName')) $('#drvUploadFolderName').value = name;
+      caricaSchedaEsistentePerUpload(name.replace(/\s+/g, '_'));
+      showToast(`📸 Pronto per caricare foto in "${name}"!`);
+    };
+  });
 }
 
 async function creaSoloFoglioECartella() {
@@ -3620,6 +3727,15 @@ export function bindGalleriaEvents() {
   }
   if ($('#btnDrvApplySchedaCoda')) $('#btnDrvApplySchedaCoda').onclick = applicaSchedaAllaCodaUpload;
   if ($('#btnDrvCheckEmpty')) $('#btnDrvCheckEmpty').onclick = controllaSheetECartelleVuote;
+  if ($('#btnRefreshElencoXml')) $('#btnRefreshElencoXml').onclick = caricaElencoImmobiliOnlineEXml;
+  if ($('#inpSearchElencoXml')) $('#inpSearchElencoXml').oninput = renderElencoImmobiliOnlineEXml;
+  $$('#elencoXmlFilters [data-xml-filter]').forEach((btn) => {
+    btn.onclick = () => {
+      _elencoXmlFilterMode = btn.dataset.xmlFilter || 'tutti';
+      $$('#elencoXmlFilters [data-xml-filter]').forEach((x) => x.classList.toggle('active', x.dataset.xmlFilter === _elencoXmlFilterMode));
+      renderElencoImmobiliOnlineEXml();
+    };
+  });
   if ($('#btnOpenModificaImmobileSheet')) $('#btnOpenModificaImmobileSheet').onclick = apriModalModificaImmobileSheet;
   if ($('#btnOpenModificaImmobileGal')) $('#btnOpenModificaImmobileGal').onclick = apriModalModificaImmobileSheet;
   if ($('#btnCloseModEditSheet')) $('#btnCloseModEditSheet').onclick = () => $('#modalModificaImmobileSheet')?.classList.remove('open');

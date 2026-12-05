@@ -289,6 +289,37 @@ public class MainActivity extends BridgeActivity {
         }
 
         @JavascriptInterface
+        public void openWhatsAppShare(final String phoneNumber, final String message) {
+            final String rawDigits = phoneNumber != null ? phoneNumber.replaceAll("[^0-9]", "") : "";
+            final String normalizedWa = (!rawDigits.isEmpty() && rawDigits.length() == 10 && rawDigits.startsWith("3"))
+                ? ("39" + rawDigits)
+                : rawDigits;
+            final String msgText = message != null ? message : "";
+            runOnUiThread(() -> {
+                try {
+                    if (!normalizedWa.isEmpty()) {
+                        Uri waUri = Uri.parse("https://wa.me/" + normalizedWa + "?text=" + Uri.encode(msgText));
+                        Intent waIntent = new Intent(Intent.ACTION_VIEW, waUri);
+                        waIntent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+                        startActivity(waIntent);
+                        return;
+                    }
+                    String waPkg = isPackageInstalled("com.whatsapp")
+                        ? "com.whatsapp"
+                        : (isPackageInstalled("com.whatsapp.w4b") ? "com.whatsapp.w4b" : null);
+                    Intent sendIntent = new Intent(Intent.ACTION_SEND);
+                    sendIntent.setType("text/plain");
+                    sendIntent.putExtra(Intent.EXTRA_TEXT, msgText);
+                    if (waPkg != null) sendIntent.setPackage(waPkg);
+                    sendIntent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+                    startActivity(waPkg != null ? sendIntent : Intent.createChooser(sendIntent, "Condividi PDF su WhatsApp"));
+                } catch (Exception ex) {
+                    Toast.makeText(MainActivity.this, "Impossibile aprire WhatsApp: " + ex.getMessage(), Toast.LENGTH_SHORT).show();
+                }
+            });
+        }
+
+        @JavascriptInterface
         public void uploadJsonToGasWithProgress(final String reqId, final String gasUrl, final String jsonBody) {
             new Thread(() -> {
                 HttpURLConnection conn = null;

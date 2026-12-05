@@ -1088,10 +1088,12 @@
           </div>
           <canvas id="timelinePreviewCanvas" width="440" height="264"></canvas>
           <div class="timeline-transport">
-            <button id="btnTimelinePlay" type="button" class="btn btn-gold btn-sm" style="width:auto; flex:1.4;">▶️ Play Anteprima Timeline</button>
+            <button id="btnTimelinePlay" type="button" class="btn btn-gold btn-sm" style="width:auto; flex:1.4;">▶️ Play Anteprima</button>
             <button id="btnTimelineResetPlayhead" type="button" class="btn btn-outline btn-sm">⏮️ Inizio</button>
-            <button id="btnTimelineSplitClip" type="button" class="btn btn-outline btn-sm" style="flex:1;">✂️ Dividi Clip (Split)</button>
-            <button id="btnTimelineSnapBeats" type="button" class="btn btn-cyan btn-sm" style="flex:1;">🧲 Allinea ai Beat</button>
+            <button id="btnTimelineUndo" type="button" class="btn btn-outline btn-sm" disabled title="Torna indietro (Annulla)">↩️ Indietro</button>
+            <button id="btnTimelineRedo" type="button" class="btn btn-outline btn-sm" disabled title="Vai avanti (Ripeti)">↪️ Avanti</button>
+            <button id="btnTimelineSplitClip" type="button" class="btn btn-outline btn-sm" style="flex:1;">✂️ Dividi (Split)</button>
+            <button id="btnTimelineSnapBeats" type="button" class="btn btn-cyan btn-sm" style="flex:1;">🧲 Beat</button>
           </div>
         </div>
 
@@ -1134,10 +1136,12 @@
 
           <div class="timeline-inspector-grid">
             <div>
-              <label style="margin-top:6px;">⏪ Rewind (Torna Indietro) &amp; Velocità</label>
+              <label style="margin-top:6px;">⏪ Rewind &amp; ⚡ Velocità Riproduzione Video</label>
               <div style="display:flex; gap:6px; align-items:center; flex-wrap:wrap;">
                 <button id="btnClipRewindToggle" type="button" class="btn btn-outline btn-sm" style="flex:1;">⏪ Rewind: OFF</button>
-                <select id="selClipSpeed" style="flex:1;">
+                <select id="selClipSpeed" style="flex:1.2;">
+                  <option value="-6">-6 (0.25x Super Slow)</option>
+                  <option value="-5">-5 (0.50x Rallentatore)</option>
                   <option value="-4">-4 (0.60x Molto Lenta)</option>
                   <option value="-3">-3 (0.70x)</option>
                   <option value="-2">-2 (0.80x)</option>
@@ -1147,17 +1151,20 @@
                   <option value="2">+2 (1.30x)</option>
                   <option value="3">+3 (1.50x)</option>
                   <option value="4">+4 (1.75x)</option>
-                  <option value="5">+5 (2.00x)</option>
+                  <option value="5">+5 (2.00x Doppio)</option>
                   <option value="6">+6 (2.50x)</option>
-                  <option value="7">+7 (3.00x Super Veloce)</option>
+                  <option value="7">+7 (3.00x Veloce)</option>
+                  <option value="8">+8 (4.00x Turbo)</option>
                 </select>
+                <button id="btnApplySpeedToAll" type="button" class="btn btn-outline btn-sm" style="width:auto;" title="Applica velocità a tutte le clip">⚡ Tutte</button>
               </div>
             </div>
             <div>
               <label style="margin-top:6px;">↔️ Durata Clip (<span id="lblClipDurationVal">4.0s</span>)</label>
               <div style="display:flex; gap:6px; align-items:center;">
                 <button id="btnClipDurMinus" type="button" class="btn btn-outline btn-sm">-0.5s</button>
-                <input id="rngClipDuration" type="range" min="1" max="45" step="0.5" value="4" style="flex:1; accent-color:var(--gold-dark);">
+                <input id="rngClipDuration" type="range" min="0.5" max="180" step="0.5" value="4" style="flex:1; accent-color:var(--gold-dark);">
+                <input id="numClipDuration" type="number" min="0.5" max="180" step="0.5" value="4" style="width:68px; text-align:center; padding:6px;">
                 <button id="btnClipDurPlus" type="button" class="btn btn-outline btn-sm">+0.5s</button>
               </div>
             </div>

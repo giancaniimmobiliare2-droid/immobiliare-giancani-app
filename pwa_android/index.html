@@ -585,19 +585,20 @@
           <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; flex-wrap:wrap;">
             <div>
               <h2 style="margin:0;">🎨 Grafiche Social 9:16 (Ore 08:40)</h2>
-              <div id="grafichePaletteLabel" class="muted" style="margin-top:2px;">🎨 10 Stili Bot GitHub + Musica • Testi da Colonna F</div>
+              <div id="grafichePaletteLabel" class="muted" style="margin-top:2px;">🎨 1 Grafica Unica per Tutti gli Immobili • Foto &amp; Riga Colonna F Random</div>
             </div>
             <div style="display:flex; gap:6px; align-items:center; flex-wrap:wrap;">
+              <button id="btnRollGrafiche0840" type="button" class="btn btn-emerald btn-sm">🎲 Nuova Grafica Random</button>
               <button id="btnRefreshGrafiche0840" type="button" class="btn btn-gold btn-sm">🔄 Aggiorna</button>
             </div>
           </div>
 
-          <!-- BARRA CONTROLLO STILE BOT GITHUB + IMMOBILE + MUSICA + FORMATO -->
+          <!-- BARRA CONTROLLO STILE BOT GITHUB + PALETTE + IMMOBILE + MUSICA + FORMATO -->
           <div class="grafiche-controls-bar">
             <div>
-              <label for="selGraficheStile0840">🎨 Stile Grafico (Bot GitHub)</label>
+              <label for="selGraficheStile0840">🎨 Stile Unico per Tutti gli Immobili</label>
               <select id="selGraficheStile0840">
-                <option value="auto">🎲 10 Stili Bot a Rotazione Automatica</option>
+                <option value="auto">🎲 1 Stile Random del Giorno (Uguale per Tutti)</option>
                 <option value="cb_curved_wave">🌊 Coldwell Banker Curved Wave</option>
                 <option value="luxury_glass">✨ Luxury Glassmorphism &amp; Oro</option>
                 <option value="split_screen">🪟 Split-Screen 3D Ribbon</option>
@@ -611,9 +612,22 @@
               </select>
             </div>
             <div>
+              <label for="selGrafichePalette0840">🎨 Palette Colori (Unica per Oggi)</label>
+              <select id="selGrafichePalette0840">
+                <option value="auto">🎲 Palette Random del Giorno (7 Temi Luxury)</option>
+                <option value="0">🔵 Blu Oltremare &amp; Oro</option>
+                <option value="1">🖤 Luxury Nero &amp; Oro Reale</option>
+                <option value="2">💚 Verde Smeraldo &amp; Champagne</option>
+                <option value="3">🍷 Bordeaux Prestige</option>
+                <option value="4">🩵 Turchese Mediterraneo &amp; Sabbia</option>
+                <option value="5">🧡 Terracotta Tramonto</option>
+                <option value="6">💜 Royal Indigo &amp; Ambra</option>
+              </select>
+            </div>
+            <div>
               <label for="selGraficheImmobileFilter">🏠 Annuncio / Immobile Reale</label>
               <select id="selGraficheImmobileFilter">
-                <option value="TUTTI">🏠 Tutti gli Immobili Reali in Vendita</option>
+                <option value="TUTTI">🏠 Tutti gli Immobili Presenti in Sheet</option>
               </select>
             </div>
             <div>
@@ -645,9 +659,9 @@
           <!-- GUIDA RAPIDA IN 3 PASSI -->
           <div class="info-banner gold-banner" style="margin-top:10px; font-size:12px; line-height:1.45;">
             <strong>💡 Come funziona:</strong><br>
-            1️⃣ L'app carica automaticamente <strong>immobili e foto reali</strong> da Drive/Sheet e dal Feed XML ufficiale coi <strong>10 stili del Bot GitHub</strong>.<br>
-            2️⃣ Premi <strong>🎵 Prova Storia con Musica</strong> per vedere l'animazione, poi tocca <strong>📘 Storia FB</strong>, <strong>📸 Storia IG</strong>, <strong>💬 Stato WA</strong> o <strong>🎵 TikTok</strong>.<br>
-            3️⃣ Premi <strong>🤖 Bot Canali</strong> per inviare subito su <strong>Telegram</strong> e sul tuo <strong>Canale WhatsApp</strong>!
+            1️⃣ Genera <strong>1 stessa grafica di design al giorno per TUTTI gli immobili reali nello Sheet</strong>, scegliendo per ciascuno <strong>1 foto random diversa + il testo Colonna F di quella stessa riga</strong>.<br>
+            2️⃣ Tocca <strong>🎲 Nuova Grafica Random</strong> per cambiare in 1 clic stile, palette e foto di tutti gli immobili (oppure <strong>🎲 Cambia Foto</strong> sulla singola card).<br>
+            3️⃣ Premi <strong>📘 Storia FB</strong>, <strong>📸 Storia IG</strong>, <strong>💬 Stato WA</strong>, <strong>🎵 TikTok</strong> o <strong>🤖 Bot Canali</strong>!
           </div>
 
           <!-- AZIONI RAPIDE BOT + FOTO TELEFONO + CONFIGURAZIONE CANALI -->

@@ -447,21 +447,11 @@ export function initFoglioVisitaWidget() {
       fvOtpState.token = res.token || '';
 
       if (canale === 'SMS_SIM') {
-        const smsRes = await window.giancaniSendSmsNative(res.telefono, res.smsText);
-        if (smsRes.ok) {
-          setFvOtpUi(`📱 SMS inviato dalla tua SIM alle ${res.sentAt}. Attendi che il cliente detti il codice o confermi il link.${res.emailSent ? ' (Copia inviata anche via Email)' : ''}`, '#2563eb');
-          startFvPolling();
-        } else if (smsRes.detail === 'NEED_PERMISSION') {
-          setFvOtpUi('⚠️ Concedi il permesso SMS ad Android e riprova, oppure usa il compositore SMS.', '#b45309');
-          window.giancaniOpenSmsComposer(res.telefono, res.smsText);
-          startFvPolling();
-        } else {
-          if (!window.giancaniOpenSmsComposer(res.telefono, res.smsText) && res.smsUri) {
-            window.open(res.smsUri, '_blank');
-          }
-          setFvOtpUi(`📱 Compositore SMS aperto alle ${res.sentAt}. Invia l'SMS al cliente e inserisci il codice o controlla il link.`, '#2563eb');
-          startFvPolling();
+        if (!window.giancaniOpenSmsComposer(res.telefono, res.smsText) && res.smsUri) {
+          window.open(res.smsUri, '_blank');
         }
+        setFvOtpUi(`📱 App SMS aperta alle ${res.sentAt} (sicura senza permessi bloccanti): tocca Invia sulla tua SIM poi inserisci il codice o attendi la conferma!${res.emailSent ? ' (Email inviata)' : ''}`, '#2563eb');
+        startFvPolling();
       } else if (canale === 'WHATSAPP_LINK') {
         if (res.waUrl) window.open(res.waUrl, '_blank');
         setFvOtpUi(`💬 WhatsApp aperto (invio server ${res.sentAt}). Il sistema rileverà automaticamente il tap del cliente sul link!`, '#2563eb');

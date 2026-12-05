@@ -367,22 +367,65 @@
           <h2>📝 Foglio Visita Digitale Rapido + Firma Touch</h2>
           <p class="muted" style="margin:0 0 8px;">Compila sul posto durante la visita, acquisisci la firma del cliente e invia il riepilogo WhatsApp (con superfici in <strong>metri quadri</strong> e chiusura <strong>— Immobiliare Giancani</strong>).</p>
           <form id="fvQuickForm">
+            <div style="margin-bottom:10px;padding:10px;border-radius:10px;border:1px solid rgba(59,130,246,0.3);background:rgba(59,130,246,0.06);">
+              <label style="margin:0 0 6px;display:block;color:#1e40af;font-weight:700;">🪪 Compilazione Automatica da Documento (Carta d'Identità / Patente)</label>
+              <div style="display:flex;gap:8px;flex-wrap:wrap;">
+                <label class="btn btn-outline btn-sm" style="flex:1;cursor:pointer;text-align:center;margin:0;border-color:#2563eb;color:#1d4ed8;">
+                  📷 Scatta Foto Documento
+                  <input id="fvDocCamera" type="file" accept="image/*" capture="environment" style="display:none;">
+                </label>
+                <label class="btn btn-outline btn-sm" style="flex:1;cursor:pointer;text-align:center;margin:0;border-color:#2563eb;color:#1d4ed8;">
+                  🖼️ Scegli da Galleria
+                  <input id="fvDocGallery" type="file" accept="image/*" style="display:none;">
+                </label>
+              </div>
+              <div id="fvDocScanStatus" style="display:none;margin-top:6px;font-size:12px;font-weight:700;color:#1d4ed8;"></div>
+            </div>
             <div class="grid-2">
               <div>
-                <label>Nome &amp; Cognome Visitatore</label>
-                <input id="fvNome" type="text" placeholder="Es. Marco Bianchi" required>
+                <label>Nome &amp; Cognome Visitatore (Cognome Nome)</label>
+                <input id="fvNome" type="text" placeholder="Es. ROSSI MARIO" required>
               </div>
               <div>
                 <label>Telefono Cellulare / WhatsApp</label>
                 <input id="fvTelefono" type="tel" placeholder="Es. 333 123 4567">
               </div>
               <div>
-                <label>Email Cliente (OTP + Copia PDF gratis)</label>
-                <input id="fvEmail" type="email" placeholder="Es. cliente@email.it">
+                <label>Data di Nascita (GG/MM/AAAA)</label>
+                <input id="fvDataNascita" type="text" placeholder="Es. 15/05/1980" inputmode="numeric">
               </div>
               <div>
-                <label>Codice Fiscale / Documento</label>
-                <input id="fvCf" type="text" placeholder="Es. BNCMRC85A01A089Z">
+                <label>Luogo di Nascita (Comune)</label>
+                <input id="fvLuogoNascita" type="text" placeholder="Es. Favara (AG)">
+              </div>
+              <div>
+                <label>Sesso</label>
+                <select id="fvSesso">
+                  <option value="M">M (Uomo)</option>
+                  <option value="F">F (Donna)</option>
+                </select>
+              </div>
+              <div>
+                <label>Codice Fiscale (Auto-generato — controlla)</label>
+                <div style="display:flex;gap:6px;align-items:center;">
+                  <input id="fvCf" type="text" placeholder="Auto-calcolato" style="flex:1;font-family:monospace;text-transform:uppercase;">
+                  <button id="btnFvCalcCf" type="button" class="btn btn-outline btn-sm" style="width:auto;white-space:nowrap;">🧮 Calcola CF</button>
+                </div>
+              </div>
+              <div>
+                <label>Luogo di Residenza (Comune)</label>
+                <input id="fvResidenzaLuogo" type="text" placeholder="Es. Favara (AG)">
+              </div>
+              <div>
+                <label>Indirizzo Residenza (Via / Piazza e Numero)</label>
+                <div style="display:flex;gap:6px;">
+                  <input id="fvResidenzaVia" type="text" placeholder="Via / Piazza (es. Via Roma)" style="flex:2;">
+                  <input id="fvResidenzaNum" type="text" placeholder="N° (es. 10)" style="flex:1;min-width:75px;">
+                </div>
+              </div>
+              <div>
+                <label>Email Cliente (OTP + Copia PDF gratis)</label>
+                <input id="fvEmail" type="email" placeholder="Es. cliente@email.it">
               </div>
               <div>
                 <label>Immobile Visitato (metri quadri e zona)</label>
@@ -423,6 +466,15 @@
               <button type="submit" class="btn btn-emerald" style="flex:2;">💾 Salva Foglio Visita</button>
             </div>
           </form>
+          <div id="fvResultBox" style="display:none;margin-top:12px;padding:12px;border-radius:12px;border:1.5px solid #10b981;background:rgba(16,185,129,0.08);">
+            <div style="font-weight:800;color:#065f46;font-size:14px;margin-bottom:4px;">✅ Foglio Visita PDF Firmato &amp; Certificato Pronto!</div>
+            <div id="fvResultMeta" style="font-size:12px;color:#334155;line-height:1.45;margin-bottom:8px;"></div>
+            <div style="display:flex;gap:8px;flex-wrap:wrap;">
+              <a id="fvResDownloadLink" href="#" target="_blank" class="btn btn-emerald btn-sm" style="flex:1;text-decoration:none;text-align:center;">⬇️ Scarica PDF</a>
+              <a id="fvResViewLink" href="#" target="_blank" class="btn btn-outline btn-sm" style="flex:1;text-decoration:none;text-align:center;">👁️ Apri su Drive</a>
+              <button id="fvResWaBtn" type="button" class="btn btn-outline btn-sm" style="flex:1;border-color:#25D366;color:#15803d;">💬 Invia WhatsApp</button>
+            </div>
+          </div>
           <div style="margin-top:12px;">
             <strong style="font-size:12.5px; color:#b45309;">📋 Ultimi Fogli Visita Salvati</strong>
             <div id="fvSavedList"></div>

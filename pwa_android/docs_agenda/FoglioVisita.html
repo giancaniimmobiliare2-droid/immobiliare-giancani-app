@@ -239,7 +239,8 @@ select{background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/
     <img id="successQr" src="" alt="QR" style="width:130px;height:130px;display:block;">
   </div>
   <div class="success-btns">
-    <a id="lnkPdf" href="#" target="_blank" class="btn"><i class="fa-solid fa-file-pdf"></i> Apri PDF</a>
+    <a id="lnkPdf" href="#" target="_blank" class="btn"><i class="fa-solid fa-download"></i> Scarica PDF</a>
+    <a id="lnkPdfDrive" href="#" target="_blank" class="btn btn-secondary"><i class="fa-solid fa-file-pdf"></i> Apri su Drive</a>
     <a id="btnWaShare" href="#" target="_blank" class="btn btn-secondary" style="border-color:#25D366;color:#25D366;background:rgba(37,211,102,0.06);"><i class="fa-brands fa-whatsapp"></i> Invia WhatsApp</a>
     <button type="button" class="btn btn-secondary" onclick="location.reload()"><i class="fa-solid fa-arrows-rotate"></i> Nuovo Sopralluogo</button>
   </div>
@@ -740,15 +741,20 @@ function aggiungiCliente(data) {
     +'<button type="button" class="btn btn-secondary" onclick="cercaContattoDaInput(\''+id+'\')" style="min-height:auto; height:50px; width:50px; padding:0; display:flex; align-items:center; justify-content:center; border-radius:0.8rem; flex-shrink:0;"><i class="fa-solid fa-magnifying-glass-list text-accent"></i></button>'
     +'</div></div>'
     +'<div class="grid-3">'
-    +'<div class="form-group"><label>Nato il</label><input type="text" class="cli-nascita" value="'+(data.dataNascita||'')+'" placeholder="GG/MM/AAAA"></div>'
-    +'<div class="form-group"><label>A</label><input type="text" class="cli-luogo" value="'+(data.luogoNascita||'')+'" placeholder="Luogo"></div>'
+    +'<div class="form-group"><label>Data di Nascita</label><input type="text" class="cli-nascita" value="'+(data.dataNascita||'')+'" placeholder="GG/MM/AAAA"></div>'
+    +'<div class="form-group"><label>Luogo di Nascita</label><input type="text" class="cli-luogo" value="'+(data.luogoNascita||'')+'" placeholder="Comune"></div>'
     +'<div class="form-group"><label>Sesso</label><select class="cli-sesso"><option value="M"'+(data.sesso==='M'?' selected':'')+'>M</option><option value="F"'+(data.sesso==='F'?' selected':'')+'>F</option></select></div>'
     +'</div>'
     +'<div class="grid-2">'
     +'<div class="form-group"><label><i class="fa-solid fa-fingerprint"></i> Cod. Fiscale</label><input type="text" class="cli-cf" value="'+(data.cf||'')+'" placeholder="Codice Fiscale" style="font-family:monospace;cursor:pointer;" onclick="if(!this.value) calcolaCf(\''+id+'\')"></div>'
     +'<div class="form-group" style="justify-content:flex-end;"><button type="button" class="btn btn-secondary" onclick="calcolaCf(\''+id+'\')" style="width:100%;min-height:56px;"><i class="fa-solid fa-calculator"></i> Calcola CF</button></div>'
     +'</div>'
-    +'<div class="form-group"><label><i class="fa-solid fa-map-marker-alt"></i> Residenza</label><input type="text" class="cli-residenza" value="'+(data.residenza||'')+'" placeholder="Via, Citta, CAP"></div>'
+    +'<div class="form-group"><label><i class="fa-solid fa-city"></i> Luogo di Residenza (Comune)</label><input type="text" class="cli-res-luogo" value="" placeholder="Es. Favara (AG)"></div>'
+    +'<div class="grid-2">'
+    +'<div class="form-group"><label><i class="fa-solid fa-road"></i> Indirizzo (Via / Piazza)</label><input type="text" class="cli-res-via" value="" placeholder="Es. Via Roma"></div>'
+    +'<div class="form-group"><label>N° Civico</label><input type="text" class="cli-res-num" value="" placeholder="Es. 10"></div>'
+    +'</div>'
+    +'<input type="hidden" class="cli-residenza" value="'+(data.residenza||'')+'">'
     +'<div class="form-group"><label><i class="fa-solid fa-envelope"></i> Email Cliente (OTP + Copia PDF gratis)</label><input type="email" class="cli-email" value="'+(data.email||'')+'" placeholder="cliente@email.it" inputmode="email"></div>'
     +'<div class="form-group"><label><i class="fa-solid fa-mobile-screen-button"></i> Cellulare</label>'
     +'<div style="display:flex; gap:0.5rem; width:100%;">'
@@ -790,6 +796,7 @@ function aggiungiCliente(data) {
     +'<label for="gdpr_'+id+'" style="font-size:0.7rem;line-height:1.4;color:var(--text-muted);">Acconsento al trattamento dei dati personali (GDPR UE 2016/679).</label>'
     +'</div>';
   document.getElementById('listaClienti').appendChild(card);
+  if (data.residenza) _applicaResidenzaCard(card, data.residenza);
   cambiaTipoFirma(document.getElementById('tipoFirma').value);
   
   if (!data.cf && data.nome && data.dataNascita && data.luogoNascita) {
@@ -861,6 +868,10 @@ function initAutoCfListeners() {
       else card.removeAttribute('data-cf-manual');
       return;
     }
+    if (target.classList.contains('cli-res-via') || target.classList.contains('cli-res-num') || target.classList.contains('cli-res-luogo')) {
+      _sincronizzaResidenzaCard(card);
+      return;
+    }
     if (target.classList.contains('cli-luogo')) {
       card.removeAttribute('data-belfiore');
     }
@@ -885,6 +896,43 @@ function _normalizzaDataItaliana(raw) {
   var mIso = s.match(/^(\d{4})\/(\d{2})\/(\d{2})$/);
   if (mIso) return mIso[3] + '/' + mIso[2] + '/' + mIso[1];
   return s;
+}
+
+function _sincronizzaResidenzaCard(card) {
+  if (!card) return;
+  var via = (card.querySelector('.cli-res-via') ? card.querySelector('.cli-res-via').value.trim() : '');
+  var num = (card.querySelector('.cli-res-num') ? card.querySelector('.cli-res-num').value.trim() : '');
+  var luogo = (card.querySelector('.cli-res-luogo') ? card.querySelector('.cli-res-luogo').value.trim() : '');
+  var ind = [via, num ? ('n. ' + num) : ''].filter(Boolean).join(' ');
+  var tot = [ind, luogo].filter(Boolean).join(', ');
+  var hiddenEl = card.querySelector('.cli-residenza');
+  if (hiddenEl && tot) hiddenEl.value = tot;
+}
+
+function _applicaResidenzaCard(card, raw) {
+  if (!card) return;
+  var txt = String(raw || '').trim();
+  var hiddenEl = card.querySelector('.cli-residenza');
+  if (hiddenEl) hiddenEl.value = txt;
+  var viaEl = card.querySelector('.cli-res-via');
+  var numEl = card.querySelector('.cli-res-num');
+  var luogoEl = card.querySelector('.cli-res-luogo');
+  if (!txt) return;
+  var m = txt.match(/^(.*?(?:VIA|VIALE|PIAZZA|CORSO|LARGO|VICOLO|CONTRADA|C\.DA|STRADA)\s+[^\d,;]+?)[\s,]*(?:N\.?\s*)?(\d+[A-Z\/]*)\b[\s,\-]*(.*)$/i);
+  if (m) {
+    if (viaEl) viaEl.value = m[1].trim();
+    if (numEl) numEl.value = m[2].trim();
+    if (luogoEl) luogoEl.value = (m[3] || '').trim();
+    return;
+  }
+  var m2 = txt.match(/^([^,\d]+?)\s+(\d+[A-Z\/]*)(?:\s*[,\-]\s*(.*))?$/i);
+  if (m2) {
+    if (viaEl) viaEl.value = m2[1].trim();
+    if (numEl) numEl.value = m2[2].trim();
+    if (luogoEl) luogoEl.value = (m2[3] || '').trim();
+    return;
+  }
+  if (viaEl) viaEl.value = txt;
 }
 
 function calcolaCf(id, silent) {
@@ -1300,6 +1348,7 @@ setInterval(salvaInBozzeSilenzioso, 60000);
 function raccogliDatiForm() {
   var clienti=[];
   document.querySelectorAll('#listaClienti .client-card').forEach(function(card){
+    _sincronizzaResidenzaCard(card);
     var emailEl = card.querySelector('.cli-email');
     clienti.push({
       nome:card.querySelector('.cli-nome').value.trim().toUpperCase(),
@@ -1413,15 +1462,18 @@ function inviaForm() {
           document.getElementById('app').style.display='none';
           document.getElementById('bottom-nav').style.display='none';
           document.getElementById('progress-bar').style.display='none';
-          var pdfFinal = res.urlPdfCliente || res.urlPdf;
+          var pdfFinal = res.urlPdf || res.urlPdfCliente;
+          var pdfDrive = res.urlPdfView || res.urlPdfCliente || pdfFinal;
           document.getElementById('successQr').src='https://api.qrserver.com/v1/create-qr-code/?size=150x150&data='+encodeURIComponent(pdfFinal);
           document.getElementById('lnkPdf').href=pdfFinal;
+          var lnkDrive = document.getElementById('lnkPdfDrive');
+          if (lnkDrive) lnkDrive.href = pdfDrive;
           var tel=(res.telefonoCliente||'').replace(/\D/g,'');
           var shareText='Copia foglio visita certificato ('+(res.tokenRif||'')+'): '+pdfFinal+' — Immobiliare Giancani';
           document.getElementById('btnWaShare').href=res.waShareUrl || ('https://wa.me/'+(tel.startsWith('39')?tel:('39'+tel))+'?text='+encodeURIComponent(shareText));
           var metaEl=document.getElementById('successAuditMeta');
           if(metaEl){
-            metaEl.innerHTML='<strong>Ref:</strong> '+(res.tokenRif||'-')+'<br><strong>OTP:</strong> '+(res.otpAudit||'-')+'<br><strong>SHA-256 PDF:</strong> '+(res.pdfSha256||'-')+(res.emailCopiaInviate?('<br>📧 Copia PDF inviata via Email ('+res.emailCopiaInviate+')'):'');
+            metaEl.innerHTML='<strong>Ref:</strong> '+(res.tokenRif||'-')+'<br><strong>OTP:</strong> '+(res.otpAudit||'-')+'<br><strong>Archivio:</strong> '+(res.drivePath||'Google Drive / 📁 ARCHIVIO_VISITE_GIANCANI')+'<br><strong>SHA-256 PDF:</strong> '+(res.pdfSha256||'-')+(res.emailCopiaInviate?('<br>📧 Copia PDF inviata via Email ('+res.emailCopiaInviate+')'):'');
           }
           document.getElementById('success-panel').classList.add('success-active');
         } else {
@@ -1495,7 +1547,7 @@ function processaFotoDocumento(input, id) {
                 if (res.nome)         card.querySelector('.cli-nome').value      = res.nome;
                 if (res.dataNascita)  card.querySelector('.cli-nascita').value   = res.dataNascita;
                 if (res.luogoNascita) card.querySelector('.cli-luogo').value     = res.luogoNascita;
-                if (res.residenza)    card.querySelector('.cli-residenza').value = res.residenza;
+                if (res.residenza)    _applicaResidenzaCard(card, res.residenza);
                 if (res.sesso)        card.querySelector('.cli-sesso').value     = res.sesso;
                 if (res.belfiore && /^[A-Z]\d{3}$/.test(String(res.belfiore).toUpperCase())) {
                   card.setAttribute('data-belfiore', String(res.belfiore).toUpperCase());
@@ -1615,7 +1667,7 @@ function autocompilaCampiCliente(datiCliente) {
   if (datiCliente.dataNascita)  card.querySelector('.cli-nascita').value = datiCliente.dataNascita;
   if (datiCliente.luogoNascita) card.querySelector('.cli-luogo').value = datiCliente.luogoNascita;
   if (datiCliente.sesso)        card.querySelector('.cli-sesso').value = datiCliente.sesso;
-  if (datiCliente.residenza)    card.querySelector('.cli-residenza').value = datiCliente.residenza;
+  if (datiCliente.residenza)    _applicaResidenzaCard(card, datiCliente.residenza);
   if (datiCliente.email && card.querySelector('.cli-email')) card.querySelector('.cli-email').value = datiCliente.email;
   if (datiCliente.telefono)     impostaTelefonoCard(card, datiCliente.telefono);
   

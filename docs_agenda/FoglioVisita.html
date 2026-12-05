@@ -484,6 +484,7 @@ function inizializzaPagina() {
 
   try {
     updateStepUI();
+    initAutoCfListeners();
     setDebug('STEP 4 - UI OK', '#f97316');
   } catch(e) { setDebug('CRASH STEP 4: '+e.toString(),'#dc2626'); return; }
 
@@ -792,7 +793,7 @@ function aggiungiCliente(data) {
   cambiaTipoFirma(document.getElementById('tipoFirma').value);
   
   if (!data.cf && data.nome && data.dataNascita && data.luogoNascita) {
-    setTimeout(function() { calcolaCf(id); }, 100);
+    setTimeout(function() { calcolaCf(id, true); }, 100);
   }
 }
 
@@ -842,43 +843,136 @@ function simulaDocScan(id, source) {
   },1500);
 }
 
-function calcolaCf(id) {
+var _cfDebounceTimers = {};
+var _belfioreRemoteCache = {};
+var _belfiorePendingKeys = {};
+
+function initAutoCfListeners() {
+  var lista = document.getElementById('listaClienti');
+  if (!lista || lista.getAttribute('data-cf-listener') === '1') return;
+  lista.setAttribute('data-cf-listener', '1');
+  var handler = function(ev) {
+    var target = ev.target;
+    if (!target) return;
+    var card = target.closest('.client-card');
+    if (!card || !card.id) return;
+    if (target.classList.contains('cli-cf')) {
+      if (target.value.trim()) card.setAttribute('data-cf-manual', '1');
+      else card.removeAttribute('data-cf-manual');
+      return;
+    }
+    if (target.classList.contains('cli-luogo')) {
+      card.removeAttribute('data-belfiore');
+    }
+    if (target.classList.contains('cli-nome') || target.classList.contains('cli-nascita') || target.classList.contains('cli-luogo') || target.classList.contains('cli-sesso')) {
+      if (card.getAttribute('data-cf-manual') === '1') return;
+      _programmaAutoCalcoloCf(card.id);
+    }
+  };
+  lista.addEventListener('input', handler);
+  lista.addEventListener('change', handler);
+}
+
+function _programmaAutoCalcoloCf(id) {
+  if (_cfDebounceTimers[id]) clearTimeout(_cfDebounceTimers[id]);
+  _cfDebounceTimers[id] = setTimeout(function() {
+    calcolaCf(id, true);
+  }, 300);
+}
+
+function _normalizzaDataItaliana(raw) {
+  var s = String(raw || '').trim().replace(/[-.]/g, '/');
+  var mIso = s.match(/^(\d{4})\/(\d{2})\/(\d{2})$/);
+  if (mIso) return mIso[3] + '/' + mIso[2] + '/' + mIso[1];
+  return s;
+}
+
+function calcolaCf(id, silent) {
   var card = document.getElementById(id);
+  if (!card) return;
   var cfInput = card.querySelector('.cli-cf');
 
   // Recupero dei dati inseriti nei campi del visitatore
   var nomeCompleto = card.querySelector('.cli-nome').value.trim().toUpperCase();
-  var dataNascita = card.querySelector('.cli-nascita').value.trim(); // Ci aspettiamo GG/MM/AAAA
+  var dataNascita = _normalizzaDataItaliana(card.querySelector('.cli-nascita').value);
   var luogo = card.querySelector('.cli-luogo').value.trim().toUpperCase();
-  var sesso = card.querySelector('.cli-sesso').value;
+  var sesso = card.querySelector('.cli-sesso').value || 'M';
 
   // Controllo bloccante se mancano dati essenziali
-  if (!nomeCompleto || !dataNascita || !luogo) {
-    alert("⚠️ Inserisci prima: Cognome e Nome, Data di Nascita e Luogo per calcolare il CF. Immobiliare Giancani");
+  if (!nomeCompleto || !dataNascita || !luogo || !/^\d{2}\/\d{2}\/\d{4}$/.test(dataNascita)) {
+    if (!silent) {
+      alert("⚠️ Inserisci prima: Cognome e Nome, Data di Nascita (GG/MM/AAAA) e Luogo per calcolare il CF. — Immobiliare Giancani");
+    }
     return;
   }
 
   // Separazione standard tra primo blocco (Cognome) e il resto (Nome)
   var parti = nomeCompleto.split(/\s+/);
+  if (parti.length < 2 && silent) return;
   var cognome = parti[0] || "";
   var nome = parti.slice(1).join(" ") || "";
   if (nome === "") { cognome = nomeCompleto; nome = nomeCompleto; }
 
-  // Database rapido locale dei codici Belfiore per la tua zona operativa
+  var luogoClean = luogo.replace(/\s*[\(\[][^)\]]*[\)\]]\s*/g, '').replace(/\s+/g, ' ').trim();
+  var luogoAscii = luogoClean.normalize ? luogoClean.normalize('NFD').replace(/[\u0300-\u036f]/g, '') : luogoClean;
+
+  // Database rapido locale con codici Belfiore reali verificati
   var codiciComuni = {
-    "FAVARA": "F814", "AGRIGENTO": "A089", "ARAGONA": "A373", "CANICATTÌ": "B602", "CANICATTI": "B602",
-    "PALERMO": "G273", "SCIACCA": "I533", "SICULIANA": "I730", "PORTO EMPEDOCLE": "G914", 
-    "RAVANUSA": "H194", "CAMPOBELLO DI LICATA": "B520", "LICATA": "E573", "PALMA DI MONTECHIARO": "G282",
-    "NARO": "F845", "RACALMUTO": "H148", "GROTTE": "E209", "SAN LEONE": "A089", "CATANIA": "C351", "ROMA": "H501", "MILANO": "F205"
+    "FAVARA": "D514", "AGRIGENTO": "A089", "SAN LEONE": "A089", "ARAGONA": "A351",
+    "CANICATTI": "B602", "PALERMO": "G273", "SCIACCA": "I533", "SICULIANA": "I723",
+    "PORTO EMPEDOCLE": "F299", "RAVANUSA": "H194", "CAMPOBELLO DI LICATA": "B520",
+    "LICATA": "E573", "PALMA DI MONTECHIARO": "G282", "NARO": "F845", "RACALMUTO": "H148",
+    "GROTTE": "E209", "RAFFADALI": "H159", "REALMONTE": "H205", "RIBERA": "H269",
+    "MENFI": "F126", "CASTELTERMINI": "C275", "JOPPOLO GIANCAXIO": "E390",
+    "SANTA ELISABETTA": "I185", "COMITINI": "C928", "CATTOLICA ERACLEA": "C356",
+    "CATANIA": "C351", "MESSINA": "F158", "TRAPANI": "L331", "CALTANISSETTA": "B429",
+    "ENNA": "C342", "RAGUSA": "H163", "SIRACUSA": "I754",
+    "ROMA": "H501", "MILANO": "F205", "TORINO": "L219", "NAPOLI": "F839", "BOLOGNA": "A944"
   };
 
-  var codiceBelfiore = codiciComuni[luogo] || "X000"; 
-  if (codiceBelfiore === "X000") {
-    var belfioreManuale = prompt("Comune fuori provincia o non mappato da DarIA.\nInserisci il codice Belfiore di 4 caratteri (es. F814):", "");
-    if (belfioreManuale && belfioreManuale.length === 4) {
-      codiceBelfiore = belfioreManuale.toUpperCase();
+  var codiceBelfiore = codiciComuni[luogoAscii] || codiciComuni[luogoClean] || _belfioreRemoteCache[luogoAscii] || "";
+  if (!codiceBelfiore) {
+    var attrBel = (card.getAttribute('data-belfiore') || '').trim().toUpperCase();
+    if (/^[A-Z]\d{3}$/.test(attrBel)) codiceBelfiore = attrBel;
+  }
+
+  if (!codiceBelfiore) {
+    if (luogoAscii.length >= 3 && typeof google !== 'undefined' && google.script && google.script.run) {
+      if (!_belfiorePendingKeys[luogoAscii]) {
+        _belfiorePendingKeys[luogoAscii] = true;
+        google.script.run
+          .withSuccessHandler(function(resBel) {
+            delete _belfiorePendingKeys[luogoAscii];
+            if (resBel && resBel.successo && /^[A-Z]\d{3}$/.test(String(resBel.belfiore || '').toUpperCase())) {
+              var belOk = String(resBel.belfiore).toUpperCase();
+              _belfioreRemoteCache[luogoAscii] = belOk;
+              var curCard = document.getElementById(id);
+              if (curCard) curCard.setAttribute('data-belfiore', belOk);
+              calcolaCf(id, true);
+            } else if (!silent) {
+              var belfioreMan = prompt("Comune fuori provincia o non mappato da DarIA.\nInserisci il codice Belfiore di 4 caratteri (es. D514 per Favara):", "");
+              if (belfioreMan && /^[A-Za-z]\d{3}$/.test(belfioreMan.trim())) {
+                _belfioreRemoteCache[luogoAscii] = belfioreMan.trim().toUpperCase();
+                calcolaCf(id, true);
+              }
+            }
+          })
+          .withFailureHandler(function() {
+            delete _belfiorePendingKeys[luogoAscii];
+          })
+          .ottieniCodiceBelfioreComune(luogoClean);
+      }
+      return;
+    }
+    if (!silent) {
+      var belfioreManuale = prompt("Comune fuori provincia o non mappato da DarIA.\nInserisci il codice Belfiore di 4 caratteri (es. D514 per Favara):", "");
+      if (belfioreManuale && /^[A-Za-z]\d{3}$/.test(belfioreManuale.trim())) {
+        codiceBelfiore = belfioreManuale.trim().toUpperCase();
+      } else {
+        return;
+      }
     } else {
-      return; // Interrompe se l'utente annulla il prompt
+      return;
     }
   }
 
@@ -886,9 +980,10 @@ function calcolaCf(id) {
     // Generazione del codice ed inserimento diretto nel campo
     var cfCalcolato = generaCodiceFiscaleItaliano(cognome, nome, dataNascita, sesso, codiceBelfiore);
     cfInput.value = cfCalcolato;
+    card.removeAttribute('data-cf-manual');
     cfInput.style.borderColor = "var(--success)";
   } catch (e) {
-    alert("❌ Impossibile calcolare il codice: " + e.toString());
+    if (!silent) alert("❌ Impossibile calcolare il codice: " + e.toString());
   }
 }
 
@@ -916,7 +1011,9 @@ function generaCodiceFiscaleItaliano(cognome, nome, data, sesso, belfiore) {
 }
 
 function calcolaLettereCF(stringa, isNome) {
-  var str = stringa.replace(/[^A-Z]/g, "");
+  var norm = String(stringa || "").toUpperCase();
+  if (norm.normalize) norm = norm.normalize("NFD").replace(/[\u0300-\u036f]/g, "");
+  var str = norm.replace(/[^A-Z]/g, "");
   var cons = str.replace(/[AEIOU]/g, "");
   var voc = str.replace(/[^AEIOU]/g, "");
 
@@ -1393,17 +1490,30 @@ function processaFotoDocumento(input, id) {
           .withSuccessHandler(function(res) {
             statusEl.style.display = 'none';
             if (res && res.successo && res.ocrSuccesso) {
-              var card = document.getElementById(res.idCardHtml);
+              var card = document.getElementById(res.idCardHtml || id);
               if (card) {
                 if (res.nome)         card.querySelector('.cli-nome').value      = res.nome;
                 if (res.dataNascita)  card.querySelector('.cli-nascita').value   = res.dataNascita;
                 if (res.luogoNascita) card.querySelector('.cli-luogo').value     = res.luogoNascita;
-                if (res.cf)           card.querySelector('.cli-cf').value        = res.cf;
                 if (res.residenza)    card.querySelector('.cli-residenza').value = res.residenza;
                 if (res.sesso)        card.querySelector('.cli-sesso').value     = res.sesso;
-                
+                if (res.belfiore && /^[A-Z]\d{3}$/.test(String(res.belfiore).toUpperCase())) {
+                  card.setAttribute('data-belfiore', String(res.belfiore).toUpperCase());
+                } else {
+                  card.removeAttribute('data-belfiore');
+                }
+                card.removeAttribute('data-cf-manual');
+
+                var cfPulito = String(res.cf || '').toUpperCase().replace(/[^A-Z0-9]/g, '');
+                if (cfPulito.length === 16) {
+                  card.querySelector('.cli-cf').value = cfPulito;
+                } else {
+                  card.querySelector('.cli-cf').value = '';
+                  calcolaCf(card.id, true);
+                }
+
                 // Aggancia l'ID leggero del file Drive alla scheda cliente
-                card.setAttribute('data-doc-id', res.fileId); 
+                if (res.fileId) card.setAttribute('data-doc-id', res.fileId);
                 card.querySelector('.cli-cf').style.borderColor = "var(--success)";
                 
                 statusEl.style.display = 'block';

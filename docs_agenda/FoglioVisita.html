@@ -1015,17 +1015,11 @@ function inviaOtpCanale(id, canale) {
       card.setAttribute('data-otp-token', res.token || '');
 
       if (canale === 'SMS_SIM') {
-        sendSmsViaBridgeOrApp(res.telefono, res.smsText).then(function(smsRes) {
-          if (smsRes && smsRes.ok) {
-            if (hint) hint.innerHTML = '📱 <strong>SMS inviato dalla tua SIM</strong> alle ' + res.sentAt + '. Chiedi il codice al cliente o attendi conferma link.' + (res.emailSent ? ' (Email inviata)' : '');
-          } else {
-            if (!openSmsComposerFv(res.telefono, res.smsText) && res.smsUri) {
-              window.open(res.smsUri, '_blank');
-            }
-            if (hint) hint.innerHTML = '📱 <strong>App SMS aperta</strong> alle ' + res.sentAt + '. Invia il messaggio al cliente poi digita il codice o clicca 🔄.';
-          }
-          _avviaPollingOtpCard(id);
-        });
+        if (!openSmsComposerFv(res.telefono, res.smsText) && res.smsUri) {
+          window.open(res.smsUri, '_blank');
+        }
+        if (hint) hint.innerHTML = '📱 <strong>App SMS aperta</strong> alle ' + res.sentAt + ': tocca Invia sulla tua SIM, poi digita il codice o attendi conferma link.' + (res.emailSent ? ' (Email inviata)' : '');
+        _avviaPollingOtpCard(id);
       } else if (canale === 'WHATSAPP_LINK') {
         if (res.waUrl) window.open(res.waUrl, '_blank');
         if (hint) hint.innerHTML = '💬 <strong>Link WhatsApp pronto</strong> (invio server ' + res.sentAt + '). Appena il cliente tocca Conferma sul suo telefono, questo riquadro diventa verde.';

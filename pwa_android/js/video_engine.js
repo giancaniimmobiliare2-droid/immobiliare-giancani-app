@@ -778,9 +778,19 @@ function disegnaOutroAnimato(ctx, w, h, logoImg, scheda, outroProg, elapsedSec, 
   ctx.restore();
 }
 
+export function resolveVideoDimensions(formato = '9:16') {
+  const f = String(formato || '9:16').trim();
+  if (f === '16:9') return { w: 1280, h: 720, previewW: 440, previewH: 248, isLandscape: true };
+  if (f === '1:1') return { w: 1080, h: 1080, previewW: 320, previewH: 320, isLandscape: false };
+  if (f === '4:5') return { w: 1080, h: 1350, previewW: 288, previewH: 360, isLandscape: false };
+  if (f === '4:3') return { w: 1200, h: 900, previewW: 360, previewH: 270, isLandscape: true };
+  return { w: 720, h: 1280, previewW: 248, previewH: 440, isLandscape: false };
+}
+
 export async function generaCopertinaHD(mediaList, logoUrl, scheda, formato = '9:16', logoAnimation = 'shimmer_glow', mostraLogo = true) {
-  const w = formato === '16:9' ? 1280 : 720;
-  const h = formato === '16:9' ? 720 : 1280;
+  const dims = resolveVideoDimensions(formato);
+  const w = dims.w;
+  const h = dims.h;
   const canvas = document.createElement('canvas');
   canvas.width = w;
   canvas.height = h;
@@ -802,7 +812,7 @@ export async function generaCopertinaHD(mediaList, logoUrl, scheda, formato = '9
   if (mostraLogo) {
     try {
       const logo = await caricaImmagine(logoUrl);
-      const maxW = formato === '16:9' ? w * 0.24 : w * 0.36;
+      const maxW = dims.isLandscape ? w * 0.24 : w * 0.34;
       const sc = Math.min(maxW / logo.width, (h * 0.14) / logo.height);
       const lw = logo.width * sc;
       const lh = logo.height * sc;
@@ -1158,8 +1168,9 @@ export async function renderizzaVideoOnDevice({
   const introSpanForSegments = hasCentral ? introDuration : bodyDuration;
   const segments = buildTimelineSegments(activeIntroPool, activeIntroCfgs, introSpanForSegments, effetto);
 
-  const w = formato === '16:9' ? 1280 : 720;
-  const h = formato === '16:9' ? 720 : 1280;
+  const outDims = resolveVideoDimensions(formato);
+  const w = outDims.w;
+  const h = outDims.h;
   const canvas = document.createElement('canvas');
   canvas.width = w;
   canvas.height = h;
@@ -1395,7 +1406,7 @@ export async function renderizzaVideoOnDevice({
 
         // Logo AGENZIA SCONTORNATO (solo se mostraLogo = true)
         if (mostraLogo && logoImg) {
-          const maxLw = formato === '16:9' ? w * 0.18 : w * 0.28;
+          const maxLw = outDims.isLandscape ? w * 0.18 : w * 0.28;
           const scL = Math.min(maxLw / logoImg.width, (h * 0.10) / logoImg.height);
           const lw = logoImg.width * scL;
           const lh = logoImg.height * scL;

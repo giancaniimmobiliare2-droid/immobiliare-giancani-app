@@ -861,7 +861,10 @@ async function creaSoloFoglioECartella() {
     const descColF = $('#drvDescGenerale').value.trim() ? forzaBrandingChiusura($('#drvDescGenerale').value) : generaTestoDescrittivoStanza(datiScheda.tipoImmobile, datiScheda, folderName);
     const out = await gasPostJson({ action: 'crea_foglio_sheet', nomeCartella: folderName, datiScheda, descrizioneColonnaF: descColF });
     if (out.success) {
-      resBox.innerHTML = `<div class="info-banner gold-banner">✅ <strong>Creato!</strong> Foglio: <strong>${escapeHtml(out.tabName)}</strong><br>— Immobiliare Giancani</div>`;
+      const botHtml = out.bot48h && out.bot48h.ownerReportUrl
+        ? `<br>⏰ <strong>Bot Report 48h XML attivato</strong> (${escapeHtml(out.bot48h.dueAtStr || 'tra 48 ore')}): <a href="${escapeHtml(out.bot48h.ownerReportUrl)}" target="_blank" style="color:#047857;font-weight:800;">📊 Pagina Proprietario ↗</a>`
+        : '';
+      resBox.innerHTML = `<div class="info-banner gold-banner">✅ <strong>Creato!</strong> Foglio: <strong>${escapeHtml(out.tabName)}</strong>${botHtml}<br>— Immobiliare Giancani</div>`;
       caricaCartelleDrive();
       caricaElencoFogliSheet();
     } else {
@@ -1230,6 +1233,7 @@ function renderUploadFinalSummaryUI({ total, successCount, fails, totalBytesAll,
       <div style="display:flex; gap:12px; flex-wrap:wrap; margin:8px 0;">
         ${cartellaImmobileUrl ? `<a href="${cartellaImmobileUrl}" target="_blank" style="color:#0284c7; font-weight:800;">📂 Apri Cartella Immobile Drive ↗</a>` : ''}
         ${sheetUrl ? `<a href="${sheetUrl}" target="_blank" style="color:#b45309; font-weight:800;">📊 Apri Foglio Google Sheet ↗</a>` : ''}
+        ${cleanTabTarget ? `<a href="${GAS_WEBAPP_URL}?page=report_proprietario&tab=${encodeURIComponent(cleanTabTarget)}" target="_blank" style="color:#047857; font-weight:800;">🤖 Pagina Proprietario XML (Bot 48h) ↗</a>` : ''}
       </div>
       <div class="row-actions" style="margin-top:8px;">
         <button type="button" class="btn btn-emerald btn-sm" id="btnPostUpOpenGal" style="flex:1;">🖼️ Apri in Galleria Foto</button>

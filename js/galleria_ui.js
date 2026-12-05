@@ -1785,10 +1785,77 @@ let _grafPreviewAudioEl = null;
 let _grafPreviewRafId = 0;
 let _grafPreviewActiveIdx = -1;
 
-function getPaletteGiornoCorrente(offsetIdx = 0) {
-  const day = new Date().getDay();
-  const baseIdx = (day + Number(offsetIdx || 0)) % PALETTE_STORIE_7.length;
-  return PALETTE_STORIE_7[baseIdx] || PALETTE_STORIE_7[0];
+const LS_GRAFICHE_SEED_KEY = 'GIANCANI_GRAFICHE_DAY_SEED_V1';
+
+function hashStr32(str) {
+  let h = 2166136261;
+  const s = String(str || '');
+  for (let i = 0; i < s.length; i++) {
+    h ^= s.charCodeAt(i);
+    h = Math.imul(h, 16777619) >>> 0;
+  }
+  return h >>> 0;
+}
+
+function getOggiRomaStr() {
+  try {
+    return new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Rome', year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date());
+  } catch {
+    return new Date().toISOString().slice(0, 10);
+  }
+}
+
+function getGraficheSeedState(bumpRoll = false, currentItems = null) {
+  const oggi = getOggiRomaStr();
+  let saved = { day: oggi, roll: 0, prevPics: {} };
+  try {
+    const raw = JSON.parse(localStorage.getItem(LS_GRAFICHE_SEED_KEY) || 'null');
+    if (raw && typeof raw === 'object') {
+      if (raw.day === oggi) {
+        saved = { day: oggi, roll: Number(raw.roll || 0), prevPics: raw.prevPics || {} };
+      } else {
+        // Nuovo giorno: salva foto di ieri in prevPics per evitarne la ripetizione
+        saved = { day: oggi, roll: 0, prevPics: raw.lastShownPics || raw.prevPics || {} };
+      }
+    }
+  } catch {}
+
+  if (bumpRoll) {
+    if (Array.isArray(currentItems) && currentItems.length) {
+      const nextPrev = { ...(saved.prevPics || {}) };
+      for (const it of currentItems) {
+        if (it?.tabName && it?.pic) nextPrev[it.tabName] = it.pic;
+      }
+      saved.prevPics = nextPrev;
+    }
+    saved.roll = (saved.roll || 0) + 1;
+  }
+
+  localStorage.setItem(LS_GRAFICHE_SEED_KEY, JSON.stringify(saved));
+  return { ...saved, seed: `${saved.day}::r${saved.roll}` };
+}
+
+function salvaUltimeFotoMostrateGrafiche(items) {
+  try {
+    const raw = JSON.parse(localStorage.getItem(LS_GRAFICHE_SEED_KEY) || 'null') || { day: getOggiRomaStr(), roll: 0, prevPics: {} };
+    const shown = {};
+    for (const it of items || []) {
+      if (it?.tabName && it?.pic) shown[it.tabName] = it.pic;
+    }
+    raw.lastShownPics = shown;
+    localStorage.setItem(LS_GRAFICHE_SEED_KEY, JSON.stringify(raw));
+  } catch {}
+}
+
+function getPaletteGiornoCorrente(_unusedOffset = 0) {
+  const selPal = $('#selGrafichePalette0840')?.value || 'auto';
+  if (selPal !== 'auto') {
+    const pIdx = Number(selPal);
+    if (!Number.isNaN(pIdx) && PALETTE_STORIE_7[pIdx]) return PALETTE_STORIE_7[pIdx];
+  }
+  const st = getGraficheSeedState(false);
+  const idx = hashStr32(`${st.seed}::palette`) % PALETTE_STORIE_7.length;
+  return PALETTE_STORIE_7[idx] || PALETTE_STORIE_7[0];
 }
 
 function getGraficaMusicChoice(idx = 0) {
@@ -1871,9 +1938,12 @@ function toggleGraficaMusicPreview(idx = -1) {
   showToast(`🎵 In riproduzione: ${music.label}`);
 }
 
-function getResolvedStyleKey(idx) {
+function getResolvedStyleKey(_unusedIdx = 0) {
   const selStyle = $('#selGraficheStile0840')?.value || 'auto';
-  return selStyle === 'auto' ? STILI_BOT_10[idx % STILI_BOT_10.length].id : selStyle;
+  if (selStyle !== 'auto') return selStyle;
+  const st = getGraficheSeedState(false);
+  const sIdx = hashStr32(`${st.seed}::style`) % STILI_BOT_10.length;
+  return STILI_BOT_10[sIdx].id;
 }
 
 async function decodeImageFromUrl(url) {
@@ -2042,23 +2112,66 @@ function drawCoverPhoto(ctx, imgObj, x, y, w, h, radius = 0, zoom = 1.0) {
 
 function drawWrappedText(ctx, text, x, y, maxW, lineH, maxLines = 6) {
   const words = String(text || '').split(/\s+/).filter(Boolean);
+  if (!words.length) return y;
+  const lines = [];
   let line = '';
-  let curY = y;
-  let count = 0;
-  for (const wd of words) {
+  for (let i = 0; i < words.length; i++) {
+    const wd = words[i];
     const test = line ? `${line} ${wd}` : wd;
     if (ctx.measureText(test).width > maxW && line) {
-      ctx.fillText(line, x, curY);
-      count++;
-      if (count >= maxLines) return curY;
+      lines.push(line);
       line = wd;
-      curY += lineH;
+      if (lines.length >= maxLines) break;
     } else {
       line = test;
     }
   }
-  if (line && count < maxLines) ctx.fillText(line, x, curY);
-  return curY;
+  if (line && lines.length < maxLines) lines.push(line);
+  // Se il testo è stato troncato rispetto alle parole originali, aggiungi ellipsis pulita
+  const renderedWords = lines.join(' ').split(/\s+/).filter(Boolean).length;
+  if (renderedWords < words.length && lines.length) {
+    let last = lines[lines.length - 1];
+    while (last.length > 4 && ctx.measureText(`${last}…`).width > maxW) {
+      last = last.slice(0, -1).trimEnd();
+    }
+    lines[lines.length - 1] = `${last}…`;
+  }
+  let curY = y;
+  for (const ln of lines) {
+    ctx.fillText(ln, x, curY);
+    curY += lineH;
+  }
+  return curY - lineH;
+}
+
+function drawRoomPill(ctx, label, x, y, bgColor, textColor) {
+  if (!label) return 0;
+  ctx.save();
+  ctx.font = 'bold 18px sans-serif';
+  const txt = `📸 ${String(label).toUpperCase().slice(0, 26)}`;
+  const padX = 16;
+  const pillW = Math.min(390, ctx.measureText(txt).width + padX * 2);
+  ctx.fillStyle = bgColor || 'rgba(15,23,42,0.82)';
+  roundRectPath(ctx, x, y, pillW, 34, 17);
+  ctx.fill();
+  ctx.fillStyle = textColor || '#fef08a';
+  ctx.textAlign = 'left';
+  ctx.fillText(txt, x + padX, y + 23);
+  ctx.restore();
+  return pillW;
+}
+
+function drawAgencyFooterLine(ctx, xLeft, xRight, y, accentColor, subColor) {
+  ctx.save();
+  ctx.fillStyle = subColor || 'rgba(100,116,139,0.92)';
+  ctx.font = 'bold 18px sans-serif';
+  ctx.textAlign = 'left';
+  ctx.fillText('📞 320 166 7156 • immobiliaregiancani.it', xLeft, y);
+  ctx.fillStyle = accentColor || '#1e3a8a';
+  ctx.font = 'bold 21px sans-serif';
+  ctx.textAlign = 'right';
+  ctx.fillText('— Immobiliare Giancani', xRight, y);
+  ctx.restore();
 }
 
 function drawLogoProtetto(ctx, x, y, maxW = 190, withPlate = true) {
@@ -2094,66 +2207,88 @@ function disegnaGraficaSocialCanvas(canvas, item, styleKey, palette, imgObjOverr
   const imgObj = imgObjOverride || item.imgObj || (item.pic ? _fotoImgCache.get(item.pic) : null) || null;
 
   const titoloClean = normalizzaMetriQuadri(item.titolo || 'Immobile Esclusivo');
-  const prezzoStr = String(item.prezzo || 'Trattativa Riservata').slice(0, 20);
+  const prezzoStr = String(item.prezzo || 'Trattativa Riservata').slice(0, 22);
   const mqStr = normalizzaMetriQuadriStr(item.mq || '120');
   const zonaStr = String(item.zona || 'Favara').slice(0, 26);
+  const stanzaStr = String(item.stanza || '').trim();
   const colF = forzaBrandingChiusura(normalizzaMetriQuadri(item.colonnaF || `${titoloClean} a ${zonaStr} di ${mqStr}.`));
 
   // Sfondo base
   ctx.fillStyle = pal.bg;
   ctx.fillRect(0, 0, w, h);
 
+  const drawCardShadow = (x, y, cw, ch, r, fill, stroke, lineW = 0) => {
+    ctx.save();
+    ctx.shadowColor = 'rgba(15, 23, 42, 0.22)';
+    ctx.shadowBlur = 24;
+    ctx.shadowOffsetY = 8;
+    ctx.fillStyle = fill;
+    roundRectPath(ctx, x, y, cw, ch, r);
+    ctx.fill();
+    ctx.restore();
+    if (stroke && lineW > 0) {
+      ctx.save();
+      ctx.strokeStyle = stroke;
+      ctx.lineWidth = lineW;
+      roundRectPath(ctx, x, y, cw, ch, r);
+      ctx.stroke();
+      ctx.restore();
+    }
+  };
+
   if (styleKey === 'luxury_glass' || styleKey === 'twilight_penthouse') {
     const isTwilight = styleKey === 'twilight_penthouse';
     drawCoverPhoto(ctx, imgObj, 0, 0, w, h, 0, zoomFactor);
-    const topGrad = ctx.createLinearGradient(0, 0, 0, 220);
-    topGrad.addColorStop(0, isTwilight ? 'rgba(15,23,42,0.88)' : 'rgba(0,0,0,0.78)');
+    const topGrad = ctx.createLinearGradient(0, 0, 0, 240);
+    topGrad.addColorStop(0, isTwilight ? 'rgba(15,23,42,0.9)' : 'rgba(0,0,0,0.78)');
     topGrad.addColorStop(1, 'rgba(0,0,0,0)');
     ctx.fillStyle = topGrad;
-    ctx.fillRect(0, 0, w, 220);
+    ctx.fillRect(0, 0, w, 240);
 
-    drawLogoProtetto(ctx, 28, 36, 190, true);
-    ctx.fillStyle = isTwilight ? '#fbbf24' : pal.accent;
-    roundRectPath(ctx, w - 260, 38, 232, 52, 26);
-    ctx.fill();
+    const botGrad = ctx.createLinearGradient(0, 740, 0, h);
+    botGrad.addColorStop(0, 'rgba(0,0,0,0)');
+    botGrad.addColorStop(1, 'rgba(15,23,42,0.75)');
+    ctx.fillStyle = botGrad;
+    ctx.fillRect(0, 740, w, h - 740);
+
+    drawLogoProtetto(ctx, 28, 34, 190, true);
+    drawCardShadow(w - 266, 36, 238, 54, 27, isTwilight ? '#fbbf24' : pal.accent);
     ctx.fillStyle = '#0f172a';
     ctx.font = 'bold 23px sans-serif';
     ctx.textAlign = 'center';
-    ctx.fillText(prezzoStr, w - 144, 72);
+    ctx.fillText(prezzoStr, w - 147, 71);
 
-    const cardY = 820;
-    ctx.fillStyle = isTwilight ? 'rgba(15,23,42,0.86)' : pal.darkCard;
-    ctx.strokeStyle = isTwilight ? '#fbbf24' : pal.accent;
-    ctx.lineWidth = 3;
-    roundRectPath(ctx, 26, cardY, w - 52, 426, 26);
-    ctx.fill();
-    ctx.stroke();
+    const cardY = 800;
+    if (stanzaStr) drawRoomPill(ctx, stanzaStr, 30, cardY - 46, isTwilight ? 'rgba(251,191,36,0.94)' : pal.primary, '#ffffff');
+    drawCardShadow(26, cardY, w - 52, 446, 26, isTwilight ? 'rgba(15,23,42,0.88)' : pal.darkCard, isTwilight ? '#fbbf24' : pal.accent, 3);
 
     ctx.fillStyle = '#fbbf24';
-    ctx.font = 'bold 22px sans-serif';
+    ctx.font = 'bold 21px sans-serif';
     ctx.textAlign = 'left';
-    ctx.fillText(`📍 ${zonaStr} • 📐 ${mqStr}`, 52, cardY + 48);
+    ctx.fillText(`📍 ${zonaStr} • 📐 ${mqStr}`, 52, cardY + 46);
     ctx.fillStyle = '#ffffff';
     ctx.font = 'bold 31px sans-serif';
-    ctx.fillText(titoloClean.slice(0, 34), 52, cardY + 90);
+    ctx.fillText(titoloClean.slice(0, 34), 52, cardY + 88);
     ctx.fillStyle = '#e2e8f0';
-    ctx.font = '21px sans-serif';
-    drawWrappedText(ctx, colF, 52, cardY + 136, w - 104, 30, 7);
-    ctx.fillStyle = '#fbbf24';
-    ctx.font = 'bold 22px sans-serif';
-    ctx.textAlign = 'right';
-    ctx.fillText('— Immobiliare Giancani', w - 52, cardY + 398);
+    ctx.font = '20.5px sans-serif';
+    drawWrappedText(ctx, colF, 52, cardY + 132, w - 104, 29, 7);
+    drawAgencyFooterLine(ctx, 52, w - 52, cardY + 416, '#fbbf24', '#cbd5e1');
   } else if (styleKey === 'cb_curved_wave' || styleKey === 'mediterranean_coastal') {
     const wavePrimary = styleKey === 'mediterranean_coastal' ? '#0284c7' : pal.primary;
     const waveAccent = styleKey === 'mediterranean_coastal' ? '#fef3c7' : pal.accent;
     drawCoverPhoto(ctx, imgObj, 0, 0, w, 830, 0, zoomFactor);
 
-    // Onda curva sinusoidale in basso
+    const topGrad = ctx.createLinearGradient(0, 0, 0, 170);
+    topGrad.addColorStop(0, 'rgba(15,23,42,0.58)');
+    topGrad.addColorStop(1, 'rgba(0,0,0,0)');
+    ctx.fillStyle = topGrad;
+    ctx.fillRect(0, 0, w, 170);
+
     ctx.save();
     ctx.fillStyle = wavePrimary;
     ctx.beginPath();
-    ctx.moveTo(0, 760);
-    ctx.bezierCurveTo(220, 680, 480, 845, w, 745);
+    ctx.moveTo(0, 756);
+    ctx.bezierCurveTo(220, 675, 480, 840, w, 740);
     ctx.lineTo(w, h);
     ctx.lineTo(0, h);
     ctx.closePath();
@@ -2161,101 +2296,96 @@ function disegnaGraficaSocialCanvas(canvas, item, styleKey, palette, imgObjOverr
     ctx.strokeStyle = waveAccent;
     ctx.lineWidth = 6;
     ctx.beginPath();
-    ctx.moveTo(0, 760);
-    ctx.bezierCurveTo(220, 680, 480, 845, w, 745);
+    ctx.moveTo(0, 756);
+    ctx.bezierCurveTo(220, 675, 480, 840, w, 740);
     ctx.stroke();
     ctx.restore();
 
     drawLogoProtetto(ctx, 26, 30, 185, true);
-    ctx.fillStyle = waveAccent;
-    roundRectPath(ctx, w - 258, 34, 232, 52, 26);
-    ctx.fill();
+    drawCardShadow(w - 262, 32, 236, 54, 27, waveAccent);
     ctx.fillStyle = '#0f172a';
     ctx.font = 'bold 23px sans-serif';
     ctx.textAlign = 'center';
-    ctx.fillText(prezzoStr, w - 142, 68);
+    ctx.fillText(prezzoStr, w - 144, 67);
 
-    // Card chiara sopra onda
-    const cardY = 825;
-    ctx.fillStyle = 'rgba(255,255,255,0.94)';
-    roundRectPath(ctx, 26, cardY, w - 52, 424, 24);
-    ctx.fill();
+    if (stanzaStr) drawRoomPill(ctx, stanzaStr, 30, 692, 'rgba(15,23,42,0.85)', waveAccent);
+
+    const cardY = 810;
+    drawCardShadow(26, cardY, w - 52, 438, 24, 'rgba(255,255,255,0.96)', waveAccent, 2);
     ctx.fillStyle = '#0f172a';
     ctx.font = 'bold 30px sans-serif';
     ctx.textAlign = 'left';
     ctx.fillText(titoloClean.slice(0, 34), 50, cardY + 50);
     ctx.fillStyle = wavePrimary;
-    ctx.font = 'bold 23px sans-serif';
-    ctx.fillText(`📍 ${zonaStr} • 📐 ${mqStr}`, 50, cardY + 90);
-    ctx.fillStyle = '#334155';
-    ctx.font = '21px sans-serif';
-    drawWrappedText(ctx, colF, 50, cardY + 136, w - 100, 30, 7);
-    ctx.fillStyle = wavePrimary;
     ctx.font = 'bold 22px sans-serif';
-    ctx.textAlign = 'right';
-    ctx.fillText('— Immobiliare Giancani', w - 50, cardY + 398);
+    ctx.fillText(`📍 ${zonaStr} • 📐 ${mqStr}`, 50, cardY + 88);
+    ctx.fillStyle = '#334155';
+    ctx.font = '20.5px sans-serif';
+    drawWrappedText(ctx, colF, 50, cardY + 132, w - 100, 29, 7);
+    drawAgencyFooterLine(ctx, 50, w - 50, cardY + 408, wavePrimary, '#475569');
   } else if (styleKey === 'gabetti_diagonal') {
-    drawCoverPhoto(ctx, imgObj, 0, 0, w, 870, 0, zoomFactor);
-    // Taglio diagonale alto contrasto
+    drawCoverPhoto(ctx, imgObj, 0, 0, w, 860, 0, zoomFactor);
+    const topGrad = ctx.createLinearGradient(0, 0, 0, 170);
+    topGrad.addColorStop(0, 'rgba(15,23,42,0.58)');
+    topGrad.addColorStop(1, 'rgba(0,0,0,0)');
+    ctx.fillStyle = topGrad;
+    ctx.fillRect(0, 0, w, 170);
+
     ctx.save();
     ctx.fillStyle = pal.primary;
     ctx.beginPath();
-    ctx.moveTo(0, 830);
-    ctx.lineTo(w, 720);
+    ctx.moveTo(0, 820);
+    ctx.lineTo(w, 710);
     ctx.lineTo(w, h);
     ctx.lineTo(0, h);
     ctx.closePath();
     ctx.fill();
     ctx.fillStyle = pal.accent;
     ctx.beginPath();
-    ctx.moveTo(0, 830);
-    ctx.lineTo(w, 720);
-    ctx.lineTo(w, 738);
-    ctx.lineTo(0, 848);
+    ctx.moveTo(0, 820);
+    ctx.lineTo(w, 710);
+    ctx.lineTo(w, 728);
+    ctx.lineTo(0, 838);
     ctx.closePath();
     ctx.fill();
     ctx.restore();
 
     drawLogoProtetto(ctx, 24, 28, 185, true);
-    ctx.fillStyle = pal.accent;
-    roundRectPath(ctx, 30, 755, 250, 56, 12);
-    ctx.fill();
+    if (stanzaStr) drawRoomPill(ctx, stanzaStr, w - 340, 34, 'rgba(15,23,42,0.86)', '#fde68a');
+    drawCardShadow(30, 742, 255, 56, 14, pal.accent);
     ctx.fillStyle = '#0f172a';
     ctx.font = 'bold 25px sans-serif';
     ctx.textAlign = 'center';
-    ctx.fillText(prezzoStr, 155, 792);
+    ctx.fillText(prezzoStr, 157, 779);
 
     ctx.fillStyle = '#ffffff';
     ctx.font = 'bold 31px sans-serif';
     ctx.textAlign = 'left';
-    ctx.fillText(titoloClean.slice(0, 34), 38, 888);
+    ctx.fillText(titoloClean.slice(0, 34), 38, 876);
     ctx.fillStyle = '#fde68a';
-    ctx.font = 'bold 23px sans-serif';
-    ctx.fillText(`📍 ${zonaStr} • 📐 ${mqStr}`, 38, 926);
-    ctx.fillStyle = '#f8fafc';
-    ctx.font = '21px sans-serif';
-    drawWrappedText(ctx, colF, 38, 974, w - 76, 30, 7);
-    ctx.fillStyle = '#fbbf24';
     ctx.font = 'bold 22px sans-serif';
-    ctx.textAlign = 'right';
-    ctx.fillText('— Immobiliare Giancani', w - 38, 1244);
+    ctx.fillText(`📍 ${zonaStr} • 📐 ${mqStr}`, 38, 914);
+    ctx.fillStyle = '#f8fafc';
+    ctx.font = '20.5px sans-serif';
+    drawWrappedText(ctx, colF, 38, 960, w - 76, 30, 7);
+    drawAgencyFooterLine(ctx, 38, w - 38, 1244, '#fbbf24', '#e2e8f0');
   } else if (styleKey === 'capellupo_sidebar') {
-    // Sidebar laterale sinistra + foto grande a destra
     ctx.fillStyle = pal.primary;
     ctx.fillRect(0, 0, 210, h);
-    drawCoverPhoto(ctx, imgObj, 210, 0, w - 210, 835, 0, zoomFactor);
+    drawCoverPhoto(ctx, imgObj, 210, 0, w - 210, 830, 0, zoomFactor);
 
-    drawLogoProtetto(ctx, 14, 30, 178, true);
+    drawLogoProtetto(ctx, 14, 28, 178, true);
+    if (stanzaStr) drawRoomPill(ctx, stanzaStr, 224, 28, 'rgba(15,23,42,0.85)', '#fde68a');
     const pills = [
       { k: 'PREZZO', v: prezzoStr },
       { k: 'SUPERFICIE', v: mqStr },
       { k: 'ZONA', v: zonaStr },
-      { k: 'INFO', v: '320 166 7156' }
+      { k: 'CONTATTO', v: '320 166 7156' }
     ];
     pills.forEach((p, i) => {
-      const py = 140 + i * 155;
-      ctx.fillStyle = 'rgba(255,255,255,0.14)';
-      roundRectPath(ctx, 16, py, 178, 130, 16);
+      const py = 136 + i * 158;
+      ctx.fillStyle = 'rgba(255,255,255,0.16)';
+      roundRectPath(ctx, 16, py, 178, 132, 16);
       ctx.fill();
       ctx.fillStyle = '#fde68a';
       ctx.font = 'bold 16px sans-serif';
@@ -2266,102 +2396,89 @@ function disegnaGraficaSocialCanvas(canvas, item, styleKey, palette, imgObjOverr
       drawWrappedText(ctx, p.v, 105, py + 74, 158, 25, 2);
     });
 
-    const cardY = 852;
-    ctx.fillStyle = '#ffffff';
-    roundRectPath(ctx, 224, cardY, w - 244, 404, 22);
-    ctx.fill();
+    const cardY = 846;
+    drawCardShadow(224, cardY, w - 244, 410, 22, '#ffffff', pal.accent, 2);
     ctx.fillStyle = '#0f172a';
     ctx.font = 'bold 27px sans-serif';
     ctx.textAlign = 'left';
     ctx.fillText(titoloClean.slice(0, 26), 244, cardY + 46);
     ctx.fillStyle = '#334155';
     ctx.font = '20px sans-serif';
-    drawWrappedText(ctx, colF, 244, cardY + 88, w - 284, 28, 8);
+    drawWrappedText(ctx, colF, 244, cardY + 86, w - 284, 28, 8);
     ctx.fillStyle = pal.primary;
     ctx.font = 'bold 21px sans-serif';
     ctx.textAlign = 'right';
-    ctx.fillText('— Immobiliare Giancani', w - 40, cardY + 380);
+    ctx.fillText('— Immobiliare Giancani', w - 40, cardY + 384);
   } else if (styleKey === 'editorial' || styleKey === 'minimal_clean') {
     const isEd = styleKey === 'editorial';
     ctx.fillStyle = isEd ? '#fdfbf7' : '#ffffff';
     ctx.fillRect(0, 0, w, h);
-    drawLogoProtetto(ctx, 32, 30, 185, false);
+    drawLogoProtetto(ctx, 32, 26, 185, false);
 
-    ctx.fillStyle = pal.primary;
-    ctx.font = 'bold 20px sans-serif';
-    ctx.textAlign = 'right';
-    ctx.fillText(prezzoStr, w - 34, 62);
+    drawCardShadow(w - 270, 28, 238, 48, 24, pal.primary);
+    ctx.fillStyle = '#ffffff';
+    ctx.font = 'bold 21px sans-serif';
+    ctx.textAlign = 'center';
+    ctx.fillText(prezzoStr, w - 151, 59);
 
     ctx.strokeStyle = pal.accent;
     ctx.lineWidth = 3;
-    roundRectPath(ctx, 28, 106, w - 56, 700, isEd ? 6 : 22);
+    roundRectPath(ctx, 28, 98, w - 56, 700, isEd ? 6 : 22);
     ctx.stroke();
-    drawCoverPhoto(ctx, imgObj, 32, 110, w - 64, 692, isEd ? 4 : 18, zoomFactor);
+    drawCoverPhoto(ctx, imgObj, 32, 102, w - 64, 692, isEd ? 4 : 18, zoomFactor);
+    if (stanzaStr) drawRoomPill(ctx, stanzaStr, 46, 118, 'rgba(15,23,42,0.82)', '#fde68a');
 
-    const cardY = 832;
-    ctx.fillStyle = isEd ? '#f8f4eb' : '#f8fafc';
-    roundRectPath(ctx, 28, cardY, w - 56, 418, isEd ? 8 : 22);
-    ctx.fill();
+    const cardY = 820;
+    drawCardShadow(28, cardY, w - 56, 430, isEd ? 10 : 22, isEd ? '#f8f4eb' : '#f8fafc', pal.accent, 2);
     ctx.fillStyle = '#0f172a';
     ctx.font = isEd ? 'bold 31px Georgia, serif' : 'bold 30px sans-serif';
     ctx.textAlign = 'left';
-    ctx.fillText(titoloClean.slice(0, 32), 52, cardY + 52);
+    ctx.fillText(titoloClean.slice(0, 32), 52, cardY + 50);
     ctx.fillStyle = pal.primary;
     ctx.font = 'bold 22px sans-serif';
-    ctx.fillText(`📍 ${zonaStr} • 📐 ${mqStr}`, 52, cardY + 90);
+    ctx.fillText(`📍 ${zonaStr} • 📐 ${mqStr}`, 52, cardY + 88);
     ctx.fillStyle = '#334155';
-    ctx.font = isEd ? '21px Georgia, serif' : '21px sans-serif';
-    drawWrappedText(ctx, colF, 52, cardY + 134, w - 104, 30, 7);
-    ctx.fillStyle = pal.primary;
-    ctx.font = 'bold 22px sans-serif';
-    ctx.textAlign = 'right';
-    ctx.fillText('— Immobiliare Giancani', w - 52, cardY + 394);
+    ctx.font = isEd ? '20.5px Georgia, serif' : '20.5px sans-serif';
+    drawWrappedText(ctx, colF, 52, cardY + 132, w - 104, 29, 7);
+    drawAgencyFooterLine(ctx, 52, w - 52, cardY + 402, pal.primary, '#64748b');
   } else {
     // split_screen & marketing_banner
+    const isBanner = styleKey === 'marketing_banner';
     ctx.fillStyle = pal.primary;
-    ctx.fillRect(0, 0, w, 114);
-    drawLogoProtetto(ctx, 22, 30, 175, true);
+    ctx.fillRect(0, 0, w, 112);
+    drawLogoProtetto(ctx, 22, 28, 175, true);
     ctx.fillStyle = '#ffffff';
-    ctx.font = 'bold 25px sans-serif';
+    ctx.font = 'bold 24px sans-serif';
     ctx.textAlign = 'right';
-    ctx.fillText('IMMOBILIARE GIANCANI', w - 28, 66);
+    ctx.fillText('IMMOBILIARE GIANCANI', w - 28, 65);
 
-    const imgTop = styleKey === 'split_screen' ? 114 : 132;
-    const imgH = styleKey === 'split_screen' ? 680 : 700;
-    const padX = styleKey === 'split_screen' ? 0 : 24;
-    drawCoverPhoto(ctx, imgObj, padX, imgTop, w - padX * 2, imgH, styleKey === 'split_screen' ? 0 : 22, zoomFactor);
+    const imgTop = isBanner ? 132 : 112;
+    const imgH = isBanner ? 672 : 684;
+    const padX = isBanner ? 24 : 0;
+    drawCoverPhoto(ctx, imgObj, padX, imgTop, w - padX * 2, imgH, isBanner ? 24 : 0, zoomFactor);
 
-    // Ribbon 3D centrale o badge prezzo
-    ctx.fillStyle = pal.accent;
-    roundRectPath(ctx, w - 266, imgTop + 20, 238, 54, 27);
-    ctx.fill();
+    if (stanzaStr) drawRoomPill(ctx, stanzaStr, padX + 22, imgTop + 20, 'rgba(15,23,42,0.85)', '#fde68a');
+
+    drawCardShadow(w - 266, imgTop + 18, 238, 54, 27, pal.accent);
     ctx.fillStyle = '#0f172a';
     ctx.font = 'bold 24px sans-serif';
     ctx.textAlign = 'center';
-    ctx.fillText(prezzoStr, w - 147, imgTop + 56);
+    ctx.fillText(prezzoStr, w - 147, imgTop + 53);
 
-    const cardY = 824;
-    ctx.fillStyle = pal.card;
-    ctx.strokeStyle = pal.primary;
-    ctx.lineWidth = 4;
-    roundRectPath(ctx, 24, cardY, w - 48, 424, 26);
-    ctx.fill();
-    ctx.stroke();
+    const cardY = 816;
+    drawCardShadow(24, cardY, w - 48, 434, 26, pal.card, isBanner ? pal.accent : pal.primary, 4);
 
     ctx.fillStyle = '#0f172a';
     ctx.font = 'bold 30px sans-serif';
     ctx.textAlign = 'left';
-    ctx.fillText(titoloClean.slice(0, 34), 48, cardY + 52);
-    ctx.fillStyle = pal.primary;
-    ctx.font = 'bold 23px sans-serif';
-    ctx.fillText(`📍 ${zonaStr} • 📐 ${mqStr}`, 48, cardY + 92);
-    ctx.fillStyle = '#334155';
-    ctx.font = '21px sans-serif';
-    drawWrappedText(ctx, colF, 48, cardY + 138, w - 96, 30, 7);
+    ctx.fillText(titoloClean.slice(0, 34), 48, cardY + 50);
     ctx.fillStyle = pal.primary;
     ctx.font = 'bold 22px sans-serif';
-    ctx.textAlign = 'right';
-    ctx.fillText('— Immobiliare Giancani', w - 48, cardY + 398);
+    ctx.fillText(`📍 ${zonaStr} • 📐 ${mqStr}`, 48, cardY + 88);
+    ctx.fillStyle = '#334155';
+    ctx.font = '20.5px sans-serif';
+    drawWrappedText(ctx, colF, 48, cardY + 132, w - 96, 29, 7);
+    drawAgencyFooterLine(ctx, 48, w - 48, cardY + 404, pal.primary, '#475569');
   }
 }
 
@@ -2665,12 +2782,67 @@ async function inviaGraficaBotCanali(idx, silentBatch = false) {
   return { tgOk, tgFail, waAuto };
 }
 
+async function rerollSingolaFotoCard(idx) {
+  const items = state.grafiche0840Items || [];
+  const item = items[idx];
+  if (!item || !item.tabName) {
+    showToast('ℹ️ Questa card non ha un foglio Google Sheet associato.');
+    return;
+  }
+  showToast(`🎲 Ricerca nuova foto & riga Colonna F per ${item.titolo}...`);
+  try {
+    let mediaItems = _tabMediaCache.get(item.tabName);
+    if (!mediaItems) {
+      const txt = await nativeOrWebFetchText(`${GAS_WEBAPP_URL}?action=get_immobile_media&tab=${encodeURIComponent(item.tabName)}`, false);
+      const parsed = JSON.parse(txt || '{}');
+      mediaItems = parsed.items || [];
+      _tabMediaCache.set(item.tabName, mediaItems);
+    }
+    const validPhotos = mediaItems.filter((x) => {
+      const t = String(x.tipo || 'foto').toLowerCase();
+      return t !== 'video' && x.url && !String(x.url).includes('unsplash.com') && !String(x.url).match(/\.(mp4|mov|avi|mkv|webm)(\?|$)/i);
+    });
+    if (!validPhotos.length) {
+      showToast('⚠️ Nessuna altra foto trovata per questo immobile.');
+      return;
+    }
+    const pool = validPhotos.length > 1 ? validPhotos.filter((p) => p.url !== item.pic) : validPhotos;
+    const chosen = pool[Math.floor(Math.random() * pool.length)] || validPhotos[0];
+    item.pic = chosen.url;
+    item.imgObj = null;
+    item.stanza = chosen.stanza || item.stanza || 'Ambiente';
+    item.rowIndex = chosen.rowIndex || '';
+    item.totFoto = validPhotos.length;
+    if (chosen.testo && String(chosen.testo).trim()) {
+      item.colonnaF = forzaBrandingChiusura(normalizzaMetriQuadri(String(chosen.testo).trim()));
+    }
+    delete item._cachedVideo;
+    const loaded = await loadFotoImmagineGarantita(item.pic, item.tabName);
+    if (loaded?.img) {
+      item.imgObj = loaded.img;
+      item.pic = loaded.url || item.pic;
+    }
+    renderGrafiche0840Cards(items);
+    salvaUltimeFotoMostrateGrafiche(items);
+    showToast(`✅ Nuova foto estratta (${item.stanza} — riga ${item.rowIndex || '-'})!`);
+  } catch (err) {
+    showToast(`⚠️ Errore cambio foto: ${err.message}`);
+  }
+}
+
 function renderGrafiche0840Cards(items) {
   const grid = $('#grafiche0840Grid');
   if (!grid) return;
   state.grafiche0840Items = items;
   state.grafiche0840Count = items.length;
   aggiornaGlobalKpiStrip();
+
+  const palToday = getPaletteGiornoCorrente(0);
+  const stUnifiedKey = getResolvedStyleKey(0);
+  const stUnifiedObj = STILI_BOT_10.find((s) => s.id === stUnifiedKey);
+  if ($('#grafichePaletteLabel')) {
+    $('#grafichePaletteLabel').textContent = `🎨 Grafica Unica (${items.length} immobili): ${stUnifiedObj?.label || stUnifiedKey} • ${palToday.name}`;
+  }
 
   if (!items.length) {
     grid.innerHTML = '<div class="card muted" style="grid-column:1/-1;text-align:center;">Nessun annuncio con foto disponibile al momento. Controlla la connessione e premi 🔄 Aggiorna oppure carica una foto dal telefono qui sopra.</div>';
@@ -2681,6 +2853,7 @@ function renderGrafiche0840Cards(items) {
     const stKey = getResolvedStyleKey(idx);
     const stLabel = STILI_BOT_10.find((s) => s.id === stKey)?.label || stKey;
     const music = getGraficaMusicChoice(idx);
+    const rowBadge = it.rowIndex ? `Riga ${it.rowIndex}/${it.totFoto || 1}` : (it.totFoto ? `${it.totFoto} foto` : 'Live');
     return `
       <div class="grafica-card">
         <canvas id="grafica-cvs-${idx}"></canvas>
@@ -2690,6 +2863,7 @@ function renderGrafiche0840Cards(items) {
           </div>
           <strong style="font-size:13.5px; color:#0f172a;">${escapeHtml(normalizzaMetriQuadri(it.titolo))}</strong>
           <span class="muted">${escapeHtml(it.prezzo)} • ${escapeHtml(normalizzaMetriQuadriStr(it.mq))}</span>
+          <span style="font-size:11.5px; color:#047857; font-weight:700;">📸 ${escapeHtml(it.stanza || 'Ambiente Principale')} • ${escapeHtml(rowBadge)}</span>
           <button type="button" class="btn-story-music" data-graf-play="${idx}">🎵 Prova Storia con Musica</button>
           <div class="graf-stories-row">
             <button type="button" class="btn-story-social btn-story-fb" data-graf-story="facebook_stories" data-graf-idx="${idx}">📘 Storia FB</button>
@@ -2698,9 +2872,10 @@ function renderGrafiche0840Cards(items) {
             <button type="button" class="btn-story-social btn-story-tt" data-graf-story="tiktok" data-graf-idx="${idx}">🎵 TikTok</button>
           </div>
           <div class="row-actions" style="margin-top:6px;">
-            <button type="button" class="btn-bot-channels" data-graf-bot="${idx}" style="flex:2;">🤖 Bot Canali</button>
-            <button type="button" class="btn btn-outline btn-sm" data-graf-dlvid="${idx}" style="flex:1;">🎬 Video</button>
-            <button type="button" class="btn btn-outline btn-sm" data-graf-dl="${idx}" style="flex:0.8;">🖼️ PNG</button>
+            <button type="button" class="btn-bot-channels" data-graf-bot="${idx}" style="flex:1.6;">🤖 Bot Canali</button>
+            ${it.tabName ? `<button type="button" class="btn btn-outline btn-sm" data-graf-reroll="${idx}" style="flex:1;">🎲 Foto</button>` : ''}
+            <button type="button" class="btn btn-outline btn-sm" data-graf-dlvid="${idx}" style="flex:0.9;">🎬 Video</button>
+            <button type="button" class="btn btn-outline btn-sm" data-graf-dl="${idx}" style="flex:0.7;">🖼️</button>
           </div>
         </div>
       </div>
@@ -2712,16 +2887,6 @@ function renderGrafiche0840Cards(items) {
     const stKey = getResolvedStyleKey(idx);
     const pal = getPaletteGiornoCorrente(idx);
     disegnaGraficaSocialCanvas(cvs, it, stKey, pal, it.imgObj || null, 1.0);
-    if (!it.imgObj && it.pic) {
-      loadFotoImmagineGarantita(it.pic, it.tabName).then((loaded) => {
-        if (loaded?.img) {
-          it.imgObj = loaded.img;
-          it.pic = loaded.url || it.pic;
-          const liveCvs = $(`#grafica-cvs-${idx}`);
-          if (liveCvs) disegnaGraficaSocialCanvas(liveCvs, it, getResolvedStyleKey(idx), getPaletteGiornoCorrente(idx), loaded.img, 1.0);
-        }
-      }).catch(() => {});
-    }
   });
 
   grid.querySelectorAll('[data-graf-play]').forEach((b) => {
@@ -2732,6 +2897,9 @@ function renderGrafiche0840Cards(items) {
   });
   grid.querySelectorAll('[data-graf-bot]').forEach((b) => {
     b.onclick = () => inviaGraficaBotCanali(Number(b.dataset.grafBot), false);
+  });
+  grid.querySelectorAll('[data-graf-reroll]').forEach((b) => {
+    b.onclick = () => rerollSingolaFotoCard(Number(b.dataset.grafReroll));
   });
   grid.querySelectorAll('[data-graf-dlvid]').forEach((b) => {
     b.onclick = async () => {
@@ -2766,9 +2934,9 @@ function isFoglioImmobileValido(im) {
   const tab = String(im?.tabName || im?.name || '').trim();
   const up = tab.toUpperCase();
   if (!tab) return false;
+  if (up.startsWith('DIALOGHI_') || up.startsWith('POST_') || up.startsWith('STATISTICHE_') || up.startsWith('TEST_')) return false;
   if (up.includes('POSE_AVATAR') || up.includes('PUBBLICITA') || up.includes('FRASI_PRESTIGIO') || up.includes('IMPOSTAZIONI')) return false;
   if (Number(im?.totFoto || 0) <= 0) return false;
-  if (!im?.fotoUrl || String(im.fotoUrl).includes('unsplash.com')) return false;
   return true;
 }
 
@@ -2797,7 +2965,6 @@ async function caricaFeedXmlGraficheFallback() {
         colonnaF: content,
         pic
       });
-      if (out.length >= 10) break;
     }
     return out;
   } catch {
@@ -2805,7 +2972,7 @@ async function caricaFeedXmlGraficheFallback() {
   }
 }
 
-async function caricaGraficheDelGiorno0840(force = false) {
+async function caricaGraficheDelGiorno0840(force = false, bumpRoll = false) {
   const grid = $('#grafiche0840Grid');
   const progBox = $('#graficheDownloadProgress');
   const pBar = $('#graficheDownloadBar');
@@ -2817,125 +2984,215 @@ async function caricaGraficheDelGiorno0840(force = false) {
   stopGraficaMusicPreview();
   const selTab = $('#selGraficheImmobileFilter')?.value || 'TUTTI';
 
-  if (!force && state.grafiche0840Items?.length && state.graficheLoadedForTab === selTab) {
+  if (!force && !bumpRoll && state.grafiche0840Items?.length && state.graficheLoadedForTab === selTab) {
     renderGrafiche0840Cards(state.grafiche0840Items);
     return;
   }
+
+  const seedState = getGraficheSeedState(bumpRoll, state.grafiche0840Items || []);
 
   if (progBox) progBox.style.display = 'block';
   if (pBar) pBar.style.width = '12%';
   if (pPct) pPct.textContent = '12%';
   if (pSpeed) pSpeed.textContent = '⚡ Connessione...';
-  if (pLbl) pLbl.textContent = 'Caricamento immobili e foto reali da Google Sheet & Feed XML...';
+  if (pLbl) pLbl.textContent = 'Estrazione di TUTTI gli immobili dallo Sheet con foto & riga Colonna F random...';
 
   const palToday = getPaletteGiornoCorrente(0);
+  const stToday = STILI_BOT_10.find((s) => s.id === getResolvedStyleKey(0));
   if ($('#grafichePaletteLabel')) {
-    $('#grafichePaletteLabel').textContent = `🎨 10 Stili Bot GitHub • ${palToday.name} & Rotazione 7 Palette`;
+    $('#grafichePaletteLabel').textContent = `🎨 Grafica Unica di Oggi: ${stToday?.label || ''} • ${palToday.name}`;
   }
 
   let items = [];
-  // 1) Fonte Primaria: 1 sola chiamata veloce a get_elenco_immobili (fotoUrl, prezzo, mq, Colonna F già inclusi!)
-  try {
-    const rawListJson = await fetchTextWithSpeedMonitor(
-      `${GAS_WEBAPP_URL}?action=get_elenco_immobili`,
-      ({ pct, speedBps, loaded }) => {
-        if (pBar) pBar.style.width = `${Math.max(15, Math.min(50, pct / 2))}%`;
-        if (pPct) pPct.textContent = `${Math.min(50, Math.round(pct / 2))}%`;
-        if (pSpeed) pSpeed.textContent = `⚡ ${formatSpeedReadable(speedBps)}`;
-        if (pLbl) pLbl.textContent = `Lettura annunci reali Drive/Sheet (${formatBytesMB(loaded)})...`;
-      }
-    );
-    const listData = JSON.parse(rawListJson || '{}');
-    const allSheet = listData.immobili || [];
-    if (allSheet.length) state.sheetImmobili = allSheet;
-    const validImmobili = allSheet.filter(isFoglioImmobileValido);
 
-    // Popola selettore immobile specifico
-    const selImmEl = $('#selGraficheImmobileFilter');
-    if (selImmEl) {
-      const prevVal = selImmEl.value || 'TUTTI';
-      selImmEl.innerHTML = '<option value="TUTTI">🏠 Tutti gli Immobili Reali in Vendita</option>' +
-        validImmobili.map((im) => `<option value="${escapeHtml(im.tabName)}">🏡 ${escapeHtml((im.nome || im.tabName).replace(/_/g, ' '))} (${im.totFoto} foto)</option>`).join('');
-      if (Array.from(selImmEl.options).some((o) => o.value === prevVal)) selImmEl.value = prevVal;
-    }
-
-    if (selTab !== 'TUTTI') {
-      // Carica fino a 10 stanze/foto diverse dell'immobile scelto
-      const mediaTxt = await fetchTextWithSpeedMonitor(
-        `${GAS_WEBAPP_URL}?action=get_immobile_media&tab=${encodeURIComponent(selTab)}`,
-        ({ speedBps }) => { if (pSpeed) pSpeed.textContent = `⚡ ${formatSpeedReadable(speedBps)}`; }
+  if (selTab === 'TUTTI') {
+    // 1A) Endpoint veloce dedicato: legge TUTTI i fogli immobili e per ciascuno sceglie 1 foto random + descrizione della stessa riga
+    try {
+      const excludeJson = JSON.stringify(seedState.prevPics || {});
+      const rawRandJson = await fetchTextWithSpeedMonitor(
+        `${GAS_WEBAPP_URL}?action=get_grafiche_random_tutti&seed=${encodeURIComponent(seedState.seed)}&exclude=${encodeURIComponent(excludeJson)}`,
+        ({ pct, speedBps, loaded }) => {
+          if (pBar) pBar.style.width = `${Math.max(15, Math.min(50, pct / 2))}%`;
+          if (pPct) pPct.textContent = `${Math.min(50, Math.round(pct / 2))}%`;
+          if (pSpeed) pSpeed.textContent = `⚡ ${formatSpeedReadable(speedBps)}`;
+          if (pLbl) pLbl.textContent = `Lettura righe random da tutti gli immobili (${formatBytesMB(loaded)})...`;
+        }
       );
-      const mediaData = JSON.parse(mediaTxt || '{}');
-      const scheda = mediaData.scheda || {};
-      const validPhotos = (mediaData.items || []).filter((x) => (x.tipo || 'foto').toLowerCase() !== 'video' && x.url && !String(x.url).includes('unsplash.com'));
-      items = validPhotos.slice(0, 10).map((m) => ({
-        tabName: selTab,
-        titolo: `${selTab.replace(/_/g, ' ')} — ${m.stanza || 'Ambiente'}`.trim(),
-        prezzo: scheda.prezzo || m.prezzo || 'Trattativa Riservata',
-        mq: scheda.metriQuadri || m.mq || '120 metri quadri',
-        zona: scheda.zona || selTab.replace(/_/g, ' '),
-        colonnaF: m.testo || `${selTab.replace(/_/g, ' ')} — Immobiliare Giancani`,
-        pic: m.url
-      }));
-    } else {
-      items = validImmobili.slice(0, 10).map((im) => ({
-        tabName: im.tabName,
-        titolo: (im.nome || im.tabName).replace(/_/g, ' '),
-        prezzo: im.prezzo || 'Trattativa Riservata',
-        mq: im.mq || '120 metri quadri',
-        zona: im.zona || (im.nome || im.tabName).replace(/_/g, ' '),
-        colonnaF: im.testoColonnaF || `${(im.nome || im.tabName).replace(/_/g, ' ')} — Immobiliare Giancani`,
-        pic: im.fotoUrl
-      }));
-    }
-  } catch {}
-
-  // 2) Integrazione / Fallback Feed XML Ufficiale (sempre annunci e foto reali, MAI pillole legali!)
-  if (selTab === 'TUTTI' && items.length < 4) {
-    if (pLbl) pLbl.textContent = 'Integrazione annunci reali dal Feed XML ufficiale...';
-    const xmlItems = await caricaFeedXmlGraficheFallback();
-    const existingPics = new Set(items.map((x) => x.pic));
-    for (const xi of xmlItems) {
-      if (!existingPics.has(xi.pic)) {
-        items.push(xi);
-        existingPics.add(xi.pic);
+      const randData = JSON.parse(rawRandJson || '{}');
+      const allRand = Array.isArray(randData.immobili) ? randData.immobili : [];
+      if (allRand.length) {
+        state.sheetImmobili = allRand;
+        const selImmEl = $('#selGraficheImmobileFilter');
+        if (selImmEl) {
+          const prevVal = selImmEl.value || 'TUTTI';
+          selImmEl.innerHTML = '<option value="TUTTI">🏠 Tutti gli Immobili Presenti in Sheet (' + allRand.length + ')</option>' +
+            allRand.map((im) => `<option value="${escapeHtml(im.tabName)}">🏡 ${escapeHtml((im.nome || im.tabName).replace(/_/g, ' '))} (${im.totFoto} foto)</option>`).join('');
+          if (Array.from(selImmEl.options).some((o) => o.value === prevVal)) selImmEl.value = prevVal;
+        }
+        items = allRand.map((im) => ({
+          tabName: im.tabName,
+          titolo: (im.nome || im.tabName).replace(/_/g, ' '),
+          stanza: im.stanza || 'Ambiente Principale',
+          rowIndex: im.rowIndex || '',
+          totFoto: im.totFoto || 1,
+          prezzo: im.prezzo || 'Trattativa Riservata',
+          mq: im.mq || '120 metri quadri',
+          zona: im.zona || (im.nome || im.tabName).replace(/_/g, ' '),
+          colonnaF: im.testoColonnaF || `${(im.nome || im.tabName).replace(/_/g, ' ')} — Immobiliare Giancani`,
+          pic: im.fotoUrl
+        }));
       }
-      if (items.length >= 10) break;
-    }
+    } catch {}
   }
 
-  // 3) Mostra subito le card + carica tutte le foto reali senza bloccare l'UI
+  // 1B) Filtro su singolo immobile O fallback completo su TUTTI i fogli se endpoint 1A non disponibile
+  if (!items.length) {
+    try {
+      const rawListJson = await fetchTextWithSpeedMonitor(
+        `${GAS_WEBAPP_URL}?action=get_elenco_immobili`,
+        ({ pct, speedBps, loaded }) => {
+          if (pBar) pBar.style.width = `${Math.max(15, Math.min(45, pct / 2))}%`;
+          if (pPct) pPct.textContent = `${Math.min(45, Math.round(pct / 2))}%`;
+          if (pSpeed) pSpeed.textContent = `⚡ ${formatSpeedReadable(speedBps)}`;
+          if (pLbl) pLbl.textContent = `Lettura elenco completo Google Sheet (${formatBytesMB(loaded)})...`;
+        }
+      );
+      const listData = JSON.parse(rawListJson || '{}');
+      const allSheet = listData.immobili || [];
+      if (allSheet.length) state.sheetImmobili = allSheet;
+      const validImmobili = allSheet.filter(isFoglioImmobileValido);
+
+      const selImmEl = $('#selGraficheImmobileFilter');
+      if (selImmEl) {
+        const prevVal = selImmEl.value || 'TUTTI';
+        selImmEl.innerHTML = '<option value="TUTTI">🏠 Tutti gli Immobili Presenti in Sheet (' + validImmobili.length + ')</option>' +
+          validImmobili.map((im) => `<option value="${escapeHtml(im.tabName)}">🏡 ${escapeHtml((im.nome || im.tabName).replace(/_/g, ' '))} (${im.totFoto} foto)</option>`).join('');
+        if (Array.from(selImmEl.options).some((o) => o.value === prevVal)) selImmEl.value = prevVal;
+      }
+
+      if (selTab !== 'TUTTI') {
+        const mediaTxt = await fetchTextWithSpeedMonitor(
+          `${GAS_WEBAPP_URL}?action=get_immobile_media&tab=${encodeURIComponent(selTab)}`,
+          ({ speedBps }) => { if (pSpeed) pSpeed.textContent = `⚡ ${formatSpeedReadable(speedBps)}`; }
+        );
+        const mediaData = JSON.parse(mediaTxt || '{}');
+        const scheda = mediaData.scheda || {};
+        const validPhotos = (mediaData.items || []).filter((x) => (x.tipo || 'foto').toLowerCase() !== 'video' && x.url && !String(x.url).includes('unsplash.com'));
+        _tabMediaCache.set(selTab, mediaData.items || []);
+        items = validPhotos.map((m) => ({
+          tabName: selTab,
+          titolo: selTab.replace(/_/g, ' ').trim(),
+          stanza: m.stanza || 'Ambiente',
+          rowIndex: m.rowIndex || '',
+          totFoto: validPhotos.length,
+          prezzo: scheda.prezzo || (m.rowValues?.[1]) || m.prezzo || 'Trattativa Riservata',
+          mq: scheda.metriQuadri || (m.rowValues?.[2]) || m.mq || '120 metri quadri',
+          zona: scheda.zona || (m.rowValues?.[7]) || selTab.replace(/_/g, ' '),
+          colonnaF: m.testo || `${selTab.replace(/_/g, ' ')} — Immobiliare Giancani`,
+          pic: m.url
+        }));
+      } else {
+        // Fallback: elabora TUTTI gli immobili (nessun limite slice(0,10)!) scegliendo 1 foto random + descrizione della stessa riga
+        const pickedAll = [];
+        for (let start = 0; start < validImmobili.length; start += 4) {
+          const chunk = validImmobili.slice(start, start + 4);
+          const chunkRes = await Promise.all(chunk.map(async (im) => {
+            try {
+              let mItems = _tabMediaCache.get(im.tabName);
+              let scheda = {};
+              if (!mItems) {
+                const mTxt = await nativeOrWebFetchText(`${GAS_WEBAPP_URL}?action=get_immobile_media&tab=${encodeURIComponent(im.tabName)}`, false);
+                const mData = JSON.parse(mTxt || '{}');
+                mItems = mData.items || [];
+                scheda = mData.scheda || {};
+                _tabMediaCache.set(im.tabName, mItems);
+              }
+              const validPhotos = mItems.filter((x) => (x.tipo || 'foto').toLowerCase() !== 'video' && x.url && !String(x.url).includes('unsplash.com'));
+              if (!validPhotos.length) return null;
+              const prevUrl = seedState.prevPics?.[im.tabName] || '';
+              const pool = (prevUrl && validPhotos.length > 1) ? validPhotos.filter((p) => p.url !== prevUrl) : validPhotos;
+              const pickIdx = hashStr32(`${seedState.seed}::${im.tabName}`) % pool.length;
+              const chosen = pool[pickIdx] || validPhotos[0];
+              return {
+                tabName: im.tabName,
+                titolo: (im.nome || im.tabName).replace(/_/g, ' '),
+                stanza: chosen.stanza || im.primaStanza || 'Ambiente',
+                rowIndex: chosen.rowIndex || '',
+                totFoto: validPhotos.length,
+                prezzo: (chosen.rowValues?.[1]) || scheda.prezzo || im.prezzo || 'Trattativa Riservata',
+                mq: (chosen.rowValues?.[2]) || scheda.metriQuadri || im.mq || '120 metri quadri',
+                zona: (chosen.rowValues?.[7]) || scheda.zona || im.zona || (im.nome || im.tabName).replace(/_/g, ' '),
+                colonnaF: (chosen.testo && chosen.testo.trim()) || im.testoColonnaF || `${(im.nome || im.tabName).replace(/_/g, ' ')} — Immobiliare Giancani`,
+                pic: chosen.url
+              };
+            } catch {
+              if (!im.fotoUrl || String(im.fotoUrl).includes('unsplash.com')) return null;
+              return {
+                tabName: im.tabName,
+                titolo: (im.nome || im.tabName).replace(/_/g, ' '),
+                stanza: im.primaStanza || 'Ambiente',
+                totFoto: im.totFoto || 1,
+                prezzo: im.prezzo || 'Trattativa Riservata',
+                mq: im.mq || '120 metri quadri',
+                zona: im.zona || (im.nome || im.tabName).replace(/_/g, ' '),
+                colonnaF: im.testoColonnaF || `${(im.nome || im.tabName).replace(/_/g, ' ')} — Immobiliare Giancani`,
+                pic: im.fotoUrl
+              };
+            }
+          }));
+          chunkRes.filter(Boolean).forEach((x) => pickedAll.push(x));
+          if (pLbl) pLbl.textContent = `Estratte foto random ${pickedAll.length}/${validImmobili.length} immobili...`;
+        }
+        items = pickedAll;
+      }
+    } catch {}
+  }
+
+  // 2) Solo se Google Sheet non è raggiungibile / completamente vuoto, usa Feed XML ufficiale
+  if (selTab === 'TUTTI' && items.length === 0) {
+    if (pLbl) pLbl.textContent = 'Fallback: caricamento annunci dal Feed XML ufficiale...';
+    items = await caricaFeedXmlGraficheFallback();
+  }
+
+  // 3) Mostra subito le card + carica le foto reali in batch da 4 senza bloccare Android WebView
   state.graficheLoadedForTab = selTab;
   renderGrafiche0840Cards(items);
+  salvaUltimeFotoMostrateGrafiche(items);
 
   if (items.length) {
     let loadedCount = 0;
-    await Promise.allSettled(items.map(async (it, idx) => {
-      try {
-        const resImg = await loadFotoImmagineGarantita(it.pic, it.tabName);
-        if (resImg?.img) {
-          it.imgObj = resImg.img;
-          it.pic = resImg.url || it.pic;
-          const liveCvs = $(`#grafica-cvs-${idx}`);
-          if (liveCvs) {
-            disegnaGraficaSocialCanvas(liveCvs, it, getResolvedStyleKey(idx), getPaletteGiornoCorrente(idx), resImg.img, 1.0);
+    for (let start = 0; start < items.length; start += 4) {
+      const batch = items.slice(start, start + 4);
+      await Promise.allSettled(batch.map(async (it, bIdx) => {
+        const idx = start + bIdx;
+        try {
+          const resImg = await loadFotoImmagineGarantita(it.pic, it.tabName);
+          if (resImg?.img) {
+            it.imgObj = resImg.img;
+            it.pic = resImg.url || it.pic;
+            const liveCvs = $(`#grafica-cvs-${idx}`);
+            if (liveCvs) {
+              disegnaGraficaSocialCanvas(liveCvs, it, getResolvedStyleKey(idx), getPaletteGiornoCorrente(idx), resImg.img, 1.0);
+            }
           }
-        }
-      } catch {}
-      loadedCount++;
-      const pct = 50 + Math.round((loadedCount / items.length) * 50);
-      if (pBar) pBar.style.width = `${pct}%`;
-      if (pPct) pPct.textContent = `${pct}%`;
-      if (pLbl) pLbl.textContent = `Scaricate foto reali ${loadedCount}/${items.length}...`;
-    }));
+        } catch {}
+        loadedCount++;
+        const pct = 50 + Math.round((loadedCount / items.length) * 50);
+        if (pBar) pBar.style.width = `${pct}%`;
+        if (pPct) pPct.textContent = `${pct}%`;
+        if (pLbl) pLbl.textContent = `Scaricate foto reali ${loadedCount}/${items.length}...`;
+      }));
+    }
+    salvaUltimeFotoMostrateGrafiche(items);
   }
 
   if (pBar) pBar.style.width = '100%';
   if (pPct) pPct.textContent = '100%';
   if (pSpeed) pSpeed.textContent = '⚡ Pronto';
   if (pLbl) {
+    const stName = STILI_BOT_10.find((s) => s.id === getResolvedStyleKey(0))?.label || '';
     pLbl.textContent = items.length
-      ? `✅ ${items.length} Grafiche 9:16 con Foto Reali, 10 Stili Bot & Musica pronte!`
+      ? `✅ ${items.length} immobili reali caricati! Stessa grafica (${stName}) + foto random & riga Colonna F dedicata.`
       : '⚠️ Nessun annuncio con foto trovato. Controlla la connessione e premi 🔄 Aggiorna.';
   }
 }
@@ -3091,8 +3348,14 @@ export function bindGalleriaEvents() {
       if (b.dataset.insSub === 'grafiche0840') caricaGraficheDelGiorno0840(false);
     };
   });
-  if ($('#btnRefreshGrafiche0840')) $('#btnRefreshGrafiche0840').onclick = () => caricaGraficheDelGiorno0840(true);
+  if ($('#btnRollGrafiche0840')) $('#btnRollGrafiche0840').onclick = () => caricaGraficheDelGiorno0840(true, true);
+  if ($('#btnRefreshGrafiche0840')) $('#btnRefreshGrafiche0840').onclick = () => caricaGraficheDelGiorno0840(true, false);
   if ($('#selGraficheStile0840')) $('#selGraficheStile0840').onchange = () => {
+    stopGraficaMusicPreview();
+    (state.grafiche0840Items || []).forEach((it) => { delete it._cachedVideo; });
+    renderGrafiche0840Cards(state.grafiche0840Items || []);
+  };
+  if ($('#selGrafichePalette0840')) $('#selGrafichePalette0840').onchange = () => {
     stopGraficaMusicPreview();
     (state.grafiche0840Items || []).forEach((it) => { delete it._cachedVideo; });
     renderGrafiche0840Cards(state.grafiche0840Items || []);

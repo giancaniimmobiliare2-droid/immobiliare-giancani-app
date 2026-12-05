@@ -714,6 +714,143 @@ async function fetchTextWithSpeedMonitor(url, onProgress) {
   }
 }
 
+async function controllaSheetECartelleVuote() {
+  const box = $('#drvEmptyCheckBox');
+  const btn = $('#btnDrvCheckEmpty');
+  if (!box) return;
+  if (btn) { btn.disabled = true; btn.textContent = '⏳ Analisi...'; }
+  box.style.display = 'block';
+  box.innerHTML = '<div class="info-banner">⏳ Analisi dei fogli Google Sheet e delle cartelle Google Drive con lo stesso nome...</div>';
+
+  try {
+    const raw = await nativeOrWebFetchText(`${GAS_WEBAPP_URL}?action=analizza_vuoti`, false);
+    const res = JSON.parse(raw || '{}');
+    if (!res || !res.success) {
+      box.innerHTML = `<div class="info-banner" style="border-color:#ef4444;">❌ Errore analisi: ${escapeHtml(res?.error || 'Risposta non valida')}</div>`;
+      return;
+    }
+
+    const vuoti = Array.isArray(res.vuoti) ? res.vuoti : [];
+    if (!vuoti.length) {
+      box.innerHTML = `<div class="info-banner gold-banner" style="display:flex;justify-content:space-between;align-items:center;gap:8px;">
+        <span>✅ Nessuno Sheet o cartella vuota trovata su ${res.totalAnalizzati || 0} immobili controllati! — Immobiliare Giancani</span>
+        <button type="button" id="btnCloseEmptyBox" class="btn btn-outline btn-sm" style="width:auto;">✕</button>
+      </div>`;
+      if ($('#btnCloseEmptyBox')) $('#btnCloseEmptyBox').onclick = () => { box.style.display = 'none'; };
+      return;
+    }
+
+    const renderVuotiList = (items) => {
+      if (!items.length) {
+        box.innerHTML = '<div class="info-banner gold-banner">✅ Tutti gli Sheet vuoti sono stati sistemati! — Immobiliare Giancani</div>';
+        return;
+      }
+      box.innerHTML = `<div style="background:#fffbeb; border:1.5px solid #f59e0b; border-radius:12px; padding:12px;">
+        <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; margin-bottom:8px;">
+          <strong style="color:#92400e; font-size:13.5px;">🧹 Trovati ${items.length} Sheet / Cartelle da sistemare (su ${res.totalAnalizzati || 0}):</strong>
+          <button type="button" id="btnCloseEmptyBox" class="btn btn-outline btn-sm" style="width:auto;">✕ Chiudi</button>
+        </div>
+        <div style="display:flex; flex-direction:column; gap:8px;">
+          ${items.map((it, idx) => `
+            <div class="sheet-item-card" data-empty-row="${idx}" style="background:#fff; border:1px solid #fcd34d; border-radius:10px; padding:10px;">
+              <div style="font-weight:800; color:#1e293b; font-size:13px;">📄 ${escapeHtml(it.cleanName)} <small style="color:#64748b;">(${escapeHtml(it.tabName)})</small></div>
+              <div style="font-size:12px; color:#b45309; margin:4px 0 8px; line-height:1.4;">
+                ${it.sheetMediaCount === 0
+                  ? `⚠️ <strong>C'è questo Sheet vuoto:</strong> 0 foto nello Sheet • ${it.driveExists ? `Cartella Drive trovata (${it.driveMediaCount} file)` : 'Cartella Drive vuota/assente'}.<br><em>Carichi le foto o cancelliamo il foglio Sheet?</em>`
+                  : `📂 <strong>Cartella Drive vuota:</strong> ${it.sheetMediaCount} foto già nello Sheet, ma 0 file nella cartella Drive omonima.<br><em>Vuoi caricare le foto in questa cartella?</em>`}
+              </div>
+              <div style="display:flex; gap:6px; flex-wrap:wrap;">
+                <button type="button" class="btn btn-emerald btn-sm" data-empty-load="${idx}" style="flex:1;">📸 Carica le Foto</button>
+                ${it.driveExists && it.driveMediaCount > 0 ? `<button type="button" class="btn btn-cyan btn-sm" data-empty-sync="${idx}" style="flex:1;">🔄 Importa da Drive (${it.driveMediaCount})</button>` : ''}
+                ${it.sheetMediaCount === 0 ? `<button type="button" class="btn btn-danger btn-sm" data-empty-del="${idx}" style="flex:1;">🗑️ Cancella Sheet</button>` : ''}
+              </div>
+            </div>
+          `).join('')}
+        </div>
+      </div>`;
+
+      if ($('#btnCloseEmptyBox')) $('#btnCloseEmptyBox').onclick = () => { box.style.display = 'none'; };
+
+      box.querySelectorAll('[data-empty-load]').forEach((b) => {
+        b.onclick = async () => {
+          const it = items[Number(b.dataset.emptyLoad)];
+          if (!it) return;
+          if ($('#drvUploadFolderName')) $('#drvUploadFolderName').value = it.cleanName;
+          await caricaSchedaEsistentePerUpload(it.tabName);
+          showToast(`📸 Immobile "${it.cleanName}" pronto: scegli le foto!`);
+          $('#drvUploadFiles')?.click();
+        };
+      });
+
+      box.querySelectorAll('[data-empty-sync]').forEach((b) => {
+        b.onclick = async () => {
+          const it = items[Number(b.dataset.emptySync)];
+          if (!it) return;
+          b.disabled = true; b.textContent = '⏳ Importo...';
+          try {
+            const rSync = await gasPostJson({
+              action: 'sincronizza_cartella_drive',
+              tabName: it.tabName,
+              folderInput: it.driveFolderId || it.cleanName,
+              logoPos: $('#drvWatermarkPos')?.value || 'centrale_semitrasparente',
+              datiScheda: leggiSchedaDrivePayload()
+            });
+            if (rSync && rSync.success) {
+              showToast(`✅ Importate ${rSync.nuoviCaricati || it.driveMediaCount} foto da Drive in "${it.cleanName}"!`);
+              items.splice(Number(b.dataset.emptySync), 1);
+              renderVuotiList(items);
+              caricaElencoFogliSheet();
+            } else {
+              b.disabled = false; b.textContent = `🔄 Importa da Drive (${it.driveMediaCount})`;
+              showToast(`⚠️ ${rSync?.error || 'Errore sincronizzazione'}`);
+            }
+          } catch (eSy) {
+            b.disabled = false; b.textContent = `🔄 Importa da Drive (${it.driveMediaCount})`;
+            showToast(`❌ ${eSy.message}`);
+          }
+        };
+      });
+
+      box.querySelectorAll('[data-empty-del]').forEach((b) => {
+        b.onclick = async () => {
+          const idxDel = Number(b.dataset.emptyDel);
+          const it = items[idxDel];
+          if (!it) return;
+          const warnDrive = it.driveExists && it.driveMediaCount === 0 ? ' e la relativa cartella Drive vuota' : '';
+          if (!confirm(`Vuoi cancellare definitivamente il foglio "${it.cleanName}"${warnDrive}?`)) return;
+          b.disabled = true; b.textContent = '⏳ Eliminazione...';
+          try {
+            const rDel = await gasPostJson({
+              action: 'elimina_sheet_vuoto',
+              tabName: it.tabName,
+              driveFolderId: it.driveFolderId || ''
+            });
+            if (rDel && rDel.success) {
+              showToast(`🗑️ Foglio "${it.cleanName}" cancellato!`);
+              items.splice(idxDel, 1);
+              renderVuotiList(items);
+              caricaElencoFogliSheet();
+              caricaCartelleDrive();
+            } else {
+              b.disabled = false; b.textContent = '🗑️ Cancella Sheet';
+              alert('❌ Errore eliminazione: ' + (rDel?.error || 'Sconosciuto'));
+            }
+          } catch (eDel) {
+            b.disabled = false; b.textContent = '🗑️ Cancella Sheet';
+            alert('❌ Errore connessione: ' + eDel.message);
+          }
+        };
+      });
+    };
+
+    renderVuotiList(vuoti);
+  } catch (err) {
+    box.innerHTML = `<div class="info-banner" style="border-color:#ef4444;">❌ Errore controllo vuoti: ${escapeHtml(err.message)}</div>`;
+  } finally {
+    if (btn) { btn.disabled = false; btn.textContent = '🧹 Controlla Sheet Vuoti'; }
+  }
+}
+
 async function creaSoloFoglioECartella() {
   const folderName = $('#drvUploadFolderName').value.trim();
   if (!folderName) { showToast('Inserisci nome cartella / nuovo Foglio Sheet!'); return; }
@@ -3478,6 +3615,7 @@ export function bindGalleriaEvents() {
     };
   }
   if ($('#btnDrvApplySchedaCoda')) $('#btnDrvApplySchedaCoda').onclick = applicaSchedaAllaCodaUpload;
+  if ($('#btnDrvCheckEmpty')) $('#btnDrvCheckEmpty').onclick = controllaSheetECartelleVuote;
   if ($('#btnOpenModificaImmobileSheet')) $('#btnOpenModificaImmobileSheet').onclick = apriModalModificaImmobileSheet;
   if ($('#btnOpenModificaImmobileGal')) $('#btnOpenModificaImmobileGal').onclick = apriModalModificaImmobileSheet;
   if ($('#btnCloseModEditSheet')) $('#btnCloseModEditSheet').onclick = () => $('#modalModificaImmobileSheet')?.classList.remove('open');

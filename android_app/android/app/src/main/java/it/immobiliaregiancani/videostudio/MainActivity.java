@@ -1,29 +1,22 @@
 package it.immobiliaregiancani.videostudio;
 
 import android.Manifest;
-import android.app.Activity;
 import android.app.AlarmManager;
 import android.app.NotificationChannel;
 import android.app.NotificationManager;
 import android.app.PendingIntent;
-import android.content.BroadcastReceiver;
 import android.content.ClipData;
 import android.content.ClipboardManager;
 import android.content.Context;
 import android.content.Intent;
-import android.content.IntentFilter;
 import android.content.pm.PackageManager;
 import android.database.Cursor;
 import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
-import android.os.Handler;
-import android.os.Looper;
 import android.os.PowerManager;
 import android.provider.ContactsContract;
-import android.telephony.SmsManager;
 import android.util.Base64;
-import androidx.annotation.NonNull;
 import android.webkit.JavascriptInterface;
 import android.webkit.WebView;
 import android.widget.Toast;
@@ -50,7 +43,6 @@ public class MainActivity extends BridgeActivity {
     private static final String CHANNEL_BADGE = "annunci_badge_channel";
     private static final int NOTIF_ID_BADGE = 9001;
     private static final int REQ_PERMISSIONS = 1001;
-    private static final int REQ_SMS_PERMISSION = 1002;
     private static WeakReference<MainActivity> activeInstance = new WeakReference<>(null);
     private PowerManager.WakeLock prepWakeLock;
 
@@ -156,15 +148,6 @@ public class MainActivity extends BridgeActivity {
                 prepWakeLock.release();
             }
         } catch (Exception ignored) {}
-    }
-
-    @Override
-    public void onRequestPermissionsResult(int requestCode, @NonNull String[] permissions, @NonNull int[] grantResults) {
-        super.onRequestPermissionsResult(requestCode, permissions, grantResults);
-        if (requestCode == REQ_SMS_PERMISSION) {
-            boolean granted = grantResults.length > 0 && grantResults[0] == PackageManager.PERMISSION_GRANTED;
-            evalJsOnUi("window.__onNativeSmsPermission && window.__onNativeSmsPermission(" + granted + ");");
-        }
     }
 
     @Override
@@ -291,21 +274,6 @@ public class MainActivity extends BridgeActivity {
         }
 
         @JavascriptInterface
-        public boolean hasSmsPermission() {
-            return ContextCompat.checkSelfPermission(MainActivity.this, Manifest.permission.SEND_SMS)
-                == PackageManager.PERMISSION_GRANTED;
-        }
-
-        @JavascriptInterface
-        public void askSmsPermission() {
-            runOnUiThread(() -> ActivityCompat.requestPermissions(
-                MainActivity.this,
-                new String[]{Manifest.permission.SEND_SMS},
-                REQ_SMS_PERMISSION
-            ));
-        }
-
-        @JavascriptInterface
         public void openSmsComposer(final String phoneNumber, final String message) {
             final String dest = normalizeSmsPhone(phoneNumber);
             runOnUiThread(() -> {
@@ -318,88 +286,6 @@ public class MainActivity extends BridgeActivity {
                     Toast.makeText(MainActivity.this, "Impossibile aprire app SMS: " + ex.getMessage(), Toast.LENGTH_SHORT).show();
                 }
             });
-        }
-
-        @JavascriptInterface
-        public void sendOtpSms(final String callbackId, final String phoneNumber, final String message) {
-            final String cbId = callbackId != null ? callbackId : "";
-            final String dest = normalizeSmsPhone(phoneNumber);
-            if (dest.isEmpty() || message == null || message.trim().isEmpty()) {
-                evalJsOnUi("window.__onNativeSmsResult && window.__onNativeSmsResult("
-                    + JSONObject.quote(cbId) + ",false,\"Numero o testo SMS mancante\");");
-                return;
-            }
-            if (!hasSmsPermission()) {
-                askSmsPermission();
-                evalJsOnUi("window.__onNativeSmsResult && window.__onNativeSmsResult("
-                    + JSONObject.quote(cbId) + ",false,\"NEED_PERMISSION\");");
-                return;
-            }
-            try {
-                final SmsManager sms = (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S)
-                    ? MainActivity.this.getSystemService(SmsManager.class)
-                    : SmsManager.getDefault();
-                if (sms == null) {
-                    evalJsOnUi("window.__onNativeSmsResult && window.__onNativeSmsResult("
-                        + JSONObject.quote(cbId) + ",false,\"NO_TELEPHONY\");");
-                    return;
-                }
-
-                final String action = "it.immobiliaregiancani.videostudio.SMS_SENT_" + System.currentTimeMillis();
-                final java.util.concurrent.atomic.AtomicBoolean completed = new java.util.concurrent.atomic.AtomicBoolean(false);
-                final Handler handler = new Handler(Looper.getMainLooper());
-
-                final BroadcastReceiver sentReceiver = new BroadcastReceiver() {
-                    @Override
-                    public void onReceive(Context context, Intent intent) {
-                        if (!completed.compareAndSet(false, true)) return;
-                        try { unregisterReceiver(this); } catch (Exception ignored) {}
-                        int code = getResultCode();
-                        boolean ok = (code == Activity.RESULT_OK);
-                        String detail = ok ? "OK" : ("SMS_ERR_" + code);
-                        evalJsOnUi("window.__onNativeSmsResult && window.__onNativeSmsResult("
-                            + JSONObject.quote(cbId) + "," + ok + "," + JSONObject.quote(detail) + ");");
-                    }
-                };
-
-                ContextCompat.registerReceiver(
-                    MainActivity.this,
-                    sentReceiver,
-                    new IntentFilter(action),
-                    ContextCompat.RECEIVER_NOT_EXPORTED
-                );
-
-                handler.postDelayed(() -> {
-                    if (completed.compareAndSet(false, true)) {
-                        try { unregisterReceiver(sentReceiver); } catch (Exception ignored) {}
-                        evalJsOnUi("window.__onNativeSmsResult && window.__onNativeSmsResult("
-                            + JSONObject.quote(cbId) + ",true,\"DISPATCHED_TIMEOUT\");");
-                    }
-                }, 12000L);
-
-                Intent sentIntent = new Intent(action).setPackage(getPackageName());
-                PendingIntent sentPi = PendingIntent.getBroadcast(
-                    MainActivity.this,
-                    (int) (System.currentTimeMillis() & 0x7fffffff),
-                    sentIntent,
-                    PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE
-                );
-
-                ArrayList<String> parts = sms.divideMessage(message);
-                if (parts.size() <= 1) {
-                    sms.sendTextMessage(dest, null, message, sentPi, null);
-                } else {
-                    ArrayList<PendingIntent> sentList = new ArrayList<>();
-                    for (int i = 0; i < parts.size(); i++) {
-                        sentList.add(i == parts.size() - 1 ? sentPi : null);
-                    }
-                    sms.sendMultipartTextMessage(dest, null, parts, sentList, null);
-                }
-            } catch (Exception ex) {
-                String err = ex.getMessage() != null ? ex.getMessage() : ex.toString();
-                evalJsOnUi("window.__onNativeSmsResult && window.__onNativeSmsResult("
-                    + JSONObject.quote(cbId) + ",false," + JSONObject.quote(err) + ");");
-            }
         }
 
         @JavascriptInterface

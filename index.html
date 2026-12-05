@@ -1084,11 +1084,20 @@
 
         <!-- GRANDE ANTEPRIMA DEL VIDEO POSIZIONATA SOPRA LA TIMELINE -->
         <div class="timeline-monitor-wrap" style="margin-top:10px;">
-          <div class="monitor-top-badges">
+          <div class="monitor-top-badges" style="flex-wrap:wrap; gap:6px;">
             <span class="monitor-badge">📺 Anteprima Live Video &amp; Effetti</span>
+            <select id="selStudioFormatoQuick" style="width:auto; padding:4px 8px; font-size:11.5px; font-weight:700; border-radius:8px; border:1px solid #d97706; background:#fffbeb; color:#92400e;">
+              <option value="9:16">📱 Verticale 9:16</option>
+              <option value="16:9">🖥️ Orizzontale 16:9</option>
+              <option value="1:1">⬜ Quadrato 1:1</option>
+              <option value="4:5">🖼️ Feed 4:5</option>
+              <option value="4:3">📺 Classico 4:3</option>
+              <option value="entrambi">⚡ Entrambi (9:16 + 16:9)</option>
+              <option value="tutti_formati">🌟 Tutti i Formati</option>
+            </select>
             <span id="timelineTimeReadout" class="timeline-time-badge">00:00.0 / 00:00.0</span>
           </div>
-          <canvas id="timelinePreviewCanvas" width="440" height="264"></canvas>
+          <canvas id="timelinePreviewCanvas" width="248" height="440" style="max-width:100%; max-height:360px; width:auto; height:auto; margin:0 auto; display:block;"></canvas>
           <div class="timeline-transport">
             <button id="btnTimelinePlay" type="button" class="btn btn-gold btn-sm" style="width:auto; flex:1.4;">▶️ Play Anteprima</button>
             <button id="btnTimelineResetPlayhead" type="button" class="btn btn-outline btn-sm">⏮️ Inizio</button>
@@ -1364,7 +1373,11 @@
             <select id="selFormato">
               <option value="9:16">📱 Verticale 9:16 (Reels, Stories, TikTok, Shorts)</option>
               <option value="16:9">🖥️ Orizzontale 16:9 (YouTube, TV, Facebook)</option>
-              <option value="entrambi">⚡ Entrambi (9:16 + 16:9)</option>
+              <option value="1:1">⬜ Quadrato 1:1 (Feed Instagram, Facebook, WhatsApp)</option>
+              <option value="4:5">🖼️ Ritratto Feed 4:5 (Instagram / Facebook Verticale)</option>
+              <option value="4:3">📺 Classico 4:3 (Portali Immobiliari &amp; TV)</option>
+              <option value="entrambi">⚡ Entrambi (Verticale 9:16 + Orizzontale 16:9)</option>
+              <option value="tutti_formati">🌟 Tutti i Formati (9:16 + 16:9 + 1:1 + 4:5)</option>
             </select>
           </div>
           <div>

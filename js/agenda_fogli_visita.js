@@ -345,7 +345,34 @@ export function initTutorialModal(onJumpStep) {
 }
 
 export function initFoglioVisitaWidget() {
+  const embedIframe = document.getElementById('fvAgendaEmbedIframe');
+  const btnEmbedReload = document.getElementById('btnFvEmbedReload');
+  const btnEmbedFull = document.getElementById('btnFvEmbedFullscreen');
+
+  if (embedIframe) {
+    const wireEmbedBridge = () => {
+      try {
+        const win = embedIframe.contentWindow;
+        if (win) {
+          win.google = { script: { run: createGasScriptRunProxy() } };
+          if (window.GiancaniNative && !win.GiancaniNative) {
+            win.GiancaniNative = window.GiancaniNative;
+          }
+        }
+      } catch (_) {}
+    };
+    embedIframe.addEventListener('load', wireEmbedBridge);
+    wireEmbedBridge();
+  }
+  btnEmbedReload?.addEventListener('click', () => {
+    if (embedIframe) embedIframe.src = 'docs_agenda/FoglioVisita.html?t=' + Date.now();
+  });
+  btnEmbedFull?.addEventListener('click', () => {
+    apriDocumentoSettore('docs_agenda/FoglioVisita.html', 'Foglio Visita — Agenda del Giorno');
+  });
+
   const form = document.getElementById('fvQuickForm');
+  if (!form) return;
   const canvas = document.getElementById('fvSignCanvas');
   const btnClear = document.getElementById('btnFvClearSign');
   const listEl = document.getElementById('fvSavedList');

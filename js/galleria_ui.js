@@ -2008,6 +2008,8 @@ const MUSICA_BOT_LIST = [
 ];
 
 const STILI_BOT_10 = [
+  { id: 'una_casa_esigenze', label: '🏡 Cornice Aperta • Esigenze' },
+  { id: 'cornice_immobile', label: '🏛️ Cornice Aperta • Immobile' },
   { id: 'cb_curved_wave', label: '🌊 Curved Wave' },
   { id: 'luxury_glass', label: '✨ Luxury Glass' },
   { id: 'split_screen', label: '🪟 Split-Screen 3D' },
@@ -2450,6 +2452,136 @@ function drawLogoProtetto(ctx, x, y, maxW = 190, withPlate = true) {
   ctx.fillText('IMMOBILIARE GIANCANI', x + 4, y + 32);
 }
 
+function drawLogoProporzionatoClean(ctx, x, y, maxW = 265, maxH = 74) {
+  if (state.logoImgObj && (state.logoImgObj.naturalWidth || state.logoImgObj.width)) {
+    try {
+      const iw = state.logoImgObj.naturalWidth || state.logoImgObj.width;
+      const ih = state.logoImgObj.naturalHeight || state.logoImgObj.height;
+      const sc = Math.min(maxW / iw, maxH / ih);
+      const dw = Math.round(iw * sc);
+      const dh = Math.round(ih * sc);
+      ctx.drawImage(state.logoImgObj, x, y + Math.max(0, (maxH - dh) / 2), dw, dh);
+      return;
+    } catch {}
+  }
+  ctx.save();
+  ctx.fillStyle = '#3e1908';
+  ctx.font = '900 28px "Segoe UI", Roboto, Arial, sans-serif';
+  ctx.textAlign = 'left';
+  ctx.fillText('immobiliare', x, y + 34);
+  ctx.fillStyle = '#7a0c10';
+  ctx.font = 'italic 700 24px Georgia, serif';
+  ctx.fillText('Giancani', x + 78, y + 60);
+  ctx.restore();
+}
+
+function getArchitecturalBrandColor(primaryHex) {
+  const p = String(primaryHex || '').toLowerCase();
+  if (p === '#047857') return '#0b5d38'; // Verde Smeraldo profondo editoriale
+  if (p === '#0284c7') return '#0369a1'; // Blu Mediterraneo intenso per contrasto bianco netto
+  return primaryHex || '#0b5d38';
+}
+
+function drawVectorCapsuleIcon(ctx, kind, cx, cy, cutoutColor) {
+  ctx.save();
+  ctx.fillStyle = '#ffffff';
+  ctx.strokeStyle = '#ffffff';
+  if (kind === 'home') {
+    ctx.beginPath();
+    ctx.moveTo(cx, cy - 11);
+    ctx.lineTo(cx + 12, cy - 1);
+    ctx.lineTo(cx + 8.5, cy - 1);
+    ctx.lineTo(cx + 8.5, cy + 10);
+    ctx.lineTo(cx + 2.8, cy + 10);
+    ctx.lineTo(cx + 2.8, cy + 3);
+    ctx.lineTo(cx - 2.8, cy + 3);
+    ctx.lineTo(cx - 2.8, cy + 10);
+    ctx.lineTo(cx - 8.5, cy + 10);
+    ctx.lineTo(cx - 8.5, cy - 1);
+    ctx.lineTo(cx - 12, cy - 1);
+    ctx.closePath();
+    ctx.fill();
+  } else if (kind === 'tag') {
+    ctx.beginPath();
+    ctx.moveTo(cx - 9.5, cy - 9.5);
+    ctx.lineTo(cx - 1, cy - 9.5);
+    ctx.lineTo(cx + 10.5, cy + 2);
+    ctx.lineTo(cx + 2, cy + 10.5);
+    ctx.lineTo(cx - 9.5, cy - 1);
+    ctx.closePath();
+    ctx.fill();
+    ctx.fillStyle = cutoutColor || '#0b5d38';
+    ctx.beginPath();
+    ctx.arc(cx - 4.8, cy - 4.8, 2.3, 0, Math.PI * 2);
+    ctx.fill();
+  } else if (kind === 'user') {
+    ctx.beginPath();
+    ctx.arc(cx, cy - 5.2, 5, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.beginPath();
+    ctx.moveTo(cx - 9.8, cy + 10);
+    ctx.quadraticCurveTo(cx - 9.8, cy + 1.8, cx, cy + 1.8);
+    ctx.quadraticCurveTo(cx + 9.8, cy + 1.8, cx + 9.8, cy + 10);
+    ctx.closePath();
+    ctx.fill();
+  } else if (kind === 'area') {
+    ctx.lineWidth = 2.4;
+    roundRectPath(ctx, cx - 9, cy - 9, 18, 18, 3);
+    ctx.stroke();
+    ctx.beginPath();
+    ctx.moveTo(cx - 9, cy - 1);
+    ctx.lineTo(cx + 2, cy - 1);
+    ctx.lineTo(cx + 2, cy + 9);
+    ctx.stroke();
+  }
+  ctx.restore();
+}
+
+function splitArchitecturalHeadline(titoloClean, zonaStr) {
+  const raw = String(titoloClean || 'Immobile Esclusivo')
+    .replace(/—\s*Immobiliare Giancani/gi, '')
+    .trim()
+    .toUpperCase();
+  const words = raw.split(/\s+/).filter(Boolean);
+  if (words.length <= 1) {
+    return [words[0] || 'IMMOBILE,', `A ${String(zonaStr || 'FAVARA').toUpperCase()}`];
+  }
+  if (words.length === 2) {
+    return [`${words[0]},`, `${words[1]} • ${String(zonaStr || 'FAVARA').toUpperCase()}`];
+  }
+  let l1 = words[0];
+  let idx = 1;
+  while (idx < words.length - 1 && (l1.length + 1 + words[idx].length) <= 12) {
+    l1 += ` ${words[idx]}`;
+    idx++;
+  }
+  const rest = words.slice(idx).join(' ');
+  return [l1, rest || `A ${String(zonaStr || 'FAVARA').toUpperCase()}`];
+}
+
+function drawCondensedFittedLine(ctx, text, x, y, maxVisualW, startPx = 76, minPx = 38, scaleX = 0.81, color = '#0b5d38') {
+  const str = String(text || '').trim();
+  if (!str) return;
+  ctx.save();
+  ctx.translate(x, 0);
+  ctx.scale(scaleX, 1);
+  ctx.fillStyle = color;
+  ctx.textAlign = 'left';
+  const maxUnscaledW = maxVisualW / scaleX;
+  let px = startPx;
+  ctx.font = `900 ${px}px "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif`;
+  while (px > minPx && ctx.measureText(str).width > maxUnscaledW) {
+    px -= 1.5;
+    ctx.font = `900 ${px}px "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif`;
+  }
+  let finalStr = str;
+  while (finalStr.length > 4 && ctx.measureText(finalStr).width > maxUnscaledW) {
+    finalStr = `${finalStr.slice(0, -2).trimEnd()}…`;
+  }
+  ctx.fillText(finalStr, 0, y);
+  ctx.restore();
+}
+
 function disegnaGraficaSocialCanvas(canvas, item, styleKey, palette, imgObjOverride = null, zoomFactor = 1.0) {
   if (!canvas) return;
   const w = 720;
@@ -2490,7 +2622,155 @@ function disegnaGraficaSocialCanvas(canvas, item, styleKey, palette, imgObjOverr
     }
   };
 
-  if (styleKey === 'luxury_glass' || styleKey === 'twilight_penthouse') {
+  if (styleKey === 'una_casa_esigenze' || styleKey === 'cornice_immobile') {
+    const isEsigenze = styleKey === 'una_casa_esigenze';
+    const archColor = getArchitecturalBrandColor(pal.primary);
+    const ivoryHex = '#f7f8f4';
+
+    // 1. Sfondo avorio architettonico superiore + Foto Immobile nitida nella metà medio-inferiore
+    ctx.fillStyle = ivoryHex;
+    ctx.fillRect(0, 0, w, h);
+    drawCoverPhoto(ctx, imgObj, 0, 480, w, h - 480, 0, zoomFactor);
+
+    // Sfumatura morbida senza cuciture tra avorio superiore e soggiorno/immobile
+    const seamGrad = ctx.createLinearGradient(0, 476, 0, 650);
+    seamGrad.addColorStop(0.0, 'rgba(247, 248, 244, 1)');
+    seamGrad.addColorStop(0.28, 'rgba(247, 248, 244, 0.95)');
+    seamGrad.addColorStop(0.62, 'rgba(247, 248, 244, 0.52)');
+    seamGrad.addColorStop(0.86, 'rgba(247, 248, 244, 0.14)');
+    seamGrad.addColorStop(1.0, 'rgba(247, 248, 244, 0)');
+    ctx.fillStyle = seamGrad;
+    ctx.fillRect(0, 476, w, 174);
+
+    // Leggera velatura alla base per massima leggibilità del banner agenzia
+    const footVignette = ctx.createLinearGradient(0, 1010, 0, h);
+    footVignette.addColorStop(0, 'rgba(15, 23, 42, 0)');
+    footVignette.addColorStop(1, 'rgba(15, 23, 42, 0.24)');
+    ctx.fillStyle = footVignette;
+    ctx.fillRect(0, 1010, w, h - 1010);
+
+    // 2. Logo Ufficiale Immobiliare Giancani in alto a sinistra
+    drawLogoProporzionatoClean(ctx, 56, 36, 268, 72);
+
+    // 3. Cornice Architettonica Aperta a C ([ con terminali verticali a destra)
+    const bx1 = 56;
+    const bx2 = 540;
+    const by1 = 142;
+    const by2 = 496;
+    const tickH = 52;
+    ctx.save();
+    ctx.strokeStyle = archColor;
+    ctx.lineWidth = 7.5;
+    ctx.lineJoin = 'miter';
+    ctx.lineCap = 'butt';
+    ctx.beginPath();
+    ctx.moveTo(bx2, by1 + tickH);
+    ctx.lineTo(bx2, by1);
+    ctx.lineTo(bx1, by1);
+    ctx.lineTo(bx1, by2);
+    ctx.lineTo(bx2, by2);
+    ctx.lineTo(bx2, by2 - tickH);
+    ctx.stroke();
+    ctx.restore();
+
+    // 4. Headline Condensato Uppercase che sfonda l'apertura destra + Testo interno
+    if (isEsigenze) {
+      drawCondensedFittedLine(ctx, 'UNA CASA,', 88, 244, bx2 - 88 - 22, 84, 52, 0.81, archColor);
+      drawCondensedFittedLine(ctx, 'TANTE ESIGENZE', 88, 328, w - 88 - 38, 84, 52, 0.81, archColor);
+
+      ctx.save();
+      ctx.fillStyle = '#111827';
+      ctx.font = '700 24.5px "Segoe UI", Roboto, Arial, sans-serif';
+      ctx.textAlign = 'left';
+      ctx.fillText('Ti ascoltiamo e costruiamo', 90, 386);
+      ctx.fillText('un percorso su misura.', 90, 419);
+
+      // Riga immobile & metri quadri dentro la cornice aperta
+      const detLine = `🏡 ${zonaStr} • ${mqStr} • ${prezzoStr}`;
+      ctx.fillStyle = archColor;
+      ctx.font = '700 16.5px "Segoe UI", Roboto, Arial, sans-serif';
+      drawWrappedText(ctx, detLine, 90, 464, 426, 22, 1);
+      ctx.restore();
+    } else {
+      const [hl1, hl2] = splitArchitecturalHeadline(titoloClean, zonaStr);
+      drawCondensedFittedLine(ctx, hl1, 88, 228, bx2 - 88 - 22, 68, 38, 0.81, archColor);
+      drawCondensedFittedLine(ctx, hl2, 88, 296, w - 88 - 36, 68, 38, 0.81, archColor);
+
+      ctx.save();
+      ctx.fillStyle = '#111827';
+      ctx.font = '600 19.5px "Segoe UI", Roboto, Arial, sans-serif';
+      ctx.textAlign = 'left';
+      drawWrappedText(ctx, colF, 90, 344, 426, 26.5, 5);
+      ctx.restore();
+    }
+
+    // 5. Le 3 Pillole Orizzontali Fluttuanti sull'orizzonte della foto
+    const pillY = 532;
+    const pillH = 54;
+    const pillW = 192;
+    const pillGap = 16;
+    const pillStartX = 56;
+    const pillsCfg = isEsigenze
+      ? [
+          { icon: 'home', text: 'ACQUISTO' },
+          { icon: 'tag', text: 'VENDITA' },
+          { icon: 'user', text: 'CONSULENZA' }
+        ]
+      : [
+          { icon: 'home', text: zonaStr.toUpperCase().slice(0, 12) },
+          { icon: 'area', text: mqStr.toUpperCase() },
+          { icon: 'tag', text: prezzoStr.toUpperCase().replace('TRATTATIVA RISERVATA', 'TRATTATIVA').slice(0, 13) }
+        ];
+
+    pillsCfg.forEach((p, idxP) => {
+      const px = pillStartX + idxP * (pillW + pillGap);
+      drawCardShadow(px, pillY, pillW, pillH, 27, archColor);
+      const iconX = px + 28;
+      const iconY = pillY + pillH / 2;
+      drawVectorCapsuleIcon(ctx, p.icon, iconX, iconY, archColor);
+
+      ctx.save();
+      ctx.fillStyle = '#ffffff';
+      ctx.textAlign = 'center';
+      let fSize = 18.5;
+      ctx.font = `800 ${fSize}px "Segoe UI", Roboto, Arial, sans-serif`;
+      const availW = pillW - 54;
+      while (fSize > 12.5 && ctx.measureText(p.text).width > availW) {
+        fSize -= 0.8;
+        ctx.font = `800 ${fSize}px "Segoe UI", Roboto, Arial, sans-serif`;
+      }
+      ctx.fillText(p.text, px + 44 + availW / 2, pillY + pillH / 2 + fSize * 0.35);
+      ctx.restore();
+    });
+
+    // 6. Card Arrotondata Fluttuante Inferiore con Dati Ufficiali Immobiliare Giancani
+    const ctaX = 68;
+    const ctaY = 1046;
+    const ctaW = w - 136; // 584px
+    const ctaH = 152;
+    drawCardShadow(ctaX, ctaY, ctaW, ctaH, 34, archColor);
+
+    ctx.save();
+    ctx.fillStyle = '#ffffff';
+    ctx.textAlign = 'center';
+    ctx.font = '800 24.5px "Segoe UI", Roboto, Arial, sans-serif';
+    ctx.fillText('PASSA A TROVARCI IN AGENZIA', w / 2, ctaY + 46);
+    ctx.font = '500 20.5px "Segoe UI", Roboto, Arial, sans-serif';
+    ctx.fillText('Corso Vittorio Veneto 151, Favara', w / 2, ctaY + 84);
+    ctx.font = '500 18.5px "Segoe UI", Roboto, Arial, sans-serif';
+    ctx.fillText('320 166 7156  •  giancaniimmobiliare@gmail.com', w / 2, ctaY + 119);
+    ctx.restore();
+
+    // Firma istituzionale obbligatoria in chiusura
+    ctx.save();
+    ctx.shadowColor = 'rgba(0, 0, 0, 0.55)';
+    ctx.shadowBlur = 8;
+    ctx.fillStyle = '#ffffff';
+    ctx.font = '800 18px "Segoe UI", Roboto, Arial, sans-serif';
+    ctx.textAlign = 'center';
+    ctx.fillText('www.immobiliaregiancani.it  •  — Immobiliare Giancani', w / 2, 1242);
+    ctx.restore();
+  } else if (styleKey === 'luxury_glass' || styleKey === 'twilight_penthouse') {
     const isTwilight = styleKey === 'twilight_penthouse';
     drawCoverPhoto(ctx, imgObj, 0, 0, w, h, 0, zoomFactor);
     const topGrad = ctx.createLinearGradient(0, 0, 0, 240);

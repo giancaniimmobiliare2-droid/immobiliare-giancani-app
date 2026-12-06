@@ -3131,6 +3131,7 @@ function renderGrafiche0840Cards(items) {
             <button type="button" class="btn btn-outline btn-sm" data-graf-dlvid="${idx}" style="flex:0.9;">🎬 Video</button>
             <button type="button" class="btn btn-outline btn-sm" data-graf-dl="${idx}" style="flex:0.7;">🖼️</button>
           </div>
+          ${it.tabName ? `<div style="margin-top:6px;"><button type="button" class="btn btn-outline btn-sm" data-graf-del-imm="${idx}" style="width:100%;border-color:#dc2626;color:#dc2626;background:rgba(220,38,38,0.06);font-weight:800;">🗑️ Elimina da Sheet &amp; Galleria</button></div>` : ''}
         </div>
       </div>
     `;
@@ -3182,6 +3183,67 @@ function renderGrafiche0840Cards(items) {
       showToast('🖼️ Grafica 9:16 HD scaricata!');
     };
   });
+  grid.querySelectorAll('[data-graf-del-imm]').forEach((b) => {
+    b.onclick = () => eliminaImmobileDaGrafiche0840(Number(b.dataset.grafDelImm), b);
+  });
+}
+
+async function eliminaImmobileDaGrafiche0840(idx, btn) {
+  const list = Array.isArray(state.grafiche0840Items) ? state.grafiche0840Items : [];
+  const it = list[idx];
+  if (!it || !it.tabName) return;
+  const titolo = normalizzaMetriQuadri(it.titolo || it.tabName.replace(/_/g, ' '));
+  const numFoto = Number(it.totFoto || 0);
+
+  // 1a Finestra di OK (Prima Autorizzazione)
+  const auth1 = window.confirm(
+    `⚠️ AUTORIZZAZIONE 1 di 2 — ELIMINAZIONE IMMOBILE\n\n` +
+    `Vuoi eliminare l'immobile:\n"${titolo}" (${it.tabName})\n\nsia dal foglio Google Sheet che dalla Galleria Drive?\n\n` +
+    `Premi OK per procedere alla seconda conferma oppure Annulla per fermarti.`
+  );
+  if (!auth1) return;
+
+  // 2a Finestra di OK (Seconda Autorizzazione Definitiva)
+  const auth2 = window.confirm(
+    `🛑 AUTORIZZAZIONE 2 di 2 — CONFERMA DEFINITIVA\n\n` +
+    `Stai per eliminare DEFINITIVAMENTE "${titolo}":\n` +
+    `• Foglio Google Sheet: ${it.tabName}\n` +
+    `• Cartella e foto in Galleria Drive (${numFoto} foto)\n\n` +
+    `Questa operazione rimuove l'immobile da Sheet e Galleria.\nPremi OK per confermare l'eliminazione definitiva.`
+  );
+  if (!auth2) return;
+
+  if (btn) {
+    btn.disabled = true;
+    btn.textContent = '⏳ Eliminazione da Sheet & Galleria...';
+  }
+  try {
+    const res = await gasPostJson({
+      action: 'elimina_immobile_sheet_e_galleria',
+      tabName: it.tabName
+    });
+    if (res && res.success) {
+      _tabMediaCache.delete(it.tabName);
+      state.grafiche0840Items = list.filter((x) => x && x.tabName !== it.tabName);
+      if (state.sheetTab === it.tabName) state.sheetTab = '';
+      renderGrafiche0840Cards(state.grafiche0840Items);
+      try { await caricaListaImmobiliSheet(); } catch {}
+      try { caricaCartelleDrive(); } catch {}
+      showToast(`🗑️ "${titolo}" eliminato da Sheet e Galleria — Immobiliare Giancani`);
+    } else {
+      if (btn) {
+        btn.disabled = false;
+        btn.textContent = '🗑️ Elimina da Sheet & Galleria';
+      }
+      alert('❌ Errore eliminazione: ' + (res?.error || 'Sconosciuto') + ' — Immobiliare Giancani');
+    }
+  } catch (err) {
+    if (btn) {
+      btn.disabled = false;
+      btn.textContent = '🗑️ Elimina da Sheet & Galleria';
+    }
+    alert('❌ Errore rete durante eliminazione: ' + (err?.message || err) + ' — Immobiliare Giancani');
+  }
 }
 
 function isFoglioImmobileValido(im) {

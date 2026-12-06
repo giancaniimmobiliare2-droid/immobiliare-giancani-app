@@ -1840,14 +1840,14 @@ function inviaForm() {
           document.getElementById('app').style.display='none';
           document.getElementById('bottom-nav').style.display='none';
           document.getElementById('progress-bar').style.display='none';
-          var pdfFinal = res.urlPdf || res.urlPdfCliente;
+          var pdfFinal = res.urlPdfCliente || res.urlPdf;
           var pdfDrive = res.urlPdfView || res.urlPdfCliente || pdfFinal;
           document.getElementById('successQr').src='https://api.qrserver.com/v1/create-qr-code/?size=150x150&data='+encodeURIComponent(pdfFinal);
           document.getElementById('lnkPdf').href=pdfFinal;
           var lnkDrive = document.getElementById('lnkPdfDrive');
           if (lnkDrive) lnkDrive.href = pdfDrive;
           var tel=(res.telefonoCliente||'').replace(/\D/g,'');
-          var shareText='Copia foglio visita certificato ('+(res.tokenRif||'')+'): '+pdfFinal+' — Immobiliare Giancani';
+          var shareText='Link temporaneo Foglio Visita certificato ('+(res.tokenRif||'')+', valido 30 giorni / 1 mese): '+pdfFinal+'\nNota: dopo 1 mese il link non sarà più accessibile; il file originale è custodito in agenzia e salvato su altro server sicuro e va richiesto all\'agente immobiliare di riferimento. — Immobiliare Giancani';
           var waFinalUrl = res.waShareUrl || ('https://wa.me/'+(tel ? (tel.startsWith('39')?tel:('39'+tel)) : '')+'?text='+encodeURIComponent(shareText));
           document.getElementById('btnWaShare').href = waFinalUrl;
           var metaEl=document.getElementById('successAuditMeta');

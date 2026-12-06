@@ -186,18 +186,36 @@ select{background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/
     </div>
     <div class="glass-card" id="sezImmobiliRubricaCard" style="margin-bottom:0.9rem;border:1px solid rgba(217,119,6,0.35);">
       <div style="display:flex;align-items:center;justify-content:space-between;gap:0.5rem;margin-bottom:0.55rem;">
-        <div class="section-label" style="margin:0;"><i class="fa-solid fa-address-book"></i> Immobili già presenti in Rubrica</div>
+        <div class="section-label" style="margin:0;"><i class="fa-solid fa-images"></i> Immobili già in Galleria &amp; Rubrica</div>
         <div style="display:flex;align-items:center;gap:0.4rem;">
           <span id="badgeTotImmobiliRubrica" style="font-size:0.7rem;font-weight:800;padding:0.2rem 0.5rem;border-radius:999px;background:rgba(217,119,6,0.12);color:#b45309;">Caricamento...</span>
-          <button type="button" class="btn btn-secondary btn-sm" onclick="ricaricaImmobiliRubricaLive()" style="min-height:32px;padding:0.25rem 0.55rem;width:auto;" title="Aggiorna Rubrica"><i class="fa-solid fa-rotate"></i></button>
+          <button type="button" class="btn btn-secondary btn-sm" onclick="ricaricaImmobiliRubricaLive()" style="min-height:32px;padding:0.25rem 0.55rem;width:auto;" title="Aggiorna Galleria e Rubrica"><i class="fa-solid fa-rotate"></i></button>
         </div>
       </div>
-      <input type="text" id="filtroImmobiliRubrica" placeholder="🔎 Cerca immobile già in rubrica (via, zona, prezzo...)" oninput="renderSezioneImmobiliRubrica()" style="margin-bottom:0.6rem;">
+      <div style="display:flex;gap:0.4rem;margin-bottom:0.5rem;flex-wrap:wrap;">
+        <button type="button" id="btnRubFiltroTutti" class="btn btn-sm" style="width:auto;min-height:34px;padding:0.25rem 0.7rem;font-size:0.72rem;" onclick="impostaFiltroGalleriaRubrica('tutti')">Tutti</button>
+        <button type="button" id="btnRubFiltroGalleria" class="btn btn-secondary btn-sm" style="width:auto;min-height:34px;padding:0.25rem 0.7rem;font-size:0.72rem;" onclick="impostaFiltroGalleriaRubrica('galleria')">🖼️ Solo in Galleria (con Foto)</button>
+      </div>
+      <input type="text" id="filtroImmobiliRubrica" placeholder="🔎 Cerca immobile già in galleria / rubrica (via, zona, prezzo...)" oninput="renderSezioneImmobiliRubrica()" style="margin-bottom:0.6rem;">
       <div id="listaImmobiliRubrica" style="max-height:245px;overflow-y:auto;display:flex;flex-direction:column;gap:0.45rem;"></div>
     </div>
+    <datalist id="dlCittaGiancani">
+      <option value="Favara">
+      <option value="Agrigento">
+      <option value="Villaggio Mosè">
+      <option value="San Leone">
+      <option value="Aragona">
+      <option value="Porto Empedocle">
+      <option value="Canicattì">
+      <option value="Raffadali">
+      <option value="Palma di Montechiaro">
+      <option value="Naro">
+      <option value="Licata">
+      <option value="Sciacca">
+    </datalist>
     <div class="flex-row mb-m">
       <button type="button" class="btn btn-secondary btn-sm" onclick="apriDatabaseImmobili()"><i class="fa-solid fa-database"></i> Database</button>
-      <button type="button" class="btn btn-sm" onclick="aggiungiImmobile()" style="flex:1;"><i class="fa-solid fa-plus"></i> Aggiungi Immobile Manuale</button>
+      <button type="button" class="btn btn-sm" onclick="aggiungiImmobile()" style="flex:1;"><i class="fa-solid fa-plus"></i> Inserisci Manualmente (se mancante)</button>
     </div>
     <div id="listaImmobili"></div>
     <div class="footer-brand"><div class="powered">Powered by DarIA AI</div><div class="brand-name">IMMOBILIARE GIANCANI</div><div class="brand-author">by Immobiliare Giancani</div></div>
@@ -796,19 +814,34 @@ function aggiungiCliente(data) {
     +'<input type="tel" class="cli-telefono" value="'+numeroSenzaPrefisso+'" placeholder="3201234567" inputmode="tel" style="flex:1;" oninput="this.value=this.value.replace(/\\D/g,\'\')">'
     +'</div></div>'
     +'<div class="otp-box">'
-    +'<div style="font-size:0.68rem;font-weight:800;text-transform:uppercase;color:var(--text-muted);margin-bottom:0.45rem;"><i class="fa-solid fa-shield-halved text-accent"></i> Autenticazione OTP Gratuita (Orario Server al Secondo)</div>'
+    +'<div style="font-size:0.68rem;font-weight:800;text-transform:uppercase;color:var(--text-muted);margin-bottom:0.45rem;"><i class="fa-solid fa-shield-halved text-accent"></i> Anteprima Clausole, Firma &amp; Autenticazione OTP</div>'
+    +'<div style="background:#ffffff;border:1px solid #cbd5e1;border-radius:0.6rem;padding:0.55rem 0.65rem;max-height:148px;overflow-y:auto;font-size:0.68rem;line-height:1.42;color:#1e293b;margin-bottom:0.45rem;">'
+    +'<div style="font-weight:800;color:#0f172a;margin-bottom:0.25rem;text-transform:uppercase;">⚖️ Clausole Mediazione Immobiliare &amp; GDPR</div>'
+    +'<strong>1. Compenso Mediazione (Artt. 1754-1755 c.c.):</strong> Con la visita tramite <strong>Immobiliare Giancani</strong>, in caso di acquisto/preliminare/proposta accettata, il Visitatore riconosce un compenso forfettario di <strong>€ 2.500,00</strong> per immobili fino a € 85.000,00 (sotto € 85.000), ovvero del <strong>3%</strong> sul prezzo di compravendita per immobili pari o superiori a € 85.000,00.<br>'
+    +'<strong>2. Familiari di 1° Grado &amp; Soggetti Collegati:</strong> Il Visitatore attesta di visionare per sé ovvero per conto di <strong>coniuge (moglie/marito), figli o genitori</strong> (parenti entro il 1° grado) o soggetti collegati, impegnandosi al pagamento della medesima provvigione anche in caso di acquisto concluso da questi ultimi.<br>'
+    +'<strong>3. Penale Scavalco:</strong> In caso di elusione o acquisto diretto/tramite terzi ("scavalco"), è dovuta una penale pari al <strong>doppio della provvigione spettante</strong> (€ 5.000,00 fino a € 85.000,00; <strong>6%</strong> oltre € 85.000,00), oltre al maggior danno.<br>'
+    +'<strong>4. Privacy GDPR (UE 2016/679):</strong> Autorizzo il trattamento dei dati, OTP e firma digitale per l&apos;attività di mediazione e tutela contrattuale.'
+    +'</div>'
+    +'<label style="display:flex;align-items:flex-start;gap:0.45rem;font-size:0.7rem;color:#0f172a;font-weight:700;margin-bottom:0.45rem;cursor:pointer;">'
+    +'<input type="checkbox" class="cli-clausole-ok" id="clausoleOtp_'+id+'" checked style="width:18px;height:18px;accent-color:var(--accent);flex-shrink:0;margin-top:1px;">'
+    +'<span>Ho letto in anteprima e accetto clausole mediazione (€ 2.500 / 3%, 1° grado, penale 2x scavalco) e GDPR.</span>'
+    +'</label>'
     +'<div style="display:grid;grid-template-columns:1fr 1fr;gap:0.4rem;margin-bottom:0.5rem;">'
     +'<button type="button" class="btn btn-sm btn-success" id="btnOtpSms_'+id+'" onclick="inviaOtpCanale(\''+id+'\',\'SMS_SIM\')" style="width:100%;min-height:42px;font-size:0.74rem;"><i class="fa-solid fa-comment-sms"></i> SMS SIM</button>'
-    +'<button type="button" class="btn btn-secondary btn-sm" id="btnOtpWa_'+id+'" onclick="inviaOtpCanale(\''+id+'\',\'WHATSAPP_LINK\')" style="width:100%;min-height:42px;font-size:0.74rem;border-color:#16a34a;color:#15803d;"><i class="fa-brands fa-whatsapp"></i> Link WA</button>'
+    +'<button type="button" class="btn btn-secondary btn-sm" id="btnOtpWa_'+id+'" onclick="inviaOtpCanale(\''+id+'\',\'WHATSAPP_LINK\')" style="width:100%;min-height:42px;font-size:0.74rem;border-color:#16a34a;color:#15803d;"><i class="fa-brands fa-whatsapp"></i> Link WA (Firma+OTP)</button>'
     +'<button type="button" class="btn btn-secondary btn-sm" id="btnOtpEmail_'+id+'" onclick="inviaOtpCanale(\''+id+'\',\'EMAIL\')" style="width:100%;min-height:40px;font-size:0.74rem;"><i class="fa-solid fa-envelope"></i> Email</button>'
     +'<button type="button" class="btn btn-secondary btn-sm" id="btnOtpTg_'+id+'" onclick="inviaOtpCanale(\''+id+'\',\'TELEGRAM\')" style="width:100%;min-height:40px;font-size:0.74rem;"><i class="fa-brands fa-telegram"></i> Telegram</button>'
+    +'</div>'
+    +'<div style="display:flex;align-items:center;justify-content:space-between;gap:0.4rem;margin-bottom:0.45rem;padding:0.4rem 0.55rem;border-radius:0.55rem;background:rgba(217,119,6,0.08);border:1px dashed rgba(217,119,6,0.4);">'
+    +'<span id="otpSigBadge_'+id+'" style="font-size:0.7rem;font-weight:700;color:#b45309;"><i class="fa-solid fa-pen-nib"></i> Firma nell&apos;OTP: '+(data.signature?'✓ Acquisita':'Da apporre')+'</span>'
+    +'<button type="button" class="btn btn-sm" onclick="apriFirma(\''+id+'\')" style="width:auto;min-height:34px;padding:0.25rem 0.65rem;font-size:0.72rem;"><i class="fa-solid fa-signature"></i> Firma Qui</button>'
     +'</div>'
     +'<div class="otp-row">'
     +'<input type="text" id="otpInput_'+id+'" placeholder="OTP 6 cifre" inputmode="numeric" style="max-width:130px;flex:1;height:46px;">'
     +'<button type="button" class="btn btn-sm" onclick="verificaOtp(\''+id+'\')" style="min-height:46px;width:auto;padding:0 0.85rem;"><i class="fa-solid fa-check"></i> Verifica</button>'
-    +'<button type="button" class="btn btn-secondary btn-sm" onclick="controllaOtpRemoto(\''+id+'\',false)" title="Controlla se il cliente ha confermato dal link" style="min-height:46px;width:auto;padding:0 0.75rem;"><i class="fa-solid fa-rotate"></i></button>'
+    +'<button type="button" class="btn btn-secondary btn-sm" onclick="controllaOtpRemoto(\''+id+'\',false)" title="Controlla se il cliente ha firmato e confermato dal link" style="min-height:46px;width:auto;padding:0 0.75rem;"><i class="fa-solid fa-rotate"></i></button>'
     +'</div>'
-    +'<div id="otpHint_'+id+'" style="font-size:0.72rem;color:#475569;margin-top:0.4rem;line-height:1.35;">Invia OTP via SMS SIM, WhatsApp Link o Email/Telegram per certificare numero e orario.</div>'
+    +'<div id="otpHint_'+id+'" style="font-size:0.72rem;color:#475569;margin-top:0.4rem;line-height:1.35;">Invia OTP (il link apre anteprima clausole + firma sul telefono cliente) oppure fai firmare qui e verifica codice.</div>'
     +'<div class="otp-verified-badge'+(otpOk==='true'?' show':'')+'" id="otpStatus_'+id+'"><i class="fa-solid fa-circle-check"></i> '+(otpOk==='true'?('OTP VALIDATO ('+(data.otpChannel||'OTP')+') • '+(data.otpVerifiedAt||'')):'OTP VALIDATO')+'</div>'
     +'</div>'
     +'<div class="signature-area" id="sigArea_'+id+'">'
@@ -830,6 +863,21 @@ function aggiungiCliente(data) {
 
 function rimuoviCliente(id) { var el=document.getElementById(id); if(el){el.remove();clientiCount--;} }
 
+var TIPOLOGIE_GUIDATE_FV = [
+  'Appartamento',
+  'Villa',
+  'Casa Singola',
+  'Magazzino',
+  'Attico',
+  'Mansarda',
+  'Villetta a Schiera',
+  'Locale Commerciale',
+  'Ufficio / Studio',
+  'Terreno Edificabile',
+  'Terreno Agricolo',
+  'Altro'
+];
+
 function aggiungiImmobile(data) {
   data = data || {};
   if (immobiliCount >= 12) { alert('Massimo 12 immobili. Immobiliare Giancani'); return; }
@@ -838,23 +886,104 @@ function aggiungiImmobile(data) {
   var card = document.createElement('div');
   card.className = 'client-card';
   card.id = id;
+  var optsHtml = TIPOLOGIE_GUIDATE_FV.map(function(t) {
+    return '<option value="' + escapeHtmlFv(t) + '">' + escapeHtmlFv(t) + '</option>';
+  }).join('');
+
   card.innerHTML = '<div class="client-card-header">'
     +'<span class="client-badge"><i class="fa-solid fa-home"></i> Unita #'+immobiliCount+'</span>'
     +'<button type="button" class="btn btn-danger btn-sm" onclick="rimuoviImmobile(\''+id+'\')"><i class="fa-solid fa-trash"></i></button>'
     +'</div>'
     +'<div class="grid-2">'
-    +'<div class="form-group"><label>Tipo</label><input type="text" class="imm-tipo" value="'+(data.tipo||'Appartamento')+'" placeholder="Appartamento"></div>'
-    +'<div class="form-group"><label>Citta</label><input type="text" class="imm-citta" value="'+(data.citta||'Favara')+'" placeholder="Citta"></div>'
+    +'<div class="form-group"><label><i class="fa-solid fa-list-check"></i> Tipologia</label><select class="imm-tipo-sel" onchange="_onCambiaTipologiaImmobileCard(\''+id+'\')">'+optsHtml+'</select></div>'
+    +'<div class="form-group"><label><i class="fa-solid fa-city"></i> Città</label><input type="text" class="imm-citta" list="dlCittaGiancani" value="'+escapeHtmlFv(data.citta||'Favara')+'" placeholder="Scegli o scrivi Città"></div>'
     +'</div>'
-    +'<div class="form-group"><label><i class="fa-solid fa-road"></i> Indirizzo</label><input type="text" class="imm-via" value="'+(data.via||'')+'" placeholder="Via / Corso e numero"></div>'
+    +'<div class="imm-box-wrap" id="boxWrap_'+id+'" style="display:flex;align-items:center;gap:0.55rem;padding:0.55rem 0.7rem;margin:0.15rem 0 0.65rem;border-radius:0.65rem;background:rgba(16,185,129,0.08);border:1px solid rgba(16,185,129,0.35);">'
+    +'<input type="checkbox" class="imm-has-box" id="hasBox_'+id+'" onchange="_sincronizzaTipoImmobileCard(\''+id+'\')" style="width:20px;height:20px;accent-color:#10b981;flex-shrink:0;">'
+    +'<label for="hasBox_'+id+'" style="margin:0;font-size:0.78rem;font-weight:800;color:#065f46;cursor:pointer;">🚗 Aggiungi Box Auto / Garage all&apos;Appartamento</label>'
+    +'</div>'
+    +'<div class="form-group imm-custom-wrap" id="customWrap_'+id+'" style="display:none;"><label>Specifica / Titolo Immobile</label><input type="text" class="imm-tipo-custom" value="" placeholder="Es. Bivano arredato 70 metri quadri" oninput="_sincronizzaTipoImmobileCard(\''+id+'\')"></div>'
+    +'<input type="hidden" class="imm-tipo" value="'+escapeHtmlFv(data.tipo||'Appartamento')+'">'
+    +'<div class="form-group"><label><i class="fa-solid fa-road"></i> Via / Indirizzo</label><input type="text" class="imm-via" value="'+escapeHtmlFv(data.via||'')+'" placeholder="Es. Corso Vittorio Veneto 151"></div>'
     +'<div class="grid-2">'
-    +'<div class="form-group"><label>Prezzo (€)</label><input type="text" class="imm-prezzo" value="'+(data.prezzo||'')+'" placeholder="Es. 85.000"></div>'
-    +'<div class="form-group"><label>Cod. Incarico</label><input type="text" class="imm-rif" value="'+(data.incarico||'')+'" placeholder="Riferimento"></div>'
+    +'<div class="form-group"><label><i class="fa-solid fa-euro-sign"></i> Prezzo (€)</label><input type="text" class="imm-prezzo" value="'+escapeHtmlFv(data.prezzo||'')+'" placeholder="Es. 85.000"></div>'
+    +'<div class="form-group"><label>Cod. Incarico / Stato</label><input type="text" class="imm-rif" value="'+escapeHtmlFv(data.incarico||'')+'" placeholder="Riferimento"></div>'
     +'</div>';
   document.getElementById('listaImmobili').appendChild(card);
+  _impostaValoriImmobileCard(card, data);
 }
 
-function rimuoviImmobile(id) { var el=document.getElementById(id); if(el){el.remove();immobiliCount--;} }
+function _onCambiaTipologiaImmobileCard(id) {
+  var card = document.getElementById(id);
+  if (!card) return;
+  var sel = card.querySelector('.imm-tipo-sel');
+  var val = sel ? sel.value : 'Appartamento';
+  var boxWrap = document.getElementById('boxWrap_' + id);
+  var boxChk = card.querySelector('.imm-has-box');
+  var customWrap = document.getElementById('customWrap_' + id);
+  var showBox = (val === 'Appartamento' || val === 'Attico' || val === 'Mansarda');
+  if (boxWrap) boxWrap.style.display = showBox ? 'flex' : 'none';
+  if (!showBox && boxChk) boxChk.checked = false;
+  if (customWrap) customWrap.style.display = (val === 'Altro') ? 'block' : 'none';
+  _sincronizzaTipoImmobileCard(id);
+}
+
+function _sincronizzaTipoImmobileCard(id) {
+  var card = document.getElementById(id);
+  if (!card) return;
+  var sel = card.querySelector('.imm-tipo-sel');
+  var boxChk = card.querySelector('.imm-has-box');
+  var customEl = card.querySelector('.imm-tipo-custom');
+  var hiddenEl = card.querySelector('.imm-tipo');
+  if (!sel || !hiddenEl) return;
+  var val = sel.value || 'Appartamento';
+  var comp = val;
+  if (val === 'Altro') {
+    comp = (customEl && customEl.value.trim()) ? customEl.value.trim() : 'Immobile';
+  } else if (boxChk && boxChk.checked) {
+    comp = val + ' con Box Auto';
+  }
+  hiddenEl.value = normalizzaMetriQuadriFv(comp);
+}
+
+function _impostaValoriImmobileCard(card, data) {
+  if (!card) return;
+  data = data || {};
+  var rawTipo = normalizzaMetriQuadriFv(String(data.tipo || 'Appartamento').trim());
+  var sel = card.querySelector('.imm-tipo-sel');
+  var boxChk = card.querySelector('.imm-has-box');
+  var customEl = card.querySelector('.imm-tipo-custom');
+  var hiddenEl = card.querySelector('.imm-tipo');
+  var matched = false;
+  var hasBox = /\bcon\s+box(\s+auto)?\b/i.test(rawTipo);
+  var cleanBase = rawTipo.replace(/\s+con\s+box(\s+auto)?/gi, '').trim();
+
+  if (sel) {
+    for (var i = 0; i < TIPOLOGIE_GUIDATE_FV.length; i++) {
+      var opt = TIPOLOGIE_GUIDATE_FV[i];
+      if (opt !== 'Altro' && cleanBase.toLowerCase() === opt.toLowerCase()) {
+        sel.value = opt;
+        matched = true;
+        break;
+      }
+    }
+    if (!matched) {
+      sel.value = 'Altro';
+      if (customEl) customEl.value = rawTipo;
+    }
+  }
+  if (boxChk) boxChk.checked = hasBox;
+  _onCambiaTipologiaImmobileCard(card.id);
+  if (hiddenEl && !matched && rawTipo) {
+    hiddenEl.value = rawTipo;
+  }
+  if (card.querySelector('.imm-citta')) card.querySelector('.imm-citta').value = data.citta || 'Favara';
+  if (card.querySelector('.imm-via')) card.querySelector('.imm-via').value = normalizzaMetriQuadriFv(data.via || '');
+  if (card.querySelector('.imm-prezzo')) card.querySelector('.imm-prezzo').value = data.prezzo || '';
+  if (card.querySelector('.imm-rif')) card.querySelector('.imm-rif').value = data.incarico || '';
+}
+
+function rimuoviImmobile(id) { var el=document.getElementById(id); if(el){el.remove();immobiliCount--;} renderSezioneImmobiliRubrica(); }
 
 function simulaDocScan(id, source) {
   var sEl=document.getElementById('scanStatus_'+id);
@@ -1118,7 +1247,7 @@ function calcolaCarattereControllo(cf15) {
   return alf[somma % 26];
 }
 
-function _applicaOtpValidatoCard(id, sentAt, verifiedAt, canale, token) {
+function _applicaOtpValidatoCard(id, sentAt, verifiedAt, canale, token, signatureFromOtp) {
   if (otpPollingTimers[id]) { clearInterval(otpPollingTimers[id]); delete otpPollingTimers[id]; }
   var card = document.getElementById(id);
   if (!card) return;
@@ -1127,6 +1256,21 @@ function _applicaOtpValidatoCard(id, sentAt, verifiedAt, canale, token) {
   if (verifiedAt) card.setAttribute('data-otp-verified-at', verifiedAt);
   if (canale) card.setAttribute('data-otp-channel', canale);
   if (token) card.setAttribute('data-otp-token', token);
+  if (signatureFromOtp && String(signatureFromOtp).indexOf('data:image/') === 0) {
+    card.setAttribute('data-signature', signatureFromOtp);
+    var statusSig = document.getElementById('sigStatus_' + id);
+    if (statusSig) {
+      statusSig.innerHTML = '<div style="display:flex;align-items:center;gap:0.5rem;">'
+        +'<i class="fa-solid fa-circle-check" style="color:var(--success);"></i>'
+        +'<span style="color:var(--success);font-weight:800;">FIRMATO (OTP)</span>'
+        +'<img src="'+signatureFromOtp+'" style="height:32px;background:#fff;border-radius:4px;padding:2px;" alt="Firma">'
+        +'</div>';
+    }
+    var otpSigBadge = document.getElementById('otpSigBadge_' + id);
+    if (otpSigBadge) {
+      otpSigBadge.innerHTML = '<i class="fa-solid fa-circle-check" style="color:#16a34a;"></i> <span style="color:#16a34a;">Firma acquisita nell&apos;OTP!</span>';
+    }
+  }
   var status = document.getElementById('otpStatus_' + id);
   if (status) {
     status.innerHTML = '<i class="fa-solid fa-circle-check"></i> OTP VALIDATO (' + (canale || 'OTP') + ') • Invio: ' + (sentAt || '-') + ' • Conf: ' + (verifiedAt || '-');
@@ -1134,7 +1278,7 @@ function _applicaOtpValidatoCard(id, sentAt, verifiedAt, canale, token) {
   }
   var hint = document.getElementById('otpHint_' + id);
   if (hint) {
-    hint.innerHTML = '<span style="color:#16a34a;font-weight:700;">✅ Orario certificato dal server e pronto per la stampa sul PDF.</span>';
+    hint.innerHTML = '<span style="color:#16a34a;font-weight:700;">✅ Clausole accettate, orario certificato dal server e pronto per il PDF.' + (signatureFromOtp ? ' (Firma ricevuta dal cliente)' : '') + '</span>';
   }
 }
 
@@ -1163,13 +1307,28 @@ function inviaOtpCanale(id, canale) {
   var tel = getTelefonoCard(card);
   var nome = card.querySelector('.cli-nome').value.trim();
   var email = card.querySelector('.cli-email') ? card.querySelector('.cli-email').value.trim() : '';
+  var chkClausole = card.querySelector('.cli-clausole-ok');
   var hint = document.getElementById('otpHint_' + id);
+  if (chkClausole && !chkClausole.checked && canale === 'SMS_SIM') {
+    alert('Spunta la presa visione in anteprima delle clausole di mediazione e GDPR prima di procedere. — Immobiliare Giancani');
+    return;
+  }
   if (!tel) { alert('Inserisci il numero di telefono del cliente. — Immobiliare Giancani'); return; }
   if (canale === 'EMAIL' && (!email || email.indexOf('@') < 1)) {
     alert('Inserisci l\'indirizzo Email del cliente per inviare l\'OTP via Email. — Immobiliare Giancani');
     return;
   }
-  if (hint) hint.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i> Preparazione OTP su server (' + canale + ')...';
+  var immParts = [];
+  document.querySelectorAll('#listaImmobili .client-card').forEach(function(ic) {
+    var t = ic.querySelector('.imm-tipo') ? ic.querySelector('.imm-tipo').value.trim() : '';
+    var v = ic.querySelector('.imm-via') ? ic.querySelector('.imm-via').value.trim() : '';
+    var c = ic.querySelector('.imm-citta') ? ic.querySelector('.imm-citta').value.trim() : '';
+    var p = ic.querySelector('.imm-prezzo') ? ic.querySelector('.imm-prezzo').value.trim() : '';
+    var seg = [v || t, c, p ? ('€ ' + p.replace(/^€\s*/,'')) : ''].filter(Boolean).join(' - ');
+    if (seg) immParts.push(seg);
+  });
+  var immSummary = immParts.join(' | ').substring(0, 160);
+  if (hint) hint.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i> Preparazione OTP con anteprima clausole e firma (' + canale + ')...';
 
   google.script.run
     .withSuccessHandler(function(res) {
@@ -1187,11 +1346,11 @@ function inviaOtpCanale(id, canale) {
         if (!openSmsComposerFv(res.telefono, res.smsText) && res.smsUri) {
           window.open(res.smsUri, '_blank');
         }
-        if (hint) hint.innerHTML = '📱 <strong>App SMS aperta</strong> alle ' + res.sentAt + ': tocca Invia sulla tua SIM, poi digita il codice o attendi conferma link.' + (res.emailSent ? ' (Email inviata)' : '');
+        if (hint) hint.innerHTML = '📱 <strong>App SMS aperta</strong> alle ' + res.sentAt + ': il link include clausole legali e firma, oppure inserisci il codice OTP.' + (res.emailSent ? ' (Email inviata)' : '');
         _avviaPollingOtpCard(id);
       } else if (canale === 'WHATSAPP_LINK') {
         if (res.waUrl) window.open(res.waUrl, '_blank');
-        if (hint) hint.innerHTML = '💬 <strong>Link WhatsApp pronto</strong> (invio server ' + res.sentAt + '). Appena il cliente tocca Conferma sul suo telefono, questo riquadro diventa verde.';
+        if (hint) hint.innerHTML = '💬 <strong>Link WhatsApp pronto</strong> (invio server ' + res.sentAt + '). Quando il cliente legge le clausole, firma e conferma dal link, la scheda si aggiorna in automatico.';
         _avviaPollingOtpCard(id);
       } else if (canale === 'EMAIL') {
         if (res.emailSent) {
@@ -1213,7 +1372,7 @@ function inviaOtpCanale(id, canale) {
     .withFailureHandler(function(err) {
       if (hint) hint.innerHTML = '<span style="color:#dc2626;">❌ Errore server: ' + err.message + '</span>';
     })
-    .preparaOtpVisitaCertificato({ telefono: tel, nome: nome || 'Cliente', email: email, canale: canale });
+    .preparaOtpVisitaCertificato({ telefono: tel, nome: nome || 'Cliente', email: email, canale: canale, immobiliSummary: immSummary });
 }
 
 function controllaOtpRemoto(id, silent) {
@@ -1230,9 +1389,9 @@ function controllaOtpRemoto(id, silent) {
   google.script.run
     .withSuccessHandler(function(res) {
       if (res && res.verified) {
-        _applicaOtpValidatoCard(id, res.sentAt, res.verifiedAt, res.canale, res.token);
+        _applicaOtpValidatoCard(id, res.sentAt, res.verifiedAt, res.canale, res.token, res.signature || '');
       } else if (!silent && hint) {
-        hint.innerHTML = '⏳ In attesa di conferma dal cliente o inserimento codice...';
+        hint.innerHTML = '⏳ In attesa di firma/conferma dal cliente o inserimento codice...';
       }
     })
     .withFailureHandler(function(err) {
@@ -1298,6 +1457,10 @@ function salvaFirma() {
     +'<span style="color:var(--success);font-weight:800;">FIRMATO</span>'
     +'<img src="'+dataUrl+'" style="height:32px;background:#fff;border-radius:4px;padding:2px;" alt="Firma">'
     +'</div>';
+  var otpSigBadge=document.getElementById('otpSigBadge_'+activeClientFirmaCardId);
+  if (otpSigBadge) {
+    otpSigBadge.innerHTML='<i class="fa-solid fa-circle-check" style="color:#16a34a;"></i> <span style="color:#16a34a;">Firma nell&apos;OTP: ✓ Acquisita</span>';
+  }
   chiudiFirma();
 }
 
@@ -1411,6 +1574,18 @@ function ricaricaImmobiliRubricaLive() {
   }
 }
 
+var _filtroGalleriaRubricaMode = 'tutti';
+function impostaFiltroGalleriaRubrica(mode) {
+  _filtroGalleriaRubricaMode = (mode === 'galleria') ? 'galleria' : 'tutti';
+  var bT = document.getElementById('btnRubFiltroTutti');
+  var bG = document.getElementById('btnRubFiltroGalleria');
+  if (bT && bG) {
+    bT.className = (_filtroGalleriaRubricaMode === 'tutti') ? 'btn btn-sm' : 'btn btn-secondary btn-sm';
+    bG.className = (_filtroGalleriaRubricaMode === 'galleria') ? 'btn btn-sm' : 'btn btn-secondary btn-sm';
+  }
+  renderSezioneImmobiliRubrica();
+}
+
 function renderSezioneImmobiliRubrica() {
   var box = document.getElementById('listaImmobiliRubrica');
   var badge = document.getElementById('badgeTotImmobiliRubrica');
@@ -1420,12 +1595,13 @@ function renderSezioneImmobiliRubrica() {
   var lista = Array.isArray(DB.immobili) ? DB.immobili : [];
   if (badge) badge.textContent = lista.length + ' in rubrica';
   var filtered = lista.filter(function(imm) {
+    if (_filtroGalleriaRubricaMode === 'galleria' && Number(imm.fotoCount || 0) <= 0) return false;
     if (!q) return true;
     var hay = [imm.tipo, imm.citta, imm.via, imm.prezzo, imm.incarico, imm.fonte].join(' ').toLowerCase();
     return hay.indexOf(q) !== -1;
   });
   if (!filtered.length) {
-    box.innerHTML = '<div style="font-size:0.78rem;color:var(--text-muted);padding:0.5rem 0;text-align:center;">Nessun immobile trovato in rubrica per questa ricerca.</div>';
+    box.innerHTML = '<div style="font-size:0.78rem;color:var(--text-muted);padding:0.5rem 0;text-align:center;">Nessun immobile trovato in galleria/rubrica per questa ricerca.</div>';
     return;
   }
   var giaPresenti = [];
@@ -1439,10 +1615,13 @@ function renderSezioneImmobiliRubrica() {
     var idxOrig = lista.indexOf(imm);
     var keyCur = (String(imm.via || '').trim().toLowerCase() + '|' + String(imm.tipo || '').trim().toLowerCase());
     var aggiunto = giaPresenti.indexOf(keyCur) !== -1;
+    var galPill = (Number(imm.fotoCount || 0) > 0)
+      ? '<span style="display:inline-block;margin-left:0.35rem;padding:0.1rem 0.4rem;border-radius:999px;background:rgba(16,185,129,0.14);color:#047857;font-size:0.65rem;font-weight:800;">🖼️ Galleria ('+Number(imm.fotoCount)+' foto)</span>'
+      : '';
     var row = document.createElement('div');
     row.style.cssText = 'display:flex;align-items:center;justify-content:space-between;gap:0.55rem;padding:0.55rem 0.7rem;border-radius:0.7rem;background:#ffffff;border:1px solid ' + (aggiunto ? 'rgba(16,185,129,0.55)' : 'var(--border)') + ';';
     row.innerHTML = '<div style="min-width:0;flex:1;">'
-      + '<div style="font-size:0.8rem;font-weight:800;color:var(--text);line-height:1.25;">' + escapeHtmlFv(imm.tipo) + '</div>'
+      + '<div style="font-size:0.8rem;font-weight:800;color:var(--text);line-height:1.25;">' + escapeHtmlFv(imm.tipo) + galPill + '</div>'
       + '<div style="font-size:0.71rem;color:var(--text-muted);margin-top:0.18rem;">📍 ' + escapeHtmlFv(imm.citta || '-') + ' • 💶 ' + escapeHtmlFv(imm.prezzo || 'Trattativa Riservata') + (imm.incarico ? (' • ' + escapeHtmlFv(imm.incarico)) : '') + '</div>'
       + '</div>'
       + '<button type="button" class="btn btn-sm ' + (aggiunto ? 'btn-success' : '') + '" style="width:auto;min-height:36px;padding:0.35rem 0.65rem;font-size:0.72rem;flex-shrink:0;" onclick="selezionaImmobileDaRubrica(' + idxOrig + ')">'
@@ -1462,11 +1641,7 @@ function selezionaImmobileDaRubrica(idx) {
     var viaVal = prima.querySelector('.imm-via') ? prima.querySelector('.imm-via').value.trim() : '';
     var prezVal = prima.querySelector('.imm-prezzo') ? prima.querySelector('.imm-prezzo').value.trim() : '';
     if (!viaVal && !prezVal) {
-      if (prima.querySelector('.imm-tipo')) prima.querySelector('.imm-tipo').value = normalizzaMetriQuadriFv(imm.tipo || 'Appartamento');
-      if (prima.querySelector('.imm-citta')) prima.querySelector('.imm-citta').value = imm.citta || 'Favara';
-      if (prima.querySelector('.imm-via')) prima.querySelector('.imm-via').value = normalizzaMetriQuadriFv(imm.via || imm.tipo || '');
-      if (prima.querySelector('.imm-prezzo')) prima.querySelector('.imm-prezzo').value = imm.prezzo || '';
-      if (prima.querySelector('.imm-rif')) prima.querySelector('.imm-rif').value = imm.incarico || '';
+      _impostaValoriImmobileCard(prima, imm);
       renderSezioneImmobiliRubrica();
       return;
     }

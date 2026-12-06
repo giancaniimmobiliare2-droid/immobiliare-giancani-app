@@ -178,15 +178,26 @@ select{background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/
   <div class="step-screen" id="step-2">
     <div class="step-header">
       <div class="step-icon"><i class="fa-solid fa-building"></i></div>
-      <div class="step-header-text"><h2>Immobili Visitati</h2><p>GPS e lista unità (max 12)</p></div>
+      <div class="step-header-text"><h2>Immobili Visitati</h2><p>GPS, immobili già in rubrica e lista unità (max 12)</p></div>
     </div>
     <div class="gps-widget">
       <button type="button" class="btn btn-secondary" style="width:100%;" onclick="rilevaPosizioneGps()"><i class="fa-solid fa-location-crosshairs"></i> RILEVA POSIZIONE GPS</button>
       <div id="gpsStatus"></div>
     </div>
+    <div class="glass-card" id="sezImmobiliRubricaCard" style="margin-bottom:0.9rem;border:1px solid rgba(217,119,6,0.35);">
+      <div style="display:flex;align-items:center;justify-content:space-between;gap:0.5rem;margin-bottom:0.55rem;">
+        <div class="section-label" style="margin:0;"><i class="fa-solid fa-address-book"></i> Immobili già presenti in Rubrica</div>
+        <div style="display:flex;align-items:center;gap:0.4rem;">
+          <span id="badgeTotImmobiliRubrica" style="font-size:0.7rem;font-weight:800;padding:0.2rem 0.5rem;border-radius:999px;background:rgba(217,119,6,0.12);color:#b45309;">Caricamento...</span>
+          <button type="button" class="btn btn-secondary btn-sm" onclick="ricaricaImmobiliRubricaLive()" style="min-height:32px;padding:0.25rem 0.55rem;width:auto;" title="Aggiorna Rubrica"><i class="fa-solid fa-rotate"></i></button>
+        </div>
+      </div>
+      <input type="text" id="filtroImmobiliRubrica" placeholder="🔎 Cerca immobile già in rubrica (via, zona, prezzo...)" oninput="renderSezioneImmobiliRubrica()" style="margin-bottom:0.6rem;">
+      <div id="listaImmobiliRubrica" style="max-height:245px;overflow-y:auto;display:flex;flex-direction:column;gap:0.45rem;"></div>
+    </div>
     <div class="flex-row mb-m">
       <button type="button" class="btn btn-secondary btn-sm" onclick="apriDatabaseImmobili()"><i class="fa-solid fa-database"></i> Database</button>
-      <button type="button" class="btn btn-sm" onclick="aggiungiImmobile()" style="flex:1;"><i class="fa-solid fa-plus"></i> Aggiungi Immobile</button>
+      <button type="button" class="btn btn-sm" onclick="aggiungiImmobile()" style="flex:1;"><i class="fa-solid fa-plus"></i> Aggiungi Immobile Manuale</button>
     </div>
     <div id="listaImmobili"></div>
     <div class="footer-brand"><div class="powered">Powered by DarIA AI</div><div class="brand-name">IMMOBILIARE GIANCANI</div><div class="brand-author">by Immobiliare Giancani</div></div>
@@ -195,7 +206,11 @@ select{background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/
   <div class="step-screen" id="step-3">
     <div class="step-header">
       <div class="step-icon"><i class="fa-solid fa-file-signature"></i></div>
-      <div class="step-header-text"><h2>Firma &amp; Invio</h2><p>Modalità sottoscrizione e invio finale</p></div>
+      <div class="step-header-text"><h2>Firma &amp; Invio</h2><p>Modalità sottoscrizione, residenza firmatario e invio finale</p></div>
+    </div>
+    <div class="glass-card" id="riepilogoFirmatariResidenzaCard" style="border:1px solid rgba(16,185,129,0.35);">
+      <div class="section-label"><i class="fa-solid fa-house-user"></i> Cliente che Firma &amp; Indirizzo di Residenza</div>
+      <div id="riepilogoFirmatariResidenzaLista" style="display:flex;flex-direction:column;gap:0.55rem;"></div>
     </div>
     <div class="glass-card">
       <div class="section-label"><i class="fa-solid fa-signature"></i> Modalità Sottoscrizione</div>
@@ -496,13 +511,16 @@ function inizializzaPagina() {
 
   if (typeof google !== 'undefined' && google.script && google.script.run) {
     setDebug('STEP 5 - google.script.run OK','#6366f1');
+    renderSezioneImmobiliRubrica();
+    caricaImmobiliRubricaLiveParallel();
     google.script.run
       .withSuccessHandler(function(dati) {
         setDebug('STEP 6 - Dati ricevuti OK','#10b981');
         if (dati) {
           if (dati.clienti && dati.clienti.length > 0) DB.clienti = dati.clienti;
-          if (dati.immobili && dati.immobili.length > 0) DB.immobili = dati.immobili;
+          if (dati.immobili && dati.immobili.length > 0) mergeImmobiliInRubrica(dati.immobili);
         }
+        renderSezioneImmobiliRubrica();
         
         if (idBozzaUrl) {
           setDebug('Recupero bozza ' + idBozzaUrl + '...','#6366f1');
@@ -529,11 +547,13 @@ function inizializzaPagina() {
       .withFailureHandler(function(err) {
         setDebug('ERRORE SERVER: '+err.message,'#dc2626');
         caricaPrimiElementi();
+        renderSezioneImmobiliRubrica();
       })
       .ottieniDatiInizialiVisita();
   } else {
     setDebug('OFFLINE - Modalita demo','#f59e0b');
     caricaPrimiElementi();
+    renderSezioneImmobiliRubrica();
   }
 }
 
@@ -643,9 +663,13 @@ function updateStepUI() {
   back.style.opacity = currentStep === 0 ? '0.3' : '1';
   if (currentStep === TOTAL_STEPS-1) {
     next.style.display = 'none';
+    renderRiepilogoFirmatariStep3();
   } else {
     next.style.display = 'flex';
     next.innerHTML = 'Avanti <i class="fa-solid fa-arrow-right"></i>';
+  }
+  if (currentStep === 2) {
+    renderSezioneImmobiliRubrica();
   }
 }
 
@@ -906,7 +930,7 @@ function _sincronizzaResidenzaCard(card) {
   var ind = [via, num ? ('n. ' + num) : ''].filter(Boolean).join(' ');
   var tot = [ind, luogo].filter(Boolean).join(', ');
   var hiddenEl = card.querySelector('.cli-residenza');
-  if (hiddenEl && tot) hiddenEl.value = tot;
+  if (hiddenEl) hiddenEl.value = tot;
 }
 
 function _applicaResidenzaCard(card, raw) {
@@ -1297,7 +1321,7 @@ function apriRegistroStorico() {
   DB.clienti.forEach(function(c){
     var item=document.createElement('div');
     item.className='sheet-item';
-    item.innerHTML='<div><strong>'+c.nome+'</strong><div class="meta">Tel: '+c.telefono+' | CF: '+c.cf+'</div></div>'
+    item.innerHTML='<div><strong>'+escapeHtmlFv(c.nome)+'</strong><div class="meta">Tel: '+escapeHtmlFv(c.telefono||'-')+' | CF: '+escapeHtmlFv(c.cf||'-')+(c.residenza?('<br>Residenza: '+escapeHtmlFv(c.residenza)):'')+'</div></div>'
       +'<button class="btn btn-sm" onclick=\'importaCliente('+JSON.stringify(c).replace(/'/g,"&#39;")+')\'>Usa</button>';
     list.appendChild(item);
   });
@@ -1306,15 +1330,194 @@ function apriRegistroStorico() {
 
 function importaCliente(c){aggiungiCliente(c);chiudiScelta();}
 
+function escapeHtmlFv(s) {
+  return String(s || '').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+}
+
+var _immRubricaCustomLoaded = false;
+function mergeImmobiliInRubrica(nuovi) {
+  if (!Array.isArray(nuovi) || !nuovi.length) return;
+  if (!_immRubricaCustomLoaded) {
+    DB.immobili = [];
+    _immRubricaCustomLoaded = true;
+  }
+  var seen = {};
+  DB.immobili.forEach(function(x) {
+    var k = String((x.tipo || '') + '|' + (x.via || '') + '|' + (x.citta || '')).toLowerCase().replace(/[^a-z0-9]/g, '');
+    if (k) seen[k] = true;
+  });
+  nuovi.forEach(function(x) {
+    if (!x) return;
+    var k = String((x.tipo || '') + '|' + (x.via || '') + '|' + (x.citta || '')).toLowerCase().replace(/[^a-z0-9]/g, '');
+    if (!k || seen[k]) return;
+    seen[k] = true;
+    DB.immobili.push({
+      tipo: normalizzaMetriQuadriFv(x.tipo || 'Immobile'),
+      citta: String(x.citta || 'Favara').trim(),
+      via: normalizzaMetriQuadriFv(x.via || x.tipo || ''),
+      prezzo: String(x.prezzo || 'Trattativa Riservata').trim(),
+      incarico: String(x.incarico || 'RUBRICA').trim(),
+      fonte: String(x.fonte || 'RUBRICA').trim(),
+      fotoCount: Number(x.fotoCount || 0),
+      descrizione: normalizzaMetriQuadriFv(x.descrizione || '')
+    });
+  });
+}
+
+function caricaImmobiliRubricaLiveParallel() {
+  var liveUrl = 'https://script.google.com/macros/s/AKfycbybBrjtTKwxkIBqe-pt0M9QYnkvzEYOjiu63X8HvnEXDP4VfrSb2T8kOu-8pVVNhKJhng/exec?action=get_stato_immobili_xml';
+  fetch(liveUrl)
+    .then(function(r) { return r.json(); })
+    .then(function(data) {
+      if (!data || !Array.isArray(data.immobili)) return;
+      var conv = [];
+      data.immobili.forEach(function(im) {
+        var tn = String(im.tabName || '');
+        if (!tn || tn === 'REPORT_48H_BOT' || tn.indexOf('Test_') === 0) return;
+        var nomeP = normalizzaMetriQuadriFv(im.cleanName || tn.replace(/_/g, ' ').trim());
+        var mqTxt = im.metriQuadri ? (' • ' + normalizzaMetriQuadriFv(im.metriQuadri)) : '';
+        conv.push({
+          tipo: nomeP + mqTxt,
+          citta: im.zona || 'Favara',
+          via: nomeP,
+          prezzo: im.prezzo || 'Trattativa Riservata',
+          incarico: (im.xmlOk ? 'ONLINE XML' : 'IN RUBRICA') + (im.numeroFoto ? (' • ' + im.numeroFoto + ' foto') : ''),
+          fonte: im.xmlOk ? 'XML & SHEET' : 'RUBRICA SHEET',
+          fotoCount: Number(im.numeroFoto || 0),
+          descrizione: nomeP + mqTxt
+        });
+      });
+      if (conv.length) {
+        mergeImmobiliInRubrica(conv);
+        renderSezioneImmobiliRubrica();
+      }
+    })
+    .catch(function() {});
+}
+
+function ricaricaImmobiliRubricaLive() {
+  var b = document.getElementById('badgeTotImmobiliRubrica');
+  if (b) b.textContent = 'Aggiornamento...';
+  caricaImmobiliRubricaLiveParallel();
+  if (typeof google !== 'undefined' && google.script && google.script.run) {
+    google.script.run
+      .withSuccessHandler(function(dati) {
+        if (dati && dati.immobili && dati.immobili.length) {
+          mergeImmobiliInRubrica(dati.immobili);
+        }
+        renderSezioneImmobiliRubrica();
+      })
+      .ottieniDatiInizialiVisita();
+  }
+}
+
+function renderSezioneImmobiliRubrica() {
+  var box = document.getElementById('listaImmobiliRubrica');
+  var badge = document.getElementById('badgeTotImmobiliRubrica');
+  if (!box) return;
+  var qEl = document.getElementById('filtroImmobiliRubrica');
+  var q = qEl ? qEl.value.trim().toLowerCase() : '';
+  var lista = Array.isArray(DB.immobili) ? DB.immobili : [];
+  if (badge) badge.textContent = lista.length + ' in rubrica';
+  var filtered = lista.filter(function(imm) {
+    if (!q) return true;
+    var hay = [imm.tipo, imm.citta, imm.via, imm.prezzo, imm.incarico, imm.fonte].join(' ').toLowerCase();
+    return hay.indexOf(q) !== -1;
+  });
+  if (!filtered.length) {
+    box.innerHTML = '<div style="font-size:0.78rem;color:var(--text-muted);padding:0.5rem 0;text-align:center;">Nessun immobile trovato in rubrica per questa ricerca.</div>';
+    return;
+  }
+  var giaPresenti = [];
+  document.querySelectorAll('#listaImmobili .client-card').forEach(function(c) {
+    var v = c.querySelector('.imm-via') ? c.querySelector('.imm-via').value.trim().toLowerCase() : '';
+    var t = c.querySelector('.imm-tipo') ? c.querySelector('.imm-tipo').value.trim().toLowerCase() : '';
+    if (v || t) giaPresenti.push(v + '|' + t);
+  });
+  box.innerHTML = '';
+  filtered.forEach(function(imm) {
+    var idxOrig = lista.indexOf(imm);
+    var keyCur = (String(imm.via || '').trim().toLowerCase() + '|' + String(imm.tipo || '').trim().toLowerCase());
+    var aggiunto = giaPresenti.indexOf(keyCur) !== -1;
+    var row = document.createElement('div');
+    row.style.cssText = 'display:flex;align-items:center;justify-content:space-between;gap:0.55rem;padding:0.55rem 0.7rem;border-radius:0.7rem;background:#ffffff;border:1px solid ' + (aggiunto ? 'rgba(16,185,129,0.55)' : 'var(--border)') + ';';
+    row.innerHTML = '<div style="min-width:0;flex:1;">'
+      + '<div style="font-size:0.8rem;font-weight:800;color:var(--text);line-height:1.25;">' + escapeHtmlFv(imm.tipo) + '</div>'
+      + '<div style="font-size:0.71rem;color:var(--text-muted);margin-top:0.18rem;">📍 ' + escapeHtmlFv(imm.citta || '-') + ' • 💶 ' + escapeHtmlFv(imm.prezzo || 'Trattativa Riservata') + (imm.incarico ? (' • ' + escapeHtmlFv(imm.incarico)) : '') + '</div>'
+      + '</div>'
+      + '<button type="button" class="btn btn-sm ' + (aggiunto ? 'btn-success' : '') + '" style="width:auto;min-height:36px;padding:0.35rem 0.65rem;font-size:0.72rem;flex-shrink:0;" onclick="selezionaImmobileDaRubrica(' + idxOrig + ')">'
+      + (aggiunto ? '<i class="fa-solid fa-check"></i> Aggiunto' : '<i class="fa-solid fa-plus"></i> Usa')
+      + '</button>';
+    box.appendChild(row);
+  });
+}
+
+function selezionaImmobileDaRubrica(idx) {
+  var lista = Array.isArray(DB.immobili) ? DB.immobili : [];
+  var imm = lista[idx];
+  if (!imm) return;
+  var cards = document.querySelectorAll('#listaImmobili .client-card');
+  if (cards.length === 1) {
+    var prima = cards[0];
+    var viaVal = prima.querySelector('.imm-via') ? prima.querySelector('.imm-via').value.trim() : '';
+    var prezVal = prima.querySelector('.imm-prezzo') ? prima.querySelector('.imm-prezzo').value.trim() : '';
+    if (!viaVal && !prezVal) {
+      if (prima.querySelector('.imm-tipo')) prima.querySelector('.imm-tipo').value = normalizzaMetriQuadriFv(imm.tipo || 'Appartamento');
+      if (prima.querySelector('.imm-citta')) prima.querySelector('.imm-citta').value = imm.citta || 'Favara';
+      if (prima.querySelector('.imm-via')) prima.querySelector('.imm-via').value = normalizzaMetriQuadriFv(imm.via || imm.tipo || '');
+      if (prima.querySelector('.imm-prezzo')) prima.querySelector('.imm-prezzo').value = imm.prezzo || '';
+      if (prima.querySelector('.imm-rif')) prima.querySelector('.imm-rif').value = imm.incarico || '';
+      renderSezioneImmobiliRubrica();
+      return;
+    }
+  }
+  aggiungiImmobile(imm);
+  renderSezioneImmobiliRubrica();
+}
+
+function renderRiepilogoFirmatariStep3() {
+  var box = document.getElementById('riepilogoFirmatariResidenzaLista');
+  if (!box) return;
+  var cards = document.querySelectorAll('#listaClienti .client-card');
+  if (!cards.length) {
+    box.innerHTML = '<div style="font-size:0.78rem;color:var(--text-muted);">Nessun visitatore inserito al Passo 2.</div>';
+    return;
+  }
+  box.innerHTML = '';
+  cards.forEach(function(card, idx) {
+    _sincronizzaResidenzaCard(card);
+    var nome = card.querySelector('.cli-nome') ? card.querySelector('.cli-nome').value.trim().toUpperCase() : '';
+    var cf = card.querySelector('.cli-cf') ? card.querySelector('.cli-cf').value.trim().toUpperCase() : '';
+    var tel = getTelefonoCard(card);
+    var res = card.querySelector('.cli-residenza') ? card.querySelector('.cli-residenza').value.trim() : '';
+    var row = document.createElement('div');
+    row.style.cssText = 'padding:0.6rem 0.75rem;border-radius:0.7rem;background:#ffffff;border:1px solid var(--border);';
+    row.innerHTML = '<div style="display:flex;justify-content:space-between;gap:0.5rem;align-items:center;margin-bottom:0.35rem;">'
+      + '<strong style="font-size:0.82rem;color:var(--text);">✍️ Firmatario #' + (idx + 1) + ': ' + escapeHtmlFv(nome || 'Da compilare') + '</strong>'
+      + '<span style="font-size:0.7rem;color:var(--text-muted);font-family:monospace;">' + escapeHtmlFv(cf || 'CF N/D') + '</span>'
+      + '</div>'
+      + '<div style="font-size:0.72rem;color:var(--text-muted);margin-bottom:0.3rem;">📱 ' + escapeHtmlFv(tel || '-') + '</div>'
+      + '<label style="font-size:0.68rem;font-weight:800;color:#065f46;text-transform:uppercase;display:block;margin-bottom:0.2rem;"><i class="fa-solid fa-location-dot"></i> Indirizzo di Residenza del Firmatario (stampato sul PDF)</label>'
+      + '<input type="text" value="' + escapeHtmlFv(res) + '" placeholder="Es. Via Roma n. 10, Favara (AG)" oninput="aggiornaResidenzaDaStep3(\'' + card.id + '\', this.value)" style="width:100%;font-size:0.84rem;">';
+    box.appendChild(row);
+  });
+}
+
+function aggiornaResidenzaDaStep3(cardId, val) {
+  var card = document.getElementById(cardId);
+  if (!card) return;
+  _applicaResidenzaCard(card, val);
+}
+
 function apriDatabaseImmobili() {
-  document.getElementById('modalSceltaTitolo').innerText='Database Immobili';
+  document.getElementById('modalSceltaTitolo').innerText='Database & Rubrica Immobili (' + DB.immobili.length + ')';
   var list=document.getElementById('modalSceltaLista');
   list.innerHTML='';
-  DB.immobili.forEach(function(imm){
+  DB.immobili.forEach(function(imm, idx){
     var item=document.createElement('div');
     item.className='sheet-item';
-    item.innerHTML='<div><strong>'+imm.tipo+' - '+imm.citta+'</strong><div class="meta">'+imm.via+'<br>€ '+imm.prezzo+' | Rif. '+imm.incarico+'</div></div>'
-      +'<button class="btn btn-sm" onclick=\'importaImmobile('+JSON.stringify(imm).replace(/'/g,"&#39;")+')\'>Usa</button>';
+    item.innerHTML='<div><strong>'+escapeHtmlFv(imm.tipo)+' - '+escapeHtmlFv(imm.citta)+'</strong><div class="meta">'+escapeHtmlFv(imm.via)+'<br>€ '+escapeHtmlFv(imm.prezzo)+' | '+escapeHtmlFv(imm.incarico)+'</div></div>'
+      +'<button class="btn btn-sm" onclick=\'selezionaImmobileDaRubrica('+idx+');chiudiScelta();\'>Usa</button>';
     list.appendChild(item);
   });
   document.getElementById('modalScelta').classList.add('modal-active');
@@ -1479,8 +1682,9 @@ function inviaForm() {
           document.getElementById('success-panel').classList.add('success-active');
           setTimeout(function(){
             try {
-              if (window.GiancaniNative && typeof window.GiancaniNative.openWhatsAppShare === 'function') {
-                window.GiancaniNative.openWhatsAppShare(res.telefonoCliente || '', shareText);
+              var nbWa = getNativeBridgeFv();
+              if (nbWa && typeof nbWa.openWhatsAppShare === 'function') {
+                nbWa.openWhatsAppShare(res.telefonoCliente || '', shareText);
               } else {
                 window.open(waFinalUrl, '_blank');
               }
@@ -1656,9 +1860,10 @@ function mostraFinestraSelezioneRubrica(risultati) {
     
     // Layout pulito con Nome, Telefono cliccabile e dettagli fiscali/anagrafici
     voceRubrica.innerHTML = '<div>'
-      + '<strong>' + cliente.nome + '</strong>'
-      + '<div class="meta"><i class="fa-solid fa-phone text-accent"></i> Tel: ' + (cliente.telefono || 'Non presente') + '</div>'
-      + '<div class="meta">CF: ' + (cliente.cf || 'N/D') + ' | Nato il: ' + (cliente.dataNascita || 'N/D') + '</div>'
+      + '<strong>' + escapeHtmlFv(cliente.nome) + '</strong>'
+      + '<div class="meta"><i class="fa-solid fa-phone text-accent"></i> Tel: ' + escapeHtmlFv(cliente.telefono || 'Non presente') + '</div>'
+      + '<div class="meta">CF: ' + escapeHtmlFv(cliente.cf || 'N/D') + ' | Nato il: ' + escapeHtmlFv(cliente.dataNascita || 'N/D') + '</div>'
+      + (cliente.residenza ? ('<div class="meta">🏠 Residenza: ' + escapeHtmlFv(cliente.residenza) + '</div>') : '')
       + '</div>'
       + '<button type="button" class="btn btn-sm btn-success" onclick=\'autocompilaCampiCliente(' + JSON.stringify(cliente).replace(/'/g, "&#39;") + ')\'><i class="fa-solid fa-user-check"></i> Usa</button>';
       

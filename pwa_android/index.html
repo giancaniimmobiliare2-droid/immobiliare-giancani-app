@@ -361,124 +361,20 @@
         </div>
       </div>
 
-      <!-- SUB 7: FOGLI VISITA DIGITALI, INCARICHI & PORTALE TECNICO -->
+      <!-- SUB 7: FOGLI VISITA DIGITALI (UGUALE ALL'AGENDA DEL GIORNO) & MODULI -->
       <div id="vndPanelFogliVisita" style="display:none;">
-        <div class="card">
-          <h2>📝 Foglio Visita Digitale Rapido + Firma Touch</h2>
-          <p class="muted" style="margin:0 0 8px;">Compila sul posto durante la visita, acquisisci la firma del cliente e invia il riepilogo WhatsApp (con superfici in <strong>metri quadri</strong> e chiusura <strong>— Immobiliare Giancani</strong>).</p>
-          <form id="fvQuickForm">
-            <div style="margin-bottom:10px;padding:10px;border-radius:10px;border:1px solid rgba(59,130,246,0.3);background:rgba(59,130,246,0.06);">
-              <label style="margin:0 0 6px;display:block;color:#1e40af;font-weight:700;">🪪 Compilazione Automatica da Documento (Carta d'Identità / Patente)</label>
-              <div style="display:flex;gap:8px;flex-wrap:wrap;">
-                <label class="btn btn-outline btn-sm" style="flex:1;cursor:pointer;text-align:center;margin:0;border-color:#2563eb;color:#1d4ed8;">
-                  📷 Scatta Foto Documento
-                  <input id="fvDocCamera" type="file" accept="image/*" capture="environment" style="display:none;">
-                </label>
-                <label class="btn btn-outline btn-sm" style="flex:1;cursor:pointer;text-align:center;margin:0;border-color:#2563eb;color:#1d4ed8;">
-                  🖼️ Scegli da Galleria
-                  <input id="fvDocGallery" type="file" accept="image/*" style="display:none;">
-                </label>
-              </div>
-              <div id="fvDocScanStatus" style="display:none;margin-top:6px;font-size:12px;font-weight:700;color:#1d4ed8;"></div>
+        <div class="card" style="padding:10px;">
+          <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:8px;">
+            <div>
+              <h2 style="margin:0;font-size:15px;">📝 Foglio Visita — Agenda del Giorno</h2>
+              <p class="muted" style="margin:2px 0 0;font-size:11.5px;">Modulo originale 4 step (Registro, Visitatori con residenza firmatario, Immobili in Rubrica &amp; GPS, Firma &amp; OTP) — Immobiliare Giancani</p>
             </div>
-            <div class="grid-2">
-              <div>
-                <label>Nome &amp; Cognome Visitatore (Cognome Nome)</label>
-                <input id="fvNome" type="text" placeholder="Es. ROSSI MARIO" required>
-              </div>
-              <div>
-                <label>Telefono Cellulare / WhatsApp</label>
-                <input id="fvTelefono" type="tel" placeholder="Es. 333 123 4567">
-              </div>
-              <div>
-                <label>Data di Nascita (GG/MM/AAAA)</label>
-                <input id="fvDataNascita" type="text" placeholder="Es. 15/05/1980" inputmode="numeric">
-              </div>
-              <div>
-                <label>Luogo di Nascita (Comune)</label>
-                <input id="fvLuogoNascita" type="text" placeholder="Es. Favara (AG)">
-              </div>
-              <div>
-                <label>Sesso</label>
-                <select id="fvSesso">
-                  <option value="M">M (Uomo)</option>
-                  <option value="F">F (Donna)</option>
-                </select>
-              </div>
-              <div>
-                <label>Codice Fiscale (Auto-generato — controlla)</label>
-                <div style="display:flex;gap:6px;align-items:center;">
-                  <input id="fvCf" type="text" placeholder="Auto-calcolato" style="flex:1;font-family:monospace;text-transform:uppercase;">
-                  <button id="btnFvCalcCf" type="button" class="btn btn-outline btn-sm" style="width:auto;white-space:nowrap;">🧮 Calcola CF</button>
-                </div>
-              </div>
-              <div>
-                <label>Luogo di Residenza (Comune)</label>
-                <input id="fvResidenzaLuogo" type="text" placeholder="Es. Favara (AG)">
-              </div>
-              <div>
-                <label>Indirizzo Residenza (Via / Piazza e Numero)</label>
-                <div style="display:flex;gap:6px;">
-                  <input id="fvResidenzaVia" type="text" placeholder="Via / Piazza (es. Via Roma)" style="flex:2;">
-                  <input id="fvResidenzaNum" type="text" placeholder="N° (es. 10)" style="flex:1;min-width:75px;">
-                </div>
-              </div>
-              <div>
-                <label>Email Cliente (OTP + Copia PDF gratis)</label>
-                <input id="fvEmail" type="email" placeholder="Es. cliente@email.it">
-              </div>
-              <div>
-                <label>Immobile Visitato (metri quadri e zona)</label>
-                <input id="fvImmobile" type="text" placeholder="Es. Appartamento 115 metri quadri - Favara" required>
-              </div>
-              <div>
-                <label>Data Visita</label>
-                <input id="fvData" type="date">
-              </div>
-              <div>
-                <label>Ora Visita</label>
-                <input id="fvOra" type="time">
-              </div>
-            </div>
-            <div style="margin:10px 0;padding:10px;border-radius:10px;border:1px solid rgba(16,185,129,0.35);background:rgba(16,185,129,0.06);">
-              <label style="margin:0 0 6px;display:block;color:#065f46;font-weight:700;">🔐 Autenticazione OTP Gratuita (Data, Ora, Minuti e Secondi su PDF)</label>
-              <div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:8px;">
-                <button id="btnFvOtpSms" type="button" class="btn btn-emerald btn-sm" style="flex:1;min-width:125px;">📱 SMS da SIM</button>
-                <button id="btnFvOtpWa" type="button" class="btn btn-outline btn-sm" style="flex:1;min-width:125px;border-color:#16a34a;color:#15803d;">💬 Link WhatsApp</button>
-                <button id="btnFvOtpEmail" type="button" class="btn btn-outline btn-sm" style="flex:1;min-width:110px;">📧 Email</button>
-                <button id="btnFvOtpTg" type="button" class="btn btn-outline btn-sm" style="flex:1;min-width:105px;">✈️ Telegram</button>
-              </div>
-              <div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap;">
-                <input id="fvOtpCode" type="text" inputmode="numeric" placeholder="Codice 6 cifre" style="flex:1;min-width:120px;text-align:center;font-weight:800;letter-spacing:2px;">
-                <button id="btnFvOtpVerify" type="button" class="btn btn-gold btn-sm" style="width:auto;">✅ Verifica Codice</button>
-                <button id="btnFvOtpPoll" type="button" class="btn btn-outline btn-sm" style="width:auto;">🔄 Controlla Link</button>
-              </div>
-              <div id="fvOtpStatus" style="margin-top:6px;font-size:12px;font-weight:700;color:#b45309;">⏳ In attesa di invio OTP al cliente</div>
-            </div>
-            <label>Note &amp; Osservazioni Cliente</label>
-            <textarea id="fvNote" style="min-height:56px;" placeholder="Es. Interessato con mutuo 80%, valuta cucina abitabile..."></textarea>
-            <label>✍️ Firma Digitale Visitatore (disegna col dito)</label>
-            <div class="fv-sign-box">
-              <canvas id="fvSignCanvas" width="520" height="160"></canvas>
-            </div>
-            <div class="row-actions">
-              <button id="btnFvClearSign" type="button" class="btn btn-outline btn-sm" style="flex:1;">🧹 Pulisci Firma</button>
-              <button type="submit" class="btn btn-emerald" style="flex:2;">💾 Salva Foglio Visita</button>
-            </div>
-          </form>
-          <div id="fvResultBox" style="display:none;margin-top:12px;padding:12px;border-radius:12px;border:1.5px solid #10b981;background:rgba(16,185,129,0.08);">
-            <div style="font-weight:800;color:#065f46;font-size:14px;margin-bottom:4px;">✅ Foglio Visita PDF Firmato &amp; Certificato Pronto!</div>
-            <div id="fvResultMeta" style="font-size:12px;color:#334155;line-height:1.45;margin-bottom:8px;"></div>
-            <div style="display:flex;gap:8px;flex-wrap:wrap;">
-              <a id="fvResDownloadLink" href="#" target="_blank" class="btn btn-emerald btn-sm" style="flex:1;text-decoration:none;text-align:center;">⬇️ Scarica PDF</a>
-              <a id="fvResViewLink" href="#" target="_blank" class="btn btn-outline btn-sm" style="flex:1;text-decoration:none;text-align:center;">👁️ Apri su Drive</a>
-              <button id="fvResWaBtn" type="button" class="btn btn-outline btn-sm" style="flex:1;border-color:#25D366;color:#15803d;">💬 Invia WhatsApp</button>
+            <div style="display:flex;gap:6px;">
+              <button id="btnFvEmbedReload" type="button" class="btn btn-outline btn-sm" style="width:auto;">🔄 Ricarica</button>
+              <button id="btnFvEmbedFullscreen" type="button" class="btn btn-gold btn-sm" style="width:auto;">⛶ Schermo Intero</button>
             </div>
           </div>
-          <div style="margin-top:12px;">
-            <strong style="font-size:12.5px; color:#b45309;">📋 Ultimi Fogli Visita Salvati</strong>
-            <div id="fvSavedList"></div>
-          </div>
+          <iframe id="fvAgendaEmbedIframe" src="docs_agenda/FoglioVisita.html" title="Foglio Visita Agenda del Giorno" allow="geolocation; camera" style="width:100%;height:78vh;min-height:660px;border:1px solid var(--border);border-radius:12px;background:#f8fafc;display:block;"></iframe>
         </div>
 
         <div class="card">

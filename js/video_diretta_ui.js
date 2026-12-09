@@ -8,6 +8,9 @@ import {
 } from './video_engine.js';
 import { estraiWaveformPeaks } from './beat_detector.js';
 import { FRASI_PRESTIGIO_STORIE, forzaBrandingChiusura, leggiFraseConTTS } from './generator_engine.js';
+import {
+  caricaQuotazioniZona, salvaQuotazioniZona, ripristinaQuotazioniZonaDefault
+} from './crm_venditori_acquirenti.js';
 
 const goStep = (n) => uiHooks.goStep(n);
 const aggiornaGlobalKpiStrip = () => uiHooks.aggiornaGlobalKpiStrip();
@@ -1192,12 +1195,66 @@ export function bindVideoDirettaEvents() {
   $('#selMostraLogo').onchange = () => { $('#logoAnimGroup').style.display = $('#selMostraLogo').value === 'si' ? 'block' : 'none'; };
   $('#selDurataVideo').onchange = aggiornaInfoDurataPreview;
   $('#selOutro').onchange = aggiornaInfoDurataPreview;
-  $('#btnOpenSettings').onclick = () => $('#modalSettings').classList.add('open');
+  let _quotDraft = [];
+  const renderQuotazioniSettings = () => {
+    const box = $('#settingsQuotazioniList');
+    if (!box) return;
+    box.innerHTML = _quotDraft.map((q, idx) => `
+      <div class="settings-quot-row" data-quot-idx="${idx}">
+        <input type="text" data-q-citta value="${escapeHtml(q.citta)}" placeholder="Città / Zona">
+        <input type="number" min="50" step="10" data-q-prezzo value="${Number(q.prezzoMq) || 0}" placeholder="€/metro quadro">
+        <button type="button" class="btn btn-outline btn-sm" style="width:auto;padding:5px 8px;" data-q-del="${idx}" title="Rimuovi">🗑️</button>
+      </div>
+    `).join('');
+    box.querySelectorAll('.settings-quot-row').forEach((row) => {
+      const idx = Number(row.dataset.quotIdx);
+      const inpC = row.querySelector('[data-q-citta]');
+      const inpP = row.querySelector('[data-q-prezzo]');
+      inpC?.addEventListener('input', () => { if (_quotDraft[idx]) _quotDraft[idx].citta = inpC.value; });
+      inpP?.addEventListener('input', () => { if (_quotDraft[idx]) _quotDraft[idx].prezzoMq = Number(inpP.value) || 0; });
+    });
+    box.querySelectorAll('[data-q-del]').forEach((btn) => {
+      btn.onclick = () => {
+        _quotDraft.splice(Number(btn.dataset.qDel), 1);
+        renderQuotazioniSettings();
+      };
+    });
+  };
+
+  if ($('#btnAddQuotazioneZona')) {
+    $('#btnAddQuotazioneZona').onclick = () => {
+      const c = ($('#inpNewQuotCitta')?.value || '').trim();
+      const p = Math.round(Number($('#inpNewQuotPrezzo')?.value) || 0);
+      if (!c || p < 50) {
+        showToast('⚠️ Inserisci nome città/zona e €/metro quadro valido (min 50)!');
+        return;
+      }
+      _quotDraft.unshift({ id: `custom_${Date.now()}`, citta: c, prezzoMq: p, fonte: 'Personalizzata' });
+      if ($('#inpNewQuotCitta')) $('#inpNewQuotCitta').value = '';
+      if ($('#inpNewQuotPrezzo')) $('#inpNewQuotPrezzo').value = '';
+      renderQuotazioniSettings();
+    };
+  }
+  if ($('#btnResetQuotazioniZona')) {
+    $('#btnResetQuotazioniZona').onclick = () => {
+      _quotDraft = ripristinaQuotazioniZonaDefault();
+      renderQuotazioniSettings();
+      showToast('🌐 Ripristinate le quotazioni OMI/portali online!');
+    };
+  }
+
+  $('#btnOpenSettings').onclick = () => {
+    _quotDraft = caricaQuotazioniZona();
+    renderQuotazioniSettings();
+    $('#modalSettings').classList.add('open');
+  };
   $('#btnCloseSettings').onclick = () => $('#modalSettings').classList.remove('open');
   $('#btnSaveSettings').onclick = () => {
     saveSettings({ geminiKey: $('#inpGeminiKey').value.trim(), telefono: $('#inpTelefono').value.trim() });
+    salvaQuotazioniZona(_quotDraft);
     $('#modalSettings').classList.remove('open');
-    showToast('⚙️ Impostazioni salvate!');
+    try { uiHooks.renderVenditoriAll?.(); } catch {}
+    showToast('⚙️ Impostazioni e quotazioni €/metro quadro salvate!');
   };
 
   // Avvio Montaggio Video On-Device

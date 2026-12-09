@@ -2163,15 +2163,32 @@
 
   <!-- MODALE IMPOSTAZIONI -->
   <div id="modalSettings" class="modal">
-    <div class="modal-body">
+    <div class="modal-body" style="max-width:560px; max-height:90vh; overflow-y:auto;">
       <h3>⚙️ Impostazioni Immobiliare Giancani</h3>
       <label>Gemini API Key (per Vision AI Foto, Canzoni &amp; Copy)</label>
       <input id="inpGeminiKey" type="password" placeholder="AIza...">
       <label>Telefono Agenzia (Outro &amp; WhatsApp)</label>
       <input id="inpTelefono" type="text" placeholder="320 166 7156">
-      <div class="row-actions">
+
+      <div class="settings-quot-wrap">
+        <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; flex-wrap:wrap;">
+          <strong style="font-size:13px; color:#0f172a;">📊 Quotazioni € / metro quadro per Città</strong>
+          <button id="btnResetQuotazioniZona" type="button" class="btn btn-outline btn-sm" style="width:auto; font-size:11px;">🌐 Ripristina OMI Online</button>
+        </div>
+        <div class="muted" style="font-size:11px; margin-top:3px;">
+          Valori medi OMI / portali (2025–2026). Modifica liberamente il prezzo al metro quadro per città/zona: verde lampeggiante se molto sotto media (-12%), arancio se conforme, rosso se alto (+12%).
+        </div>
+        <div id="settingsQuotazioniList" class="settings-quot-list"></div>
+        <div class="settings-quot-row" style="margin-top:8px; border-top:1px dashed #cbd5e1; padding-top:8px;">
+          <input id="inpNewQuotCitta" type="text" placeholder="Nuova Città / Zona..." style="flex:1.5;">
+          <input id="inpNewQuotPrezzo" type="number" min="50" step="10" placeholder="€ / metro quadro" style="flex:1;">
+          <button id="btnAddQuotazioneZona" type="button" class="btn btn-cyan btn-sm" style="width:auto;">➕</button>
+        </div>
+      </div>
+
+      <div class="row-actions" style="margin-top:12px;">
         <button id="btnCloseSettings" type="button" class="btn btn-outline" style="flex:1;">Chiudi</button>
-        <button id="btnSaveSettings" type="button" class="btn btn-gold" style="flex:1;">Salva</button>
+        <button id="btnSaveSettings" type="button" class="btn btn-gold" style="flex:1;">Salva Tutto</button>
       </div>
     </div>
   </div>
@@ -2604,7 +2621,7 @@
   </div>
 
   <div id="toast" class="toast"></div>
-  <script type="module" src="./js/app.js?v=19"></script>
+  <script type="module" src="./js/app.js?v=20"></script>
   <script src="./js/bot_storie_monitor.js?v=1"></script>
 </body>
 </html>

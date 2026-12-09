@@ -102,6 +102,211 @@ function safeMq(str) {
     .trim();
 }
 
+export function pulisciDescrizioneAnnuncioInApp(str) {
+  if (!str) return '';
+  let out = safeMq(str);
+  out = out
+    .replace(/\s*[—\-–•|]*\s*immobiliare\s+giancani\.?\s*/gi, ' ')
+    .replace(/\s{2,}/g, ' ')
+    .replace(/[\s—\-–]+$/g, '')
+    .trim();
+  return out;
+}
+
+export function estraiTelefonoDaTesto(testo) {
+  if (!testo) return '';
+  let cleaned = String(testo)
+    .replace(/\(\d{7,}\)/g, ' ')
+    .replace(/rif\.?\s*:?\s*\d+/gi, ' ')
+    .replace(/€\s*[\d.,]+/g, ' ')
+    .replace(/[\d.,]+\s*(?:€|euro|mq|m2|m²|metri\s*quadri)/gi, ' ');
+
+  const mobileRe = /(?<!\d)((?:\+?39[\s.\-/]*|0039[\s.\-/]*)?3\d{2}(?:[\s.\-/]*\d){7,8})(?!\d)/g;
+  let m;
+  while ((m = mobileRe.exec(cleaned)) !== null) {
+    const digits = normalizzaTelefonoChiave(m[1]);
+    if (digits.startsWith('3') && digits.length >= 9 && digits.length <= 10) {
+      return digits;
+    }
+  }
+
+  const fixedRe = /(?<!\d)((?:\+?39[\s.\-/]*|0039[\s.\-/]*)?0\d{1,3}(?:[\s.\-/]*\d){5,8})(?!\d)/g;
+  while ((m = fixedRe.exec(cleaned)) !== null) {
+    const digits = normalizzaTelefonoChiave(m[1]);
+    if (digits.startsWith('0') && digits.length >= 9 && digits.length <= 11) {
+      return digits;
+    }
+  }
+  return '';
+}
+
+// ══════════════════════════════════════════════════════════════════════════════
+// 📊 QUOTAZIONI IMMOBILIARI € / METRO QUADRO PER CITTÀ E ZONA (OMI / PORTALI)
+// ══════════════════════════════════════════════════════════════════════════════
+export const STORAGE_QUOTAZIONI_ZONA = 'GIANCANI_QUOTAZIONI_ZONA_V1';
+
+export const DEFAULT_QUOTAZIONI_ZONA = [
+  { id: 'san_leone', citta: 'San Leone (Agrigento)', prezzoMq: 1380, fonte: 'OMI / Portali 2025-26' },
+  { id: 'sciacca', citta: 'Sciacca', prezzoMq: 1060, fonte: 'OMI / Portali 2025-26' },
+  { id: 'villaggio_mose', citta: 'Villaggio Mosè (Agrigento)', prezzoMq: 1025, fonte: 'OMI / Portali 2025-26' },
+  { id: 'realmonte', citta: 'Realmonte', prezzoMq: 870, fonte: 'OMI / Portali 2025-26' },
+  { id: 'porto_empedocle', citta: 'Porto Empedocle', prezzoMq: 855, fonte: 'OMI / Portali 2025-26' },
+  { id: 'agrigento', citta: 'Agrigento', prezzoMq: 835, fonte: 'OMI / Portali 2025-26' },
+  { id: 'licata', citta: 'Licata', prezzoMq: 805, fonte: 'OMI / Portali 2025-26' },
+  { id: 'siculiana', citta: 'Siculiana', prezzoMq: 780, fonte: 'OMI / Portali 2025-26' },
+  { id: 'palma', citta: 'Palma di Montechiaro', prezzoMq: 750, fonte: 'OMI / Portali 2025-26' },
+  { id: 'canicatti', citta: 'Canicattì', prezzoMq: 670, fonte: 'OMI / Portali 2025-26' },
+  { id: 'ribera', citta: 'Ribera', prezzoMq: 640, fonte: 'OMI / Portali 2025-26' },
+  { id: 'raffadali', citta: 'Raffadali', prezzoMq: 620, fonte: 'OMI / Portali 2025-26' },
+  { id: 'favara', citta: 'Favara', prezzoMq: 470, fonte: 'OMI / Portali 2025-26' },
+  { id: 'aragona', citta: 'Aragona', prezzoMq: 430, fonte: 'OMI / Portali 2025-26' },
+  { id: 'comitini', citta: 'Comitini', prezzoMq: 340, fonte: 'OMI / Portali 2025-26' }
+];
+
+function normalizzaChiaveZona(s) {
+  return String(s || '')
+    .toLowerCase()
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .replace(/[^a-z0-9\s]/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim();
+}
+
+export function caricaQuotazioniZona() {
+  try {
+    const raw = localStorage.getItem(STORAGE_QUOTAZIONI_ZONA);
+    if (raw) {
+      const arr = JSON.parse(raw);
+      if (Array.isArray(arr) && arr.length) {
+        return arr.filter((r) => r && r.citta && Number(r.prezzoMq) > 0);
+      }
+    }
+  } catch {}
+  return DEFAULT_QUOTAZIONI_ZONA.map((x) => ({ ...x }));
+}
+
+export function salvaQuotazioniZona(list) {
+  const clean = (Array.isArray(list) ? list : [])
+    .map((r, i) => ({
+      id: r.id || `zona_${i}_${Date.now()}`,
+      citta: String(r.citta || '').trim(),
+      prezzoMq: Math.round(Number(r.prezzoMq) || 0),
+      fonte: String(r.fonte || 'Personalizzata').trim()
+    }))
+    .filter((r) => r.citta && r.prezzoMq > 0);
+  try {
+    localStorage.setItem(STORAGE_QUOTAZIONI_ZONA, JSON.stringify(clean));
+  } catch {}
+  return clean;
+}
+
+export function ripristinaQuotazioniZonaDefault() {
+  const def = DEFAULT_QUOTAZIONI_ZONA.map((x) => ({ ...x }));
+  salvaQuotazioniZona(def);
+  return def;
+}
+
+export function trovaQuotazioneZona(comune = '', zonaOrTitolo = '') {
+  const list = caricaQuotazioniZona();
+  const hay = normalizzaChiaveZona(`${comune} ${zonaOrTitolo}`);
+  const comKey = normalizzaChiaveZona(comune);
+
+  // Controlla prima micro-zone specifiche (San Leone, Villaggio Mose, ecc.)
+  const ordered = [...list].sort((a, b) => b.citta.length - a.citta.length);
+  for (const row of ordered) {
+    const baseName = normalizzaChiaveZona(row.citta.replace(/\([^)]*\)/g, ''));
+    if (baseName.length >= 4 && hay.includes(baseName)) {
+      return row;
+    }
+  }
+  for (const row of ordered) {
+    const baseName = normalizzaChiaveZona(row.citta.replace(/\([^)]*\)/g, ''));
+    if (comKey && baseName && (comKey.includes(baseName) || baseName.includes(comKey))) {
+      return row;
+    }
+  }
+  return list.find((r) => normalizzaChiaveZona(r.citta) === 'favara') || list[0] || null;
+}
+
+export function estraiPrezzoNumerico(raw) {
+  if (typeof raw === 'number') return raw >= 5000 ? raw : 0;
+  const s = String(raw || '').trim();
+  if (!s || /su richiesta|trattativa|riservata/i.test(s)) return 0;
+  const milaMatch = s.match(/(\d+(?:[.,]\d+)?)\s*(?:mila|k)\b/i);
+  if (milaMatch) {
+    const v = parseFloat(milaMatch[1].replace(',', '.')) * 1000;
+    return v >= 5000 ? Math.round(v) : 0;
+  }
+  const m = s.match(/(\d{1,3}(?:[.\s]\d{3})+|\d{5,8})(?:,\d{1,2})?/);
+  if (!m) return 0;
+  const n = parseInt(m[1].replace(/[^\d]/g, ''), 10);
+  return Number.isFinite(n) && n >= 5000 && n <= 50000000 ? n : 0;
+}
+
+export function estraiMetriQuadriItem(item) {
+  if (!item) return 0;
+  const direct = parseMqNumerico(item.superficie || item.metriQuadri || '');
+  if (direct >= 12 && direct <= 50000) return direct;
+  const txt = `${item.titolo || ''} ${item.via_zona || ''} ${item.descrizione || ''}`;
+  const m = txt.match(/(\d+(?:[.,]\d+)?)\s*(?:metri\s*quadri|mq\.?|m²|m2)\b/i);
+  if (m) {
+    const n = Math.round(parseFloat(m[1].replace(',', '.')));
+    if (n >= 12 && n <= 50000) return n;
+  }
+  return 0;
+}
+
+export function valutaPrezzoMetroQuadro(item) {
+  const prezzoNum = estraiPrezzoNumerico(item?.prezzo);
+  const mqNum = estraiMetriQuadriItem(item);
+  if (!prezzoNum || !mqNum) return null;
+
+  const prezzoMq = Math.round(prezzoNum / mqNum);
+  const rifRow = trovaQuotazioneZona(item?.comune || '', `${item?.via_zona || ''} ${item?.titolo || ''}`);
+  const rifMq = Number(rifRow?.prezzoMq || 0);
+  const zonaNome = rifRow?.citta || item?.comune || 'Zona';
+
+  if (!rifMq) {
+    return {
+      prezzoNum,
+      mqNum,
+      prezzoMq,
+      rifMq: 0,
+      zonaNome,
+      diffPct: 0,
+      status: 'conforme',
+      labelStato: 'Media Zona N/D',
+      summary: `📊 ${prezzoMq.toLocaleString('it-IT')} € / metro quadro (${mqNum} metri quadri)`
+    };
+  }
+
+  const diffPct = Math.round(((prezzoMq - rifMq) / rifMq) * 100);
+  let status = 'conforme';
+  let labelStato = 'Prezzo Conforme';
+  if (diffPct <= -12) {
+    status = 'basso';
+    labelStato = 'Prezzo Molto Basso';
+  } else if (diffPct >= 12) {
+    status = 'alto';
+    labelStato = 'Prezzo Troppo Alto';
+  }
+
+  const sign = diffPct > 0 ? '+' : '';
+  const icon = status === 'basso' ? '💚' : (status === 'alto' ? '🔴' : '🟠');
+  const summary = `${icon} ${labelStato} (${sign}${diffPct}%): ${prezzoMq.toLocaleString('it-IT')} € / metro quadro • Media ${zonaNome}: ${rifMq.toLocaleString('it-IT')} € / metro quadro`;
+
+  return { prezzoNum, mqNum, prezzoMq, rifMq, zonaNome, diffPct, status, labelStato, summary };
+}
+
+export function renderBadgeValutazioneMqHtml(item) {
+  const ev = valutaPrezzoMetroQuadro(item);
+  if (!ev) return '';
+  const cls = ev.status === 'basso' ? 'is-low' : (ev.status === 'alto' ? 'is-high' : 'is-fair');
+  const esc = (v) => String(v || '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  return `<div class="mq-eval-badge ${cls}">${esc(ev.summary)}</div>`;
+}
+
 export function normalizzaTelefonoChiave(tel) {
   let digits = String(tel || '').replace(/\D/g, '');
   if (digits.startsWith('0039') && digits.length > 12) {
@@ -402,7 +607,12 @@ function normalizzaItemCacciatoreLive(raw, keyId = '') {
   else if (catRaw === 'sospetto_agenzia' || raw.is_sospetto_agenzia) cat = 'sospetto_agenzia';
   else if (catRaw === 'privato' || raw.is_privato) cat = 'privato';
 
-  const desc = safeMq(raw.descrizione || `${raw.titolo || 'Immobile'} — Immobiliare Giancani`);
+  const desc = pulisciDescrizioneAnnuncioInApp(raw.descrizione || raw.titolo || '');
+  let telFinal = String(raw.telefono || '').trim();
+  if (normalizzaTelefonoChiave(telFinal).length < 8) {
+    const extracted = estraiTelefonoDaTesto(`${raw.descrizione || ''} ${raw.titolo || ''}`);
+    if (extracted) telFinal = extracted;
+  }
   return {
     id,
     cat,
@@ -419,12 +629,12 @@ function normalizzaItemCacciatoreLive(raw, keyId = '') {
     ha_ribasso: Boolean(raw.ha_ribasso),
     nome_privato: raw.nome_privato || raw.nome_inserzionista || 'Proprietario Privato',
     nome_agenzia: raw.nome_agenzia || (cat === 'privato' ? 'Privato' : 'Agenzia'),
-    telefono: String(raw.telefono || '').trim(),
+    telefono: telFinal,
     email_contatto: String(raw.email_contatto || (String(raw.email || '').includes('@') ? raw.email : '') || '').trim(),
     motivo_sospetto: raw.motivo_sospetto || '',
     url: raw.url || '',
     foto_url: raw.foto_url || '',
-    descrizione: desc.includes('Immobiliare Giancani') ? desc : `${desc} — Immobiliare Giancani`,
+    descrizione: desc,
     timestamp: String(raw.ultimo_rilevamento || raw.timestamp || '').replace('T', ' ').slice(0, 16)
   };
 }

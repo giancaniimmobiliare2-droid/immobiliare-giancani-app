@@ -7,7 +7,8 @@ import {
   caricaVisti, segnaComeVistoStorage, rimuoviDaVistiStorage, salvaNumeroManualeVenditore,
   promuoviSospettoAVeroPrivatoStorage, segnaComeAgenziaStorage,
   getIndiceOrdineComune, compilaMessaggioPresentazione, loadCacciatoriDataset,
-  aggiungiVenditoreCustom, parseMqNumerico
+  aggiungiVenditoreCustom, parseMqNumerico,
+  pulisciDescrizioneAnnuncioInApp, estraiTelefonoDaTesto, valutaPrezzoMetroQuadro, renderBadgeValutazioneMqHtml
 } from './crm_venditori_acquirenti.js';
 
 const contactNameCache = new Map();
@@ -120,9 +121,17 @@ function renderCardVenditoreHtml(it, mode, mem) {
   const isSospetto = it.cat === 'sospetto_agenzia';
   const badgeClass = isAgenzia ? 'agenzia' : (isSospetto ? 'sospetto' : '');
   const badgeText = isAgenzia ? `🏢 ${(it.nome_agenzia || 'Agenzia').slice(0, 22)}` : (isSospetto ? '🕵️ Sospetto Agenzia' : `👤 ${(it.nome_privato || 'Privato').slice(0, 22)}`);
-  const hasWa = Boolean(it.telefono && it.telefono.trim().length >= 8);
+  const telEffective = (it.telefono && normalizzaTelefonoChiave(it.telefono).length >= 8)
+    ? it.telefono
+    : estraiTelefonoDaTesto(`${it.descrizione || ''} ${it.titolo || ''}`);
+  if (telEffective && telEffective !== it.telefono) it.telefono = telEffective;
+  const hasWa = Boolean(it.telefono && normalizzaTelefonoChiave(it.telefono).length >= 8);
   const hasEm = Boolean(it.email_contatto && it.email_contatto.includes('@'));
   const nomeRubrica = hasWa ? getNomeRubricaTelefono(it.telefono) : '';
+  const descClean = pulisciDescrizioneAnnuncioInApp(it.descrizione || '');
+  const evalMq = valutaPrezzoMetroQuadro(it);
+  const badgeMqHtml = renderBadgeValutazioneMqHtml(it);
+  const cardLowCls = evalMq && evalMq.status === 'basso' ? ' mq-card-low-blink' : '';
   let sitoFonte = it.portale || it.fonte || '';
   if (!sitoFonte && it.url) {
     try { sitoFonte = new URL(it.url).hostname.replace(/^www\./i, ''); } catch { sitoFonte = 'Web'; }
@@ -130,7 +139,7 @@ function renderCardVenditoreHtml(it, mode, mem) {
   const dataInserzione = it.timestamp || it.data_inserzione || '';
 
   return `
-    <div class="crm-card" data-vid="${escapeHtml(it.id)}">
+    <div class="crm-card${cardLowCls}" data-vid="${escapeHtml(it.id)}">
       <div>
         <div class="crm-hero-img">
           <img src="${escapeHtml(it.foto_url || '')}" alt="${escapeHtml(it.titolo)}" loading="lazy" onerror="this.src='./assets/icon-192.png'">
@@ -157,7 +166,8 @@ function renderCardVenditoreHtml(it, mode, mem) {
           </div>
           ${(it.ha_ribasso || it.ribasso_importo < 0) ? `<div class="info-banner" style="border-color:#fb7185; margin:4px 0;">📉 Ribasso: ${it.ribasso_importo} € (${it.ribasso_percentuale}%)</div>` : ''}
           ${isSospetto && it.motivo_sospetto ? `<div class="info-banner gold-banner" style="margin:4px 0;">⚠️ ${escapeHtml(it.motivo_sospetto)}</div>` : ''}
-          <div class="crm-colf-box">📄 ${escapeHtml(it.descrizione)}</div>
+          ${badgeMqHtml}
+          <div class="crm-colf-box">📄 ${escapeHtml(descClean)}</div>
           ${statoMem ? `<div class="info-banner gold-banner" style="margin-top:6px;">✅ Contattato (${escapeHtml(statoMem.canale)}) • Nascosto per ${statoMem.giorni_rimanenti} gg</div>` : ''}
           ${statoScaduto ? `<div class="info-banner" style="margin-top:6px; background:#fef3c7; border-color:#d97706; color:#92400e;">⏰ <strong>Riaffiorato dopo 15 giorni</strong> (contattato il ${escapeHtml(statoScaduto.data_ora || '')} via ${escapeHtml(statoScaduto.canale || '')}) • Pronto per ricontatto — Immobiliare Giancani</div>` : ''}
         </div>
@@ -319,7 +329,8 @@ function renderVenditoriAll() {
     );
     if (coda.length > 0) {
       const cur = coda[0];
-      const msgPrev = compilaMessaggioPresentazione(cur);
+      const msgPrev = pulisciDescrizioneAnnuncioInApp(cur.descrizione || compilaMessaggioPresentazione(cur));
+      const hlBadgeMqHtml = renderBadgeValutazioneMqHtml(cur);
       hlBox.innerHTML = `
         <div style="display:flex; justify-content:space-between; align-items:center; gap:6px; flex-wrap:wrap; margin-bottom:8px;">
           <span class="score-pill" style="background:var(--gold); color:#0b1120;">📍 ${(cur.comune || '').toUpperCase()} • ${coda.length} in coda</span>
@@ -327,6 +338,7 @@ function renderVenditoriAll() {
         </div>
         <h3 style="margin:0 0 4px;">👤 ${escapeHtml(cur.nome_privato)} ${cur.telefono ? `• <span style="color:var(--emerald);">📞 ${escapeHtml(cur.telefono)}</span>` : `• ✉️ ${escapeHtml(cur.email_contatto)}`}</h3>
         <div style="font-size:13px; font-weight:700; margin-bottom:8px;">🏠 ${escapeHtml(cur.titolo)} (${escapeHtml(cur.via_zona)})</div>
+        ${hlBadgeMqHtml}
         <div class="crm-colf-box" style="max-height:110px; white-space:pre-line;">${escapeHtml(msgPrev)}</div>
         <div class="row-actions">
           ${cur.telefono ? `<button type="button" class="btn btn-emerald" style="flex:2;" id="btnCurWa1Click">📲 INVIA SU WHATSAPP (1-CLICK • Mem 30gg)</button>` : ''}
@@ -594,11 +606,19 @@ function renderSwipeDeckVenditori(privList, agenzieList, senzaList, mem, contatt
 
   if (state.vndSwipeIdx >= list.length || state.vndSwipeIdx < 0) state.vndSwipeIdx = 0;
   const cur = list[state.vndSwipeIdx];
-  const hasWa = Boolean(cur.telefono && cur.telefono.trim().length >= 8);
+  const telEffectiveCur = (cur.telefono && normalizzaTelefonoChiave(cur.telefono).length >= 8)
+    ? cur.telefono
+    : estraiTelefonoDaTesto(`${cur.descrizione || ''} ${cur.titolo || ''}`);
+  if (telEffectiveCur && telEffectiveCur !== cur.telefono) cur.telefono = telEffectiveCur;
+  const hasWa = Boolean(cur.telefono && normalizzaTelefonoChiave(cur.telefono).length >= 8);
   const hasEm = Boolean(cur.email_contatto && cur.email_contatto.includes('@'));
   const nomeRubrica = hasWa ? getNomeRubricaTelefono(cur.telefono) : '';
   const mqFmt = normalizzaMetriQuadriStr(cur.superficie || '120');
   const titleMain = `${cur.tipologia || 'Immobile'} ${mqFmt}${cur.comune ? ` - ${cur.comune}` : ''}`;
+  const swipeDescClean = pulisciDescrizioneAnnuncioInApp(cur.descrizione || '');
+  const swipeEvalMq = valutaPrezzoMetroQuadro(cur);
+  const swipeBadgeMqHtml = renderBadgeValutazioneMqHtml(cur);
+  const swipeLowCardCls = swipeEvalMq && swipeEvalMq.status === 'basso' ? ' mq-card-low-blink' : '';
   let sitoFonte = cur.portale || cur.fonte || '';
   if (!sitoFonte && cur.url) {
     try { sitoFonte = new URL(cur.url).hostname.replace(/^www\./i, ''); } catch { sitoFonte = 'Portale'; }
@@ -617,7 +637,7 @@ function renderSwipeDeckVenditori(privList, agenzieList, senzaList, mem, contatt
         ${!isAgenzie ? `<button type="button" id="btnSwipeMarkAllSeen" class="btn btn-outline btn-sm" style="width:auto; border-radius:999px;">✅ Segna tutti visti (15gg)</button>` : ''}
       </div>
 
-      <article class="swipe-deck-card" id="swipeActiveCard">
+      <article class="swipe-deck-card${swipeLowCardCls}" id="swipeActiveCard">
         <div class="swipe-deck-hero">
           <img src="${escapeHtml(cur.foto_url || './assets/icon-192.png')}" alt="${escapeHtml(titleMain)}" onerror="this.src='./assets/icon-192.png'">
           <span class="crm-badge-top ${isAgenzie ? 'agenzia' : ''}">${isAgenzie ? escapeHtml(cur.nome_agenzia || 'Agenzia') : escapeHtml(nomeRubrica || cur.nome_privato || 'Privato')}</span>
@@ -629,13 +649,14 @@ function renderSwipeDeckVenditori(privList, agenzieList, senzaList, mem, contatt
         <div class="swipe-deck-body">
           <div class="swipe-deck-title">${escapeHtml(titleMain)}</div>
           <div class="swipe-deck-price">${escapeHtml(cur.prezzo || 'Trattativa Riservata')}</div>
+          ${swipeBadgeMqHtml}
           ${nomeRubrica ? `<div style="margin-top:6px; display:inline-flex; align-items:center; gap:6px; background:#fef3c7; color:#92400e; border:1.5px solid #f59e0b; padding:5px 12px; border-radius:999px; font-size:12.5px; font-weight:900;">📒 Già in Rubrica: ${escapeHtml(nomeRubrica)}</div>` : ''}
           <div class="swipe-deck-meta">
             ${cur.via_zona ? `<span class="crm-tag">📍 ${escapeHtml(cur.via_zona)}</span>` : ''}
             ${hasWa ? `<span class="crm-tag" style="background:#ecfdf5; color:#047857; border-color:#6ee7b7; font-weight:800;">📞 ${escapeHtml(cur.telefono)}</span>` : ''}
             ${cur.timestamp ? `<span class="crm-tag">📅 ${escapeHtml(cur.timestamp)}</span>` : ''}
           </div>
-          ${cur.descrizione ? `<div class="swipe-deck-colf">📄 ${escapeHtml(cur.descrizione)}</div>` : ''}
+          ${swipeDescClean ? `<div class="swipe-deck-colf">📄 ${escapeHtml(swipeDescClean)}</div>` : ''}
         </div>
       </article>
 

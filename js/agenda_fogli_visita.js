@@ -344,61 +344,166 @@ export function initTutorialModal(onJumpStep) {
   });
 }
 
+const STORAGE_FV_NATIVE_DRAFTS = 'giancani_fv_native_drafts_v1';
+const GAS_MASTER_XML_URL = 'https://script.google.com/macros/s/AKfycbybBrjtTKwxkIBqe-pt0M9QYnkvzEYOjiu63X8HvnEXDP4VfrSb2T8kOu-8pVVNhKJhng/exec';
+
 export function initFoglioVisitaWidget() {
-  const embedIframe = document.getElementById('fvAgendaEmbedIframe');
-  const btnEmbedReload = document.getElementById('btnFvEmbedReload');
-  const btnEmbedFull = document.getElementById('btnFvEmbedFullscreen');
+  const root = document.getElementById('fvNativeRoot');
+  if (!root) return;
 
-  if (embedIframe) {
-    const wireEmbedBridge = () => {
-      try {
-        const win = embedIframe.contentWindow;
-        if (win) {
-          win.google = { script: { run: createGasScriptRunProxy() } };
-          if (window.GiancaniNative && !win.GiancaniNative) {
-            win.GiancaniNative = window.GiancaniNative;
-          }
-        }
-      } catch (_) {}
-    };
-    embedIframe.addEventListener('load', wireEmbedBridge);
-    wireEmbedBridge();
-  }
-  btnEmbedReload?.addEventListener('click', () => {
-    if (embedIframe) embedIframe.src = 'docs_agenda/FoglioVisita.html?t=' + Date.now();
-  });
-  btnEmbedFull?.addEventListener('click', () => {
-    apriDocumentoSettore('docs_agenda/FoglioVisita.html', 'Foglio Visita — Agenda del Giorno');
-  });
-
-  const form = document.getElementById('fvQuickForm');
-  if (!form) return;
-  const canvas = document.getElementById('fvSignCanvas');
-  const btnClear = document.getElementById('btnFvClearSign');
-  const listEl = document.getElementById('fvSavedList');
   const dateInput = document.getElementById('fvData');
   const timeInput = document.getElementById('fvOra');
-  const cfInput = document.getElementById('fvCf');
-  const scanStatusEl = document.getElementById('fvDocScanStatus');
+  const agenteSelect = document.getElementById('fvAgenteSelect');
+  const luogoInput = document.getElementById('fvLuogoFirma');
+  const noteInput = document.getElementById('fvNote');
+  const syncBadge = document.getElementById('fvNativeSyncBadge');
+  const clientsContainer = document.getElementById('fvClientsList');
+  const rubricaContainer = document.getElementById('fvRubricaList');
+  const rubricaSearchInput = document.getElementById('fvRubricaSearch');
+  const selectedImmContainer = document.getElementById('fvSelectedImmList');
+  const selectedImmCountEl = document.getElementById('fvSelectedImmCount');
+  const gpsStatusEl = document.getElementById('fvGpsStatus');
+  const listEl = document.getElementById('fvSavedList');
+
+  const canvas = document.getElementById('fvSignCanvas');
+  const modalCanvas = document.getElementById('fvSignModalCanvas');
+  const modalSignWrap = document.getElementById('modalFvSignFull');
+  const modalDraftsWrap = document.getElementById('modalFvDrafts');
+  const otpStatusEl = document.getElementById('fvOtpStatus');
+  const signBadgeInfo = document.getElementById('fvSignBadgeInfo');
+
   const belfioreCache = { ...BELFIORE_COMUNI_LOCAL };
   const belfiorePending = {};
-  let cfEditedManually = false;
-  let ocrBelfioreHint = '';
 
-  const triggerAutoCfRapido = async (silent = true) => {
-    const nome = document.getElementById('fvNome')?.value.trim() || '';
-    const dataNascita = document.getElementById('fvDataNascita')?.value.trim() || '';
-    const luogo = document.getElementById('fvLuogoNascita')?.value.trim().toUpperCase() || '';
-    const sesso = document.getElementById('fvSesso')?.value || 'M';
-    if (!nome || !dataNascita || !luogo) {
-      if (!silent) alert('Inserisci prima Cognome e Nome, Data di Nascita (GG/MM/AAAA) e Luogo di Nascita. — Immobiliare Giancani');
+  const createEmptyClient = () => ({
+    nome: '',
+    dataNascita: '',
+    luogoNascita: '',
+    sesso: 'M',
+    cf: '',
+    cfManual: false,
+    belfioreHint: '',
+    resComune: '',
+    resVia: '',
+    resCiv: '',
+    telefono: '',
+    email: ''
+  });
+
+  const fvState = {
+    step: 1,
+    idBozza: '',
+    gpsCoordinata: '',
+    clienti: [createEmptyClient()],
+    immobiliSelezionati: [],
+    rubricaImmobili: [],
+    storicoClienti: [],
+    rubricaFilter: 'tutti',
+    hasSigned: false,
+    cachedRemoteSign: '',
+    otp: {
+      verified: false,
+      sentAt: '',
+      verifiedAt: '',
+      channel: '',
+      token: '',
+      pollTimer: null
+    }
+  };
+
+  const todayIso = () => new Date().toISOString().slice(0, 10);
+  const nowHm = () => {
+    const d = new Date();
+    return `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
+  };
+
+  if (dateInput && !dateInput.value) dateInput.value = todayIso();
+  if (timeInput && !timeInput.value) timeInput.value = nowHm();
+
+  // Navigazione 4 Step
+  const setStep = (n) => {
+    const target = Math.max(1, Math.min(4, Number(n) || 1));
+    fvState.step = target;
+    document.querySelectorAll('.fv-step-pane').forEach((pane) => {
+      const ok = Number(pane.dataset.fvPane) === target;
+      pane.style.display = ok ? 'block' : 'none';
+      pane.classList.toggle('active', ok);
+    });
+    document.querySelectorAll('#fvStepperBar .fv-step-btn').forEach((btn) => {
+      const sNum = Number(btn.dataset.fvStep);
+      btn.classList.toggle('active', sNum === target);
+      btn.classList.toggle('done', sNum < target);
+    });
+    if (target === 4) {
+      syncStep4ResidenceFromClient0();
+    }
+  };
+
+  document.querySelectorAll('[data-fv-step]').forEach((b) => {
+    b.addEventListener('click', () => setStep(b.dataset.fvStep));
+  });
+  document.querySelectorAll('[data-fv-go]').forEach((b) => {
+    b.addEventListener('click', () => setStep(b.dataset.fvGo));
+  });
+
+  // Residenza cliente 1 sincronizzata tra Step 2 e Step 4
+  const syncStep4ResidenceFromClient0 = () => {
+    const c0 = fvState.clienti[0] || {};
+    const cEl = document.getElementById('fvStep4ResComune');
+    const vEl = document.getElementById('fvStep4ResVia');
+    const nEl = document.getElementById('fvStep4ResCiv');
+    if (cEl) cEl.value = c0.resComune || '';
+    if (vEl) vEl.value = c0.resVia || '';
+    if (nEl) nEl.value = c0.resCiv || '';
+  };
+
+  const syncClient0ResidenceFromStep4 = () => {
+    if (!fvState.clienti[0]) fvState.clienti[0] = createEmptyClient();
+    const c0 = fvState.clienti[0];
+    const cEl = document.getElementById('fvStep4ResComune');
+    const vEl = document.getElementById('fvStep4ResVia');
+    const nEl = document.getElementById('fvStep4ResCiv');
+    if (cEl) c0.resComune = cEl.value;
+    if (vEl) c0.resVia = vEl.value;
+    if (nEl) c0.resCiv = nEl.value;
+    const step2Com = clientsContainer?.querySelector('[data-cli-idx="0"][data-cli-field="resComune"]');
+    const step2Via = clientsContainer?.querySelector('[data-cli-idx="0"][data-cli-field="resVia"]');
+    const step2Civ = clientsContainer?.querySelector('[data-cli-idx="0"][data-cli-field="resCiv"]');
+    if (step2Com) step2Com.value = c0.resComune;
+    if (step2Via) step2Via.value = c0.resVia;
+    if (step2Civ) step2Civ.value = c0.resCiv;
+  };
+
+  ['fvStep4ResComune', 'fvStep4ResVia', 'fvStep4ResCiv'].forEach((id) => {
+    document.getElementById(id)?.addEventListener('input', syncClient0ResidenceFromStep4);
+  });
+
+  const buildCombinedResidence = (c) => {
+    const via = String(c?.resVia || '').trim();
+    const civ = String(c?.resCiv || '').trim();
+    const com = String(c?.resComune || '').trim();
+    const addr = [via, civ ? `n. ${civ}` : ''].filter(Boolean).join(' ');
+    return [addr, com].filter(Boolean).join(', ');
+  };
+
+  // Auto CF per singolo visitatore
+  const calcolaCfCliente = async (idx, silent = true) => {
+    const c = fvState.clienti[idx];
+    if (!c) return;
+    const nome = String(c.nome || '').trim();
+    const dataN = String(c.dataNascita || '').trim();
+    const luogo = String(c.luogoNascita || '').trim().toUpperCase();
+    const sesso = c.sesso || 'M';
+    if (!nome || !dataN || !luogo) {
+      if (!silent) alert('Inserisci Cognome e Nome, Data di Nascita e Luogo di Nascita. — Immobiliare Giancani');
       return;
     }
-    const parti = nome.split(/\s+/).filter(Boolean);
-    if (parti.length < 2 && silent) return;
+    if (nome.split(/\s+/).filter(Boolean).length < 2 && silent) return;
+
     const luogoClean = luogo.replace(/\s*[\(\[][^)\]]*[\)\]]\s*/g, '').replace(/\s+/g, ' ').trim();
     const luogoAscii = luogoClean.normalize ? luogoClean.normalize('NFD').replace(/[\u0300-\u036f]/g, '') : luogoClean;
-    let bel = belfioreCache[luogoAscii] || belfioreCache[luogoClean] || (/^[A-Z]\d{3}$/.test(ocrBelfioreHint) ? ocrBelfioreHint : '');
+    let bel = belfioreCache[luogoAscii] || belfioreCache[luogoClean] || (/^[A-Z]\d{3}$/.test(c.belfioreHint || '') ? c.belfioreHint : '');
+
     if (!bel && luogoAscii.length >= 3 && !belfiorePending[luogoAscii]) {
       belfiorePending[luogoAscii] = true;
       try {
@@ -410,45 +515,33 @@ export function initFoglioVisitaWidget() {
       } catch (_) {}
       delete belfiorePending[luogoAscii];
     }
+
     if (!bel) {
       if (!silent) alert('Comune non trovato in automatico: controlla il Luogo di Nascita o inserisci il CF manualmente. — Immobiliare Giancani');
       return;
     }
-    const cfCalc = _calcolaCodiceFiscaleRapido(nome, dataNascita, sesso, bel);
-    if (cfCalc && cfInput) {
-      cfInput.value = cfCalc;
-      cfEditedManually = false;
-      cfInput.style.borderColor = '#10b981';
+
+    const cfCalc = _calcolaCodiceFiscaleRapido(nome, dataN, sesso, bel);
+    if (cfCalc) {
+      c.cf = cfCalc;
+      c.cfManual = false;
+      const cfEl = clientsContainer?.querySelector(`[data-cli-idx="${idx}"][data-cli-field="cf"]`);
+      if (cfEl) {
+        cfEl.value = cfCalc;
+        cfEl.style.borderColor = '#10b981';
+      }
     }
   };
 
-  let cfTimer = null;
-  ['fvNome', 'fvDataNascita', 'fvLuogoNascita', 'fvSesso'].forEach((idEl) => {
-    const el = document.getElementById(idEl);
-    el?.addEventListener('input', () => {
-      if (idEl === 'fvLuogoNascita') ocrBelfioreHint = '';
-      if (cfEditedManually) return;
-      clearTimeout(cfTimer);
-      cfTimer = setTimeout(() => triggerAutoCfRapido(true), 350);
-    });
-    el?.addEventListener('change', () => {
-      if (idEl === 'fvLuogoNascita') ocrBelfioreHint = '';
-      if (cfEditedManually) return;
-      triggerAutoCfRapido(true);
-    });
-  });
-  cfInput?.addEventListener('input', () => {
-    cfEditedManually = !!cfInput.value.trim();
-  });
-  document.getElementById('btnFvCalcCf')?.addEventListener('click', () => triggerAutoCfRapido(false));
-
-  const gestisciFotoDocumentoRapido = (inputEl) => {
-    const file = inputEl?.files && inputEl.files[0];
-    if (!file) return;
-    if (scanStatusEl) {
-      scanStatusEl.style.display = 'block';
-      scanStatusEl.textContent = '⏳ DarIA Scanner — Lettura OCR documento in corso...';
-      scanStatusEl.style.color = '#1d4ed8';
+  // Scan OCR Documento su Drive + Auto Compilazione
+  const scanDocumentoCliente = (idx, fileInput) => {
+    const file = fileInput?.files?.[0];
+    if (!file || !fvState.clienti[idx]) return;
+    const statusEl = clientsContainer?.querySelector(`[data-cli-ocr-status="${idx}"]`);
+    if (statusEl) {
+      statusEl.style.display = 'block';
+      statusEl.textContent = '⏳ DarIA Scanner — Lettura OCR documento in corso...';
+      statusEl.style.color = '#1d4ed8';
     }
     const reader = new FileReader();
     reader.onload = (ev) => {
@@ -467,40 +560,44 @@ export function initFoglioVisitaWidget() {
           cTmp.height = h;
           cTmp.getContext('2d').drawImage(img, 0, 0, w, h);
           const b64 = cTmp.toDataURL('image/jpeg', 0.75);
-          const res = await callGasVisitaRpc('processaFotoCartaIdentita', [b64, 'fv_quick', file.name || 'documento.jpg']);
+          const res = await callGasVisitaRpc('processaFotoCartaIdentita', [b64, `cli_${idx + 1}`, file.name || 'documento.jpg']);
+          const c = fvState.clienti[idx];
           if (res && res.successo && res.ocrSuccesso) {
-            if (res.nome && document.getElementById('fvNome')) document.getElementById('fvNome').value = res.nome;
-            if (res.dataNascita && document.getElementById('fvDataNascita')) document.getElementById('fvDataNascita').value = res.dataNascita;
-            if (res.luogoNascita && document.getElementById('fvLuogoNascita')) document.getElementById('fvLuogoNascita').value = res.luogoNascita;
-            if (res.sesso && document.getElementById('fvSesso')) document.getElementById('fvSesso').value = res.sesso;
-            ocrBelfioreHint = String(res.belfiore || '').toUpperCase().trim();
+            if (res.nome) c.nome = res.nome;
+            if (res.dataNascita) c.dataNascita = res.dataNascita;
+            if (res.luogoNascita) c.luogoNascita = res.luogoNascita;
+            if (res.sesso) c.sesso = res.sesso;
+            c.belfioreHint = String(res.belfiore || '').toUpperCase().trim();
             if (res.residenza) {
-              const splitRes = _suddividiResidenzaTesto(res.residenza);
-              if (document.getElementById('fvResidenzaVia')) document.getElementById('fvResidenzaVia').value = splitRes.via;
-              if (document.getElementById('fvResidenzaNum')) document.getElementById('fvResidenzaNum').value = splitRes.num;
-              if (document.getElementById('fvResidenzaLuogo') && splitRes.luogo) document.getElementById('fvResidenzaLuogo').value = splitRes.luogo;
+              const sp = _suddividiResidenzaTesto(res.residenza);
+              c.resVia = sp.via;
+              c.resCiv = sp.num;
+              if (sp.luogo) c.resComune = sp.luogo;
             }
-            cfEditedManually = false;
             const cfPulito = String(res.cf || '').toUpperCase().replace(/[^A-Z0-9]/g, '');
-            if (cfPulito.length === 16 && cfInput) {
-              cfInput.value = cfPulito;
-              cfInput.style.borderColor = '#10b981';
-            } else {
-              if (cfInput) cfInput.value = '';
-              await triggerAutoCfRapido(true);
+            if (cfPulito.length === 16) {
+              c.cf = cfPulito;
+              c.cfManual = false;
             }
-            if (scanStatusEl) {
-              scanStatusEl.textContent = '✅ Documento archiviato su Drive e campi compilati! Controlla il CF.';
-              scanStatusEl.style.color = '#059669';
+            renderClients();
+            if (!c.cf || c.cf.length !== 16) {
+              await calcolaCfCliente(idx, true);
             }
-          } else if (scanStatusEl) {
-            scanStatusEl.textContent = '⚠️ Documento salvato su Drive: completa manualmente eventuali campi mancanti.';
-            scanStatusEl.style.color = '#b45309';
+            if (idx === 0) syncStep4ResidenceFromClient0();
+            const postSt = clientsContainer?.querySelector(`[data-cli-ocr-status="${idx}"]`);
+            if (postSt) {
+              postSt.style.display = 'block';
+              postSt.textContent = '✅ Documento archiviato su Drive e campi compilati! Controlla il Codice Fiscale.';
+              postSt.style.color = '#059669';
+            }
+          } else if (statusEl) {
+            statusEl.textContent = '⚠️ Foto salvata su Drive: completa manualmente eventuali campi mancanti.';
+            statusEl.style.color = '#b45309';
           }
-        } catch (errOcr) {
-          if (scanStatusEl) {
-            scanStatusEl.textContent = '❌ Errore lettura documento: ' + errOcr.message;
-            scanStatusEl.style.color = '#dc2626';
+        } catch (err) {
+          if (statusEl) {
+            statusEl.textContent = '❌ Errore lettura documento: ' + (err?.message || err);
+            statusEl.style.color = '#dc2626';
           }
         }
       };
@@ -508,38 +605,464 @@ export function initFoglioVisitaWidget() {
     };
     reader.readAsDataURL(file);
   };
-  document.getElementById('fvDocCamera')?.addEventListener('change', (e) => gestisciFotoDocumentoRapido(e.target));
-  document.getElementById('fvDocGallery')?.addEventListener('change', (e) => gestisciFotoDocumentoRapido(e.target));
 
-  if (dateInput && !dateInput.value) {
-    dateInput.value = new Date().toISOString().slice(0, 10);
-  }
-  if (timeInput && !timeInput.value) {
-    const now = new Date();
-    timeInput.value = `${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`;
-  }
+  // Render Cards Visitatori (Step 2)
+  const renderClients = () => {
+    if (!clientsContainer) return;
+    clientsContainer.innerHTML = fvState.clienti.map((c, idx) => `
+      <div class="fv-client-card" data-client-card="${idx}">
+        <div class="fv-client-card-head">
+          <strong style="font-size:13.5px;color:#0f172a;">👤 Visitatore ${idx + 1}${idx === 0 ? ' (Firmatario Principale)' : ''}</strong>
+          ${idx > 0 ? `<button type="button" class="btn btn-danger btn-sm" style="width:auto;" data-cli-remove="${idx}">🗑️ Rimuovi</button>` : ''}
+        </div>
 
-  let hasSigned = false;
-  if (canvas) {
-    const ctx = canvas.getContext('2d');
-    ctx.strokeStyle = '#0f172a';
-    ctx.lineWidth = 2.4;
-    ctx.lineCap = 'round';
-    let drawing = false;
+        <div class="fv-ocr-row">
+          <label class="fv-ocr-label">
+            📷 Foto Documento (OCR)
+            <input type="file" accept="image/*" capture="environment" data-cli-ocr="cam" data-cli-idx="${idx}">
+          </label>
+          <label class="fv-ocr-label" style="background:#fef3c7;border-color:#f59e0b;color:#92400e;">
+            🖼️ Galleria Documento
+            <input type="file" accept="image/*" data-cli-ocr="gal" data-cli-idx="${idx}">
+          </label>
+        </div>
+        <div data-cli-ocr-status="${idx}" style="display:none;font-size:11.5px;font-weight:700;margin-bottom:8px;"></div>
 
-    const getPos = (e) => {
-      const rect = canvas.getBoundingClientRect();
-      const pt = e.touches ? e.touches[0] : e;
-      return {
-        x: ((pt.clientX - rect.left) * canvas.width) / rect.width,
-        y: ((pt.clientY - rect.top) * canvas.height) / rect.height
+        <div style="margin-bottom:8px;">
+          <input type="text" placeholder="🔍 Cerca visitatore già registrato in Storico / Rubrica..." data-cli-search="${idx}" style="font-size:12px;">
+          <div class="fv-client-suggest" data-cli-suggest="${idx}" style="display:none;"></div>
+        </div>
+
+        <div class="grid-2">
+          <div>
+            <label>Cognome e Nome *</label>
+            <input type="text" data-cli-idx="${idx}" data-cli-field="nome" value="${escapeHtml(c.nome)}" placeholder="Es. Rossi Mario">
+          </div>
+          <div>
+            <label>Telefono WhatsApp / SMS ${idx === 0 ? '*' : ''}</label>
+            <input type="tel" data-cli-idx="${idx}" data-cli-field="telefono" value="${escapeHtml(c.telefono)}" placeholder="+39 320 000 0000">
+          </div>
+          <div>
+            <label>Data di Nascita (GG/MM/AAAA)</label>
+            <input type="text" data-cli-idx="${idx}" data-cli-field="dataNascita" value="${escapeHtml(c.dataNascita)}" placeholder="15/05/1980">
+          </div>
+          <div>
+            <label>Luogo di Nascita (Comune)</label>
+            <input type="text" data-cli-idx="${idx}" data-cli-field="luogoNascita" value="${escapeHtml(c.luogoNascita)}" placeholder="Agrigento">
+          </div>
+          <div>
+            <label>Sesso</label>
+            <select data-cli-idx="${idx}" data-cli-field="sesso">
+              <option value="M" ${c.sesso !== 'F' ? 'selected' : ''}>M (Uomo)</option>
+              <option value="F" ${c.sesso === 'F' ? 'selected' : ''}>F (Donna)</option>
+            </select>
+          </div>
+          <div>
+            <label>Codice Fiscale</label>
+            <div style="display:flex;gap:6px;">
+              <input type="text" maxlength="16" style="text-transform:uppercase;flex:1;" data-cli-idx="${idx}" data-cli-field="cf" value="${escapeHtml(c.cf)}" placeholder="RSSMRA80E15A089K">
+              <button type="button" class="btn btn-outline btn-sm" style="width:auto;" data-cli-calccf="${idx}">🔄 CF</button>
+            </div>
+          </div>
+          <div>
+            <label>Residenza — Comune / Città</label>
+            <input type="text" data-cli-idx="${idx}" data-cli-field="resComune" value="${escapeHtml(c.resComune)}" placeholder="Favara (AG)">
+          </div>
+          <div>
+            <label>Residenza — Via / Piazza</label>
+            <input type="text" data-cli-idx="${idx}" data-cli-field="resVia" value="${escapeHtml(c.resVia)}" placeholder="Corso Vittorio Veneto">
+          </div>
+          <div>
+            <label>Residenza — N° Civico</label>
+            <input type="text" data-cli-idx="${idx}" data-cli-field="resCiv" value="${escapeHtml(c.resCiv)}" placeholder="151">
+          </div>
+          <div>
+            <label>Email (opzionale)</label>
+            <input type="email" data-cli-idx="${idx}" data-cli-field="email" value="${escapeHtml(c.email)}" placeholder="cliente@email.it">
+          </div>
+        </div>
+      </div>
+    `).join('');
+
+    let cfDebouncers = {};
+    clientsContainer.querySelectorAll('[data-cli-field]').forEach((el) => {
+      const idx = Number(el.dataset.cliIdx);
+      const field = el.dataset.cliField;
+      const onChangeHandler = () => {
+        const cli = fvState.clienti[idx];
+        if (!cli) return;
+        cli[field] = field === 'cf' ? el.value.toUpperCase() : el.value;
+        if (field === 'cf') cli.cfManual = !!el.value.trim();
+        if (field === 'luogoNascita') cli.belfioreHint = '';
+        if (idx === 0 && (field === 'resComune' || field === 'resVia' || field === 'resCiv')) {
+          syncStep4ResidenceFromClient0();
+        }
+        if (!cli.cfManual && (field === 'nome' || field === 'dataNascita' || field === 'luogoNascita' || field === 'sesso')) {
+          clearTimeout(cfDebouncers[idx]);
+          cfDebouncers[idx] = setTimeout(() => calcolaCfCliente(idx, true), 380);
+        }
       };
+      el.addEventListener('input', onChangeHandler);
+      el.addEventListener('change', onChangeHandler);
+    });
+
+    clientsContainer.querySelectorAll('[data-cli-calccf]').forEach((btn) => {
+      btn.addEventListener('click', () => calcolaCfCliente(Number(btn.dataset.cliCalccf), false));
+    });
+
+    clientsContainer.querySelectorAll('[data-cli-remove]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const idx = Number(btn.dataset.cliRemove);
+        if (fvState.clienti.length > 1) {
+          fvState.clienti.splice(idx, 1);
+          renderClients();
+        }
+      });
+    });
+
+    clientsContainer.querySelectorAll('[data-cli-ocr]').forEach((inp) => {
+      inp.addEventListener('change', (e) => scanDocumentoCliente(Number(inp.dataset.cliIdx), e.target));
+    });
+
+    let searchDebouncers = {};
+    clientsContainer.querySelectorAll('[data-cli-search]').forEach((inp) => {
+      const idx = Number(inp.dataset.cliSearch);
+      const box = clientsContainer.querySelector(`[data-cli-suggest="${idx}"]`);
+      const renderSuggest = (matches) => {
+        if (!box) return;
+        if (!matches.length) {
+          box.style.display = 'none';
+          box.innerHTML = '';
+          return;
+        }
+        box.style.display = 'block';
+        box.innerHTML = matches.slice(0, 8).map((m, mi) => `
+          <div class="fv-client-suggest-item" data-sug-idx="${mi}">
+            <strong>${escapeHtml(m.nome || '')}</strong>
+            ${m.telefono ? ` • 📞 ${escapeHtml(m.telefono)}` : ''}
+            ${m.cf ? ` • ${escapeHtml(m.cf)}` : ''}
+            ${m.residenza ? `<br><small class="muted">📍 ${escapeHtml(m.residenza)}</small>` : ''}
+          </div>
+        `).join('');
+        box.querySelectorAll('.fv-client-suggest-item').forEach((row) => {
+          row.addEventListener('click', () => {
+            const pick = matches[Number(row.dataset.sugIdx)];
+            if (!pick) return;
+            const c = fvState.clienti[idx];
+            c.nome = pick.nome || '';
+            c.telefono = pick.telefono || c.telefono || '';
+            c.dataNascita = pick.dataNascita || c.dataNascita || '';
+            c.luogoNascita = pick.luogoNascita || c.luogoNascita || '';
+            c.sesso = pick.sesso || c.sesso || 'M';
+            c.cf = pick.cf || c.cf || '';
+            c.cfManual = !!c.cf;
+            if (pick.residenza) {
+              const sp = _suddividiResidenzaTesto(pick.residenza);
+              c.resVia = sp.via;
+              c.resCiv = sp.num;
+              c.resComune = sp.luogo || c.resComune;
+            }
+            box.style.display = 'none';
+            renderClients();
+            if (idx === 0) syncStep4ResidenceFromClient0();
+          });
+        });
+      };
+
+      inp.addEventListener('input', () => {
+        const q = inp.value.trim().toLowerCase();
+        if (q.length < 2) {
+          renderSuggest([]);
+          return;
+        }
+        const localMatches = fvState.storicoClienti.filter((cl) =>
+          `${cl.nome} ${cl.telefono} ${cl.cf} ${cl.residenza}`.toLowerCase().includes(q)
+        );
+        renderSuggest(localMatches);
+        clearTimeout(searchDebouncers[idx]);
+        searchDebouncers[idx] = setTimeout(async () => {
+          try {
+            const remote = await callGasVisitaRpc('cercaClienteNelRegistroVisites', [inp.value.trim()]);
+            if (Array.isArray(remote) && remote.length) {
+              const merged = [...remote, ...localMatches];
+              const seen = new Set();
+              const dedup = merged.filter((it) => {
+                const key = `${it.nome || ''}_${it.cf || ''}_${it.telefono || ''}`.toUpperCase();
+                if (seen.has(key)) return false;
+                seen.add(key);
+                return true;
+              });
+              renderSuggest(dedup);
+            }
+          } catch (_) {}
+        }, 350);
+      });
+    });
+  };
+
+  document.getElementById('btnFvAddClient')?.addEventListener('click', () => {
+    if (fvState.clienti.length >= 4) {
+      alert('Puoi aggiungere fino a 4 visitatori per ogni Foglio Visita. — Immobiliare Giancani');
+      return;
+    }
+    fvState.clienti.push(createEmptyClient());
+    renderClients();
+  });
+
+  // Render Immobili Selezionati (Step 3)
+  const renderSelectedImmobili = () => {
+    if (selectedImmCountEl) selectedImmCountEl.textContent = String(fvState.immobiliSelezionati.length);
+    if (!selectedImmContainer) return;
+    if (!fvState.immobiliSelezionati.length) {
+      selectedImmContainer.innerHTML = '<div class="muted-empty">Seleziona almeno 1 immobile dalla Galleria/Rubrica sotto oppure aggiungilo manualmente.</div>';
+      return;
+    }
+    selectedImmContainer.innerHTML = fvState.immobiliSelezionati.map((m, idx) => `
+      <div class="fv-selected-imm-item">
+        <div style="flex:1;min-width:0;">
+          <strong>${idx + 1}. ${escapeHtml(normalizzaMetriQuadri(m.tipo || 'Immobile'))}</strong>
+          <div class="muted" style="font-size:11px;">
+            📍 ${escapeHtml(m.citta || 'Favara')}${m.via ? ` • ${escapeHtml(normalizzaMetriQuadri(m.via))}` : ''}
+            ${m.prezzo ? ` • 💰 ${escapeHtml(m.prezzo)}` : ''}
+            ${m.incarico ? ` • 🔑 ${escapeHtml(m.incarico)}` : ''}
+          </div>
+        </div>
+        <button type="button" class="btn btn-danger btn-sm" style="width:auto;" data-sel-imm-del="${idx}">✕</button>
+      </div>
+    `).join('');
+    selectedImmContainer.querySelectorAll('[data-sel-imm-del]').forEach((b) => {
+      b.addEventListener('click', () => {
+        fvState.immobiliSelezionati.splice(Number(b.dataset.selImmDel), 1);
+        renderSelectedImmobili();
+      });
+    });
+  };
+
+  const addImmobileToVisit = (imm) => {
+    if (fvState.immobiliSelezionati.length >= 12) {
+      alert('Puoi inserire al massimo 12 immobili in un unico Foglio Visita. — Immobiliare Giancani');
+      return;
+    }
+    fvState.immobiliSelezionati.push({
+      tipo: normalizzaMetriQuadri(imm.tipo || 'Immobile'),
+      citta: String(imm.citta || 'Favara').trim(),
+      via: normalizzaMetriQuadri(imm.via || imm.tipo || ''),
+      prezzo: String(imm.prezzo || 'Trattativa Riservata').trim(),
+      incarico: String(imm.incarico || '').trim(),
+      descrizione: normalizzaMetriQuadri(imm.descrizione || imm.via || imm.tipo || '')
+    });
+    renderSelectedImmobili();
+  };
+
+  document.getElementById('btnFvClearSelectedImm')?.addEventListener('click', () => {
+    fvState.immobiliSelezionati = [];
+    renderSelectedImmobili();
+  });
+
+  // Render Rubrica & Galleria Live (Step 3)
+  const renderRubricaImmobili = () => {
+    if (!rubricaContainer) return;
+    const q = (rubricaSearchInput?.value || '').trim().toLowerCase();
+    let list = fvState.rubricaImmobili.slice();
+    if (fvState.rubricaFilter === 'galleria') {
+      list = list.filter((im) => Number(im.fotoCount || 0) > 0 || im.fonte === 'GALLERIA_SHEET' || im.fonte === 'XML & SHEET');
+    }
+    if (q) {
+      list = list.filter((im) =>
+        `${im.tipo} ${im.citta} ${im.via} ${im.prezzo} ${im.incarico} ${im.descrizione}`.toLowerCase().includes(q)
+      );
+    }
+    if (!list.length) {
+      rubricaContainer.innerHTML = '<div class="muted-empty">Nessun immobile trovato in Galleria/Rubrica con questo filtro.</div>';
+      return;
+    }
+    rubricaContainer.innerHTML = list.slice(0, 60).map((im, idx) => `
+      <div class="fv-rubrica-card" data-rub-idx="${idx}">
+        <div style="flex:1;min-width:0;">
+          <div style="font-size:12.5px;font-weight:800;color:#0f172a;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">
+            ${im.fotoCount > 0 ? '📸 ' : '🏠 '}${escapeHtml(normalizzaMetriQuadri(im.tipo || im.via))}
+          </div>
+          <div class="muted" style="font-size:11px;">
+            📍 ${escapeHtml(im.citta || 'Favara')} • 💰 ${escapeHtml(im.prezzo || 'Trattativa')}
+            ${im.fotoCount > 0 ? ` • 🖼️ ${im.fotoCount} foto` : ''}
+            ${im.fonte ? ` • ${escapeHtml(im.fonte)}` : ''}
+          </div>
+        </div>
+        <span class="btn btn-cyan btn-sm" style="width:auto;pointer-events:none;">➕ Aggiungi</span>
+      </div>
+    `).join('');
+    rubricaContainer.querySelectorAll('.fv-rubrica-card').forEach((card) => {
+      card.addEventListener('click', () => {
+        const picked = list[Number(card.dataset.rubIdx)];
+        if (picked) addImmobileToVisit(picked);
+      });
+    });
+  };
+
+  rubricaSearchInput?.addEventListener('input', renderRubricaImmobili);
+  document.querySelectorAll('[data-fv-imm-filter]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      fvState.rubricaFilter = btn.dataset.fvImmFilter || 'tutti';
+      document.querySelectorAll('[data-fv-imm-filter]').forEach((b) => b.classList.toggle('active', b === btn));
+      renderRubricaImmobili();
+    });
+  });
+
+  // Form Guidato Inserimento Manuale + Box Auto check
+  const manTipoEl = document.getElementById('fvManTipo');
+  const manBoxWrap = document.getElementById('fvManBoxWrap');
+  const manHasBoxEl = document.getElementById('fvManHasBox');
+  const toggleBoxVisibility = () => {
+    if (manBoxWrap) manBoxWrap.style.display = manTipoEl?.value === 'Appartamento' ? 'flex' : 'none';
+  };
+  manTipoEl?.addEventListener('change', toggleBoxVisibility);
+  toggleBoxVisibility();
+
+  document.getElementById('btnFvAddManualImm')?.addEventListener('click', () => {
+    const tipoBase = manTipoEl?.value || 'Appartamento';
+    const hasBox = tipoBase === 'Appartamento' && !!manHasBoxEl?.checked;
+    const mqRaw = normalizzaMetriQuadri(document.getElementById('fvManMq')?.value.trim() || '');
+    const citta = document.getElementById('fvManCitta')?.value.trim() || 'Favara';
+    const via = normalizzaMetriQuadri(document.getElementById('fvManVia')?.value.trim() || '');
+    const prezzo = document.getElementById('fvManPrezzo')?.value.trim() || 'Trattativa Riservata';
+    const incarico = document.getElementById('fvManIncarico')?.value.trim() || 'VISITA DIRETTA';
+
+    const tipoDesc = [tipoBase + (hasBox ? ' con Box Auto' : ''), mqRaw].filter(Boolean).join(' • ');
+    addImmobileToVisit({
+      tipo: tipoDesc,
+      citta,
+      via: via || tipoDesc,
+      prezzo,
+      incarico
+    });
+    if (document.getElementById('fvManMq')) document.getElementById('fvManMq').value = '';
+    if (document.getElementById('fvManVia')) document.getElementById('fvManVia').value = '';
+    if (document.getElementById('fvManPrezzo')) document.getElementById('fvManPrezzo').value = '';
+    if (document.getElementById('fvManIncarico')) document.getElementById('fvManIncarico').value = '';
+    if (manHasBoxEl) manHasBoxEl.checked = false;
+  });
+
+  // GPS Rilevamento
+  const detectGpsNow = () => {
+    if (!navigator.geolocation) {
+      if (gpsStatusEl) gpsStatusEl.textContent = 'GPS non supportato su questo dispositivo.';
+      return Promise.resolve('');
+    }
+    if (gpsStatusEl) gpsStatusEl.textContent = '📡 Rilevamento coordinate GPS in corso...';
+    return new Promise((resolve) => {
+      navigator.geolocation.getCurrentPosition(
+        (pos) => {
+          const coord = `${pos.coords.latitude.toFixed(5)}, ${pos.coords.longitude.toFixed(5)}`;
+          fvState.gpsCoordinata = coord;
+          if (gpsStatusEl) gpsStatusEl.textContent = `✅ GPS Acquisito: ${coord}`;
+          resolve(coord);
+        },
+        () => {
+          if (gpsStatusEl) gpsStatusEl.textContent = '⚠️ GPS non disponibile (controlla permessi posizione).';
+          resolve(fvState.gpsCoordinata || '');
+        },
+        { enableHighAccuracy: true, timeout: 4500 }
+      );
+    });
+  };
+  document.getElementById('btnFvDetectGps')?.addEventListener('click', () => detectGpsNow());
+
+  // Caricamento Parallelo Rubrica Galleria + Storico Clienti
+  const loadInitialData = async () => {
+    if (syncBadge) syncBadge.textContent = '⏳ Aggiornamento immobili Galleria/Rubrica & storico clienti...';
+    const seen = new Set();
+    const collectedImm = [];
+    const pushUniqueImm = (obj) => {
+      if (!obj) return;
+      const tipo = normalizzaMetriQuadri(String(obj.tipo || obj.via || '').trim());
+      const via = normalizzaMetriQuadri(String(obj.via || obj.tipo || '').trim());
+      if (!tipo && !via) return;
+      const key = `${tipo}_${via}_${obj.citta || ''}`.toLowerCase().replace(/[^a-z0-9]/g, '');
+      if (!key || seen.has(key)) return;
+      seen.add(key);
+      collectedImm.push({
+        tipo: tipo || via,
+        citta: String(obj.citta || 'Favara').trim(),
+        via: via || tipo,
+        prezzo: String(obj.prezzo || 'Trattativa Riservata').trim(),
+        incarico: String(obj.incarico || '').trim(),
+        fotoCount: Number(obj.fotoCount || 0),
+        fonte: obj.fonte || 'RUBRICA',
+        descrizione: normalizzaMetriQuadri(obj.descrizione || via || tipo)
+      });
     };
 
+    try {
+      const [resInit, resXml] = await Promise.all([
+        callGasVisitaRpc('ottieniDatiInizialiVisita', []).catch(() => null),
+        fetch(`${GAS_MASTER_XML_URL}?action=get_stato_immobili_xml&ts=${Date.now()}`).then((r) => r.json()).catch(() => null)
+      ]);
+
+      if (resXml && Array.isArray(resXml.immobili)) {
+        resXml.immobili.forEach((im) => {
+          const tn = String(im.tabName || '');
+          if (!tn || tn === 'REPORT_48H_BOT' || tn.startsWith('Test_')) return;
+          const clean = normalizzaMetriQuadri(im.cleanName || tn.replace(/_/g, ' ').trim());
+          const mqTxt = im.metriQuadri ? ` • ${normalizzaMetriQuadri(im.metriQuadri)}` : '';
+          pushUniqueImm({
+            tipo: clean + mqTxt,
+            citta: im.zona || 'Favara',
+            via: clean,
+            prezzo: im.prezzo || 'Trattativa Riservata',
+            incarico: `${im.xmlOk ? 'ONLINE XML' : 'GALLERIA'}${im.numeroFoto ? ` • ${im.numeroFoto} foto` : ''}`,
+            fotoCount: Number(im.numeroFoto || 0),
+            fonte: im.numeroFoto > 0 ? 'GALLERIA_SHEET' : (im.xmlOk ? 'XML & SHEET' : 'RUBRICA SHEET'),
+            descrizione: clean + mqTxt
+          });
+        });
+      }
+
+      if (resInit && Array.isArray(resInit.immobili)) {
+        resInit.immobili.forEach((im) => pushUniqueImm(im));
+      }
+      if (resInit && Array.isArray(resInit.clienti)) {
+        fvState.storicoClienti = resInit.clienti;
+      }
+
+      fvState.rubricaImmobili = collectedImm;
+      renderRubricaImmobili();
+      if (syncBadge) {
+        const fotoCount = collectedImm.filter((x) => Number(x.fotoCount || 0) > 0).length;
+        syncBadge.textContent = `✅ Pronti ${collectedImm.length} immobili (${fotoCount} in Galleria con foto) • ${fvState.storicoClienti.length} clienti in storico — Immobiliare Giancani`;
+        syncBadge.style.background = '#ecfdf5';
+        syncBadge.style.color = '#065f46';
+        syncBadge.style.borderColor = '#a7f3d0';
+      }
+    } catch (err) {
+      if (syncBadge) {
+        syncBadge.textContent = '⚠️ Modalità offline: puoi inserire comunque immobili manualmente o da bozze.';
+        syncBadge.style.background = '#fffbeb';
+        syncBadge.style.color = '#92400e';
+      }
+    }
+  };
+  document.getElementById('btnFvNativeRefreshData')?.addEventListener('click', loadInitialData);
+
+  // Touch Signature Pads (Inline + Full Modal)
+  const attachCanvasDrawer = (cnv, onDrawStart) => {
+    if (!cnv) return;
+    const ctx = cnv.getContext('2d');
+    ctx.strokeStyle = '#0f172a';
+    ctx.lineWidth = 2.6;
+    ctx.lineCap = 'round';
+    let drawing = false;
+    const getPos = (e) => {
+      const rect = cnv.getBoundingClientRect();
+      const pt = e.touches ? e.touches[0] : e;
+      return {
+        x: ((pt.clientX - rect.left) * cnv.width) / rect.width,
+        y: ((pt.clientY - rect.top) * cnv.height) / rect.height
+      };
+    };
     const start = (e) => {
       e.preventDefault();
       drawing = true;
-      hasSigned = true;
+      onDrawStart?.();
       const p = getPos(e);
       ctx.beginPath();
       ctx.moveTo(p.x, p.y);
@@ -551,238 +1074,462 @@ export function initFoglioVisitaWidget() {
       ctx.lineTo(p.x, p.y);
       ctx.stroke();
     };
-    const stop = () => {
-      drawing = false;
-    };
-
-    canvas.addEventListener('mousedown', start);
-    canvas.addEventListener('mousemove', move);
+    const stop = () => { drawing = false; };
+    cnv.addEventListener('mousedown', start);
+    cnv.addEventListener('mousemove', move);
     window.addEventListener('mouseup', stop);
-    canvas.addEventListener('touchstart', start, { passive: false });
-    canvas.addEventListener('touchmove', move, { passive: false });
-    canvas.addEventListener('touchend', stop);
-
-    btnClear?.addEventListener('click', () => {
-      ctx.clearRect(0, 0, canvas.width, canvas.height);
-      hasSigned = false;
-    });
-  }
-
-  let fvOtpState = {
-    verified: false,
-    sentAt: '',
-    verifiedAt: '',
-    channel: '',
-    token: '',
-    pollTimer: null
+    cnv.addEventListener('touchstart', start, { passive: false });
+    cnv.addEventListener('touchmove', move, { passive: false });
+    cnv.addEventListener('touchend', stop);
   };
 
-  const otpStatusEl = document.getElementById('fvOtpStatus');
-  const setFvOtpUi = (msg, color = '#b45309') => {
+  attachCanvasDrawer(canvas, () => {
+    fvState.hasSigned = true;
+    fvState.cachedRemoteSign = '';
+    if (signBadgeInfo) signBadgeInfo.textContent = '✍️ Firma acquisita sullo schermo del dispositivo.';
+  });
+
+  let modalHasDrawn = false;
+  attachCanvasDrawer(modalCanvas, () => { modalHasDrawn = true; });
+
+  document.getElementById('btnFvClearSign')?.addEventListener('click', () => {
+    if (canvas) canvas.getContext('2d').clearRect(0, 0, canvas.width, canvas.height);
+    fvState.hasSigned = false;
+    fvState.cachedRemoteSign = '';
+    if (signBadgeInfo) signBadgeInfo.textContent = 'Firma qui sopra oppure fai firmare il cliente direttamente nel link OTP WhatsApp.';
+  });
+
+  document.getElementById('btnFvOpenSignModal')?.addEventListener('click', () => {
+    if (modalCanvas) modalCanvas.getContext('2d').clearRect(0, 0, modalCanvas.width, modalCanvas.height);
+    modalHasDrawn = false;
+    modalSignWrap?.classList.remove('hidden');
+  });
+  document.getElementById('btnFvSignModalClose')?.addEventListener('click', () => modalSignWrap?.classList.add('hidden'));
+  document.getElementById('btnFvSignModalClear')?.addEventListener('click', () => {
+    if (modalCanvas) modalCanvas.getContext('2d').clearRect(0, 0, modalCanvas.width, modalCanvas.height);
+    modalHasDrawn = false;
+  });
+  document.getElementById('btnFvSignModalSave')?.addEventListener('click', () => {
+    if (modalHasDrawn && canvas && modalCanvas) {
+      const ctxMain = canvas.getContext('2d');
+      ctxMain.clearRect(0, 0, canvas.width, canvas.height);
+      ctxMain.drawImage(modalCanvas, 0, 0, canvas.width, canvas.height);
+      fvState.hasSigned = true;
+      fvState.cachedRemoteSign = '';
+      if (signBadgeInfo) signBadgeInfo.textContent = '✅ Firma ad alta definizione confermata!';
+    }
+    modalSignWrap?.classList.add('hidden');
+  });
+
+  // OTP Multi-Canale + Firma Remota
+  const setOtpUi = (msg, color = '#b45309') => {
     if (otpStatusEl) {
       otpStatusEl.textContent = msg;
       otpStatusEl.style.color = color;
     }
   };
-  const stopFvPolling = () => {
-    if (fvOtpState.pollTimer) {
-      clearInterval(fvOtpState.pollTimer);
-      fvOtpState.pollTimer = null;
+  const stopOtpPolling = () => {
+    if (fvState.otp.pollTimer) {
+      clearInterval(fvState.otp.pollTimer);
+      fvState.otp.pollTimer = null;
     }
   };
-  const resetFvOtpState = () => {
-    stopFvPolling();
-    fvOtpState = { verified: false, sentAt: '', verifiedAt: '', channel: '', token: '', pollTimer: null };
-    setFvOtpUi('⏳ In attesa di invio OTP al cliente', '#b45309');
+  const resetOtpState = () => {
+    stopOtpPolling();
+    fvState.otp = { verified: false, sentAt: '', verifiedAt: '', channel: '', token: '', pollTimer: null };
+    setOtpUi('⏳ In attesa di invio OTP al Visitatore 1', '#b45309');
   };
+  const applyOtpVerified = (res) => {
+    stopOtpPolling();
+    fvState.otp.verified = true;
+    fvState.otp.sentAt = res.sentAt || fvState.otp.sentAt || '';
+    fvState.otp.verifiedAt = res.verifiedAt || '';
+    fvState.otp.channel = res.canale || fvState.otp.channel || 'OTP';
+    fvState.otp.token = res.token || fvState.otp.token || '';
 
-  const applyFvVerified = (sentAt, verifiedAt, canale, token) => {
-    stopFvPolling();
-    fvOtpState.verified = true;
-    fvOtpState.sentAt = sentAt || fvOtpState.sentAt || '';
-    fvOtpState.verifiedAt = verifiedAt || '';
-    fvOtpState.channel = canale || fvOtpState.channel || 'OTP';
-    fvOtpState.token = token || fvOtpState.token || '';
-    setFvOtpUi(
-      `✅ OTP VERIFICATO (${fvOtpState.channel}) • Invio: ${fvOtpState.sentAt || '-'} • Conf: ${fvOtpState.verifiedAt || '-'}`,
+    if (res.signature && String(res.signature).startsWith('data:image')) {
+      fvState.cachedRemoteSign = res.signature;
+      fvState.hasSigned = true;
+      if (canvas) {
+        const imgSig = new Image();
+        imgSig.onload = () => {
+          const ctx = canvas.getContext('2d');
+          ctx.clearRect(0, 0, canvas.width, canvas.height);
+          ctx.drawImage(imgSig, 0, 0, canvas.width, canvas.height);
+        };
+        imgSig.src = res.signature;
+      }
+      if (signBadgeInfo) signBadgeInfo.textContent = '✅ Firma digitale + clausole ricevute dal telefono del cliente!';
+    }
+
+    setOtpUi(
+      `✅ OTP VERIFICATO (${fvState.otp.channel}) • ${fvState.otp.verifiedAt || 'OK'}${fvState.cachedRemoteSign ? ' + Firma OK' : ''}`,
       '#059669'
     );
   };
 
-  const checkFvRemoteOtpStatus = async (silent = false) => {
-    const tel = document.getElementById('fvTelefono')?.value.trim();
-    if (!tel && !fvOtpState.token) {
-      if (!silent) alert('Inserisci prima il numero di telefono del cliente. — Immobiliare Giancani');
+  const checkRemoteOtp = async (silent = false) => {
+    const c0 = fvState.clienti[0] || {};
+    const tel = String(c0.telefono || '').trim();
+    if (!tel && !fvState.otp.token) {
+      if (!silent) alert('Inserisci il telefono del Visitatore 1 nello Step 2. — Immobiliare Giancani');
       return;
     }
     try {
-      const res = await callGasVisitaRpc('controllaStatoOtpVisita', [tel || '', fvOtpState.token || '']);
+      const res = await callGasVisitaRpc('controllaStatoOtpVisita', [tel, fvState.otp.token || '']);
       if (res && res.verified) {
-        applyFvVerified(res.sentAt, res.verifiedAt, res.canale, res.token);
+        applyOtpVerified(res);
       } else if (!silent) {
-        setFvOtpUi('⏳ Link inviato: in attesa che il cliente confermi sul suo telefono...', '#b45309');
+        setOtpUi('⏳ Link inviato: in attesa che il cliente accetti clausole, OTP e firmi...', '#b45309');
       }
     } catch (err) {
-      if (!silent) setFvOtpUi('⚠️ Controllo stato non riuscito: ' + err.message, '#dc2626');
+      if (!silent) setOtpUi('⚠️ Controllo OTP non riuscito: ' + (err?.message || err), '#dc2626');
     }
   };
 
-  const startFvPolling = () => {
-    stopFvPolling();
+  const startOtpPolling = () => {
+    stopOtpPolling();
     let tries = 0;
-    fvOtpState.pollTimer = setInterval(() => {
+    fvState.otp.pollTimer = setInterval(() => {
       tries++;
-      if (tries > 45 || fvOtpState.verified) {
-        stopFvPolling();
+      if (tries > 45 || fvState.otp.verified) {
+        stopOtpPolling();
         return;
       }
-      checkFvRemoteOtpStatus(true);
+      checkRemoteOtp(true);
     }, 4000);
   };
 
-  const sendFvOtpChannel = async (canale) => {
-    const nome = document.getElementById('fvNome')?.value.trim() || 'Cliente';
-    const telefono = document.getElementById('fvTelefono')?.value.trim();
-    const email = document.getElementById('fvEmail')?.value.trim() || '';
+  const sendOtpChannel = async (canale) => {
+    syncClient0ResidenceFromStep4();
+    const c0 = fvState.clienti[0] || {};
+    const telefono = String(c0.telefono || '').trim();
+    const nome = String(c0.nome || 'Cliente').trim();
+    const email = String(c0.email || '').trim();
     if (!telefono) {
-      alert('Inserisci il numero di telefono del cliente prima di inviare l’OTP. — Immobiliare Giancani');
+      alert('Inserisci il numero di telefono del Visitatore 1 nello Step 2 prima di inviare OTP. — Immobiliare Giancani');
+      setStep(2);
       return;
     }
     if (canale === 'EMAIL' && (!email || !email.includes('@'))) {
-      alert('Inserisci un indirizzo Email valido del cliente per inviare l’OTP via Email. — Immobiliare Giancani');
+      alert('Inserisci un indirizzo Email valido del Visitatore 1 nello Step 2. — Immobiliare Giancani');
+      setStep(2);
       return;
     }
 
-    setFvOtpUi(`⏳ Generazione OTP server (${canale})...`, '#2563eb');
+    setOtpUi(`⏳ Generazione link clausole & OTP (${canale})...`, '#2563eb');
     try {
       const res = await callGasVisitaRpc('preparaOtpVisitaCertificato', [{ telefono, nome, email, canale }]);
       if (!res || !res.successo) {
-        setFvOtpUi('❌ Errore generazione OTP: ' + ((res && res.messaggio) || 'risposta vuota'), '#dc2626');
+        setOtpUi('❌ Errore OTP: ' + ((res && res.messaggio) || 'risposta vuota'), '#dc2626');
         return;
       }
-      fvOtpState.verified = false;
-      fvOtpState.sentAt = res.sentAt || '';
-      fvOtpState.verifiedAt = '';
-      fvOtpState.channel = canale;
-      fvOtpState.token = res.token || '';
+      fvState.otp.verified = false;
+      fvState.otp.sentAt = res.sentAt || '';
+      fvState.otp.verifiedAt = '';
+      fvState.otp.channel = canale;
+      fvState.otp.token = res.token || '';
 
       if (canale === 'SMS_SIM') {
-        if (!window.giancaniOpenSmsComposer(res.telefono, res.smsText) && res.smsUri) {
+        if (!window.giancaniOpenSmsComposer?.(res.telefono, res.smsText) && res.smsUri) {
           window.open(res.smsUri, '_blank');
         }
-        setFvOtpUi(`📱 App SMS aperta alle ${res.sentAt} (sicura senza permessi bloccanti): tocca Invia sulla tua SIM poi inserisci il codice o attendi la conferma!${res.emailSent ? ' (Email inviata)' : ''}`, '#2563eb');
-        startFvPolling();
+        setOtpUi(`📱 App SMS aperta (${res.sentAt}): invia dalla tua SIM. Rilevamento automatico attivo!`, '#2563eb');
+        startOtpPolling();
       } else if (canale === 'WHATSAPP_LINK') {
-        if (res.waUrl) window.open(res.waUrl, '_blank');
-        setFvOtpUi(`💬 WhatsApp aperto (invio server ${res.sentAt}). Il sistema rileverà automaticamente il tap del cliente sul link!`, '#2563eb');
-        startFvPolling();
+        if (window.GiancaniNative && typeof window.GiancaniNative.openWhatsAppShare === 'function' && res.waText) {
+          window.GiancaniNative.openWhatsAppShare(res.telefono || telefono, res.waText);
+        } else if (res.waUrl) {
+          window.open(res.waUrl, '_blank');
+        }
+        setOtpUi(`💬 WhatsApp aperto (${res.sentAt}): il cliente legge le clausole, conferma OTP e firma dal link!`, '#2563eb');
+        startOtpPolling();
       } else if (canale === 'EMAIL') {
         if (res.emailSent) {
-          setFvOtpUi(`📧 OTP inviato via Email a ${email} alle ${res.sentAt}. Controllo conferma automatico attivo.`, '#2563eb');
-          startFvPolling();
+          setOtpUi(`📧 Email OTP inviata a ${email} (${res.sentAt}).`, '#2563eb');
+          startOtpPolling();
         } else {
-          setFvOtpUi('❌ Invio Email non riuscito: ' + (res.emailErrore || 'verifica Email'), '#dc2626');
+          setOtpUi('❌ Email non inviata: ' + (res.emailErrore || 'verifica Email'), '#dc2626');
         }
       } else if (canale === 'TELEGRAM') {
         if (res.tgUrl) {
           window.open(res.tgUrl, '_blank');
-          setFvOtpUi(`✈️ Link Bot Telegram pronto (invio ${res.sentAt}). Appena il cliente avvia il bot, si verifica automaticamente!`, '#2563eb');
-          startFvPolling();
+          setOtpUi(`✈️ Telegram Bot pronto (${res.sentAt}).`, '#2563eb');
+          startOtpPolling();
         } else {
-          setFvOtpUi('⚠️ Username Bot Telegram non disponibile. Usa SMS SIM, WhatsApp o Email.', '#b45309');
+          setOtpUi('⚠️ Bot Telegram non configurato: usa WhatsApp o SMS SIM.', '#b45309');
         }
       }
     } catch (err) {
-      setFvOtpUi('❌ Errore connessione server OTP: ' + err.message, '#dc2626');
+      setOtpUi('❌ Errore server OTP: ' + (err?.message || err), '#dc2626');
     }
   };
 
-  document.getElementById('btnFvOtpSms')?.addEventListener('click', () => sendFvOtpChannel('SMS_SIM'));
-  document.getElementById('btnFvOtpWa')?.addEventListener('click', () => sendFvOtpChannel('WHATSAPP_LINK'));
-  document.getElementById('btnFvOtpEmail')?.addEventListener('click', () => sendFvOtpChannel('EMAIL'));
-  document.getElementById('btnFvOtpTg')?.addEventListener('click', () => sendFvOtpChannel('TELEGRAM'));
-  document.getElementById('btnFvOtpPoll')?.addEventListener('click', () => checkFvRemoteOtpStatus(false));
+  document.getElementById('btnFvOtpSms')?.addEventListener('click', () => sendOtpChannel('SMS_SIM'));
+  document.getElementById('btnFvOtpWa')?.addEventListener('click', () => sendOtpChannel('WHATSAPP_LINK'));
+  document.getElementById('btnFvOtpEmail')?.addEventListener('click', () => sendOtpChannel('EMAIL'));
+  document.getElementById('btnFvOtpTg')?.addEventListener('click', () => sendOtpChannel('TELEGRAM'));
+  document.getElementById('btnFvOtpPoll')?.addEventListener('click', () => checkRemoteOtp(false));
 
   document.getElementById('btnFvOtpVerify')?.addEventListener('click', async () => {
-    const tel = document.getElementById('fvTelefono')?.value.trim();
+    const c0 = fvState.clienti[0] || {};
+    const tel = String(c0.telefono || '').trim();
     const code = document.getElementById('fvOtpCode')?.value.trim();
     if (!tel || !code) {
-      alert('Inserisci Telefono e Codice OTP ricevuto dal cliente. — Immobiliare Giancani');
+      alert('Inserisci Telefono (Step 2) e Codice OTP ricevuto dal cliente. — Immobiliare Giancani');
       return;
     }
-    setFvOtpUi('⏳ Verifica codice OTP sul server...', '#2563eb');
+    setOtpUi('⏳ Verifica codice OTP...', '#2563eb');
     try {
-      const res = await callGasVisitaRpc('verificaOTPFoglioVisita', [tel, code, fvOtpState.channel || 'SMS_SIM']);
+      const res = await callGasVisitaRpc('verificaOTPFoglioVisita', [tel, code, fvState.otp.channel || 'SMS_SIM']);
       if (res && res.successo) {
-        applyFvVerified(res.sentAt, res.verifiedAt, res.canale, res.riferimento);
+        applyOtpVerified({
+          sentAt: res.sentAt,
+          verifiedAt: res.verifiedAt,
+          canale: res.canale,
+          token: res.riferimento || fvState.otp.token
+        });
       } else {
-        setFvOtpUi('❌ ' + ((res && res.messaggio) || 'Codice OTP non valido.'), '#dc2626');
+        setOtpUi('❌ ' + ((res && res.messaggio) || 'Codice OTP non valido.'), '#dc2626');
       }
     } catch (err) {
-      setFvOtpUi('❌ Errore verifica server: ' + err.message, '#dc2626');
+      setOtpUi('❌ Errore verifica OTP: ' + (err?.message || err), '#dc2626');
     }
   });
 
-  const caricaLista = () => {
+  // Bozze (Salvataggio & Ripristino Cloud + Locale)
+  const buildCurrentPacket = async (forFinalSubmit = false) => {
+    syncClient0ResidenceFromStep4();
+    if (forFinalSubmit && !fvState.gpsCoordinata) {
+      await detectGpsNow();
+    }
+    const sigImg = fvState.cachedRemoteSign || (fvState.hasSigned && canvas ? canvas.toDataURL('image/png') : '');
+    const clientiOut = fvState.clienti
+      .filter((c) => c && (c.nome || c.telefono || c.cf))
+      .map((c, idx) => ({
+        nome: String(c.nome || '').trim(),
+        dataNascita: String(c.dataNascita || '').trim(),
+        luogoNascita: String(c.luogoNascita || '').trim(),
+        sesso: c.sesso || 'M',
+        cf: String(c.cf || '').trim().toUpperCase(),
+        residenza: buildCombinedResidence(c),
+        residenzaComune: String(c.resComune || '').trim(),
+        residenzaVia: String(c.resVia || '').trim(),
+        residenzaCivico: String(c.resCiv || '').trim(),
+        telefono: String(c.telefono || '').trim(),
+        email: String(c.email || '').trim(),
+        otpVerified: idx === 0 ? !!fvState.otp.verified : false,
+        otpSentAt: idx === 0 ? fvState.otp.sentAt : '',
+        otpVerifiedAt: idx === 0 ? fvState.otp.verifiedAt : '',
+        otpChannel: idx === 0 ? fvState.otp.channel : '',
+        otpToken: idx === 0 ? fvState.otp.token : '',
+        signature: idx === 0 ? sigImg : ''
+      }));
+
+    const immobiliOut = fvState.immobiliSelezionati.map((m) => ({
+      tipo: normalizzaMetriQuadri(m.tipo || 'Immobile'),
+      citta: String(m.citta || 'Favara').trim(),
+      via: normalizzaMetriQuadri(m.via || ''),
+      prezzo: String(m.prezzo || 'Trattativa Riservata').trim(),
+      incarico: String(m.incarico || '').trim()
+    }));
+
+    return {
+      idBozza: fvState.idBozza || '',
+      agente: agenteSelect?.value || 'Antonio Giancani',
+      luogoFirma: luogoInput?.value.trim() || 'Favara (AG)',
+      dataVisita: dateInput?.value || todayIso(),
+      oraInizio: timeInput?.value || nowHm(),
+      oraFine: nowHm(),
+      note: normalizzaMetriQuadri(noteInput?.value.trim() || ''),
+      gpsCoordinata: fvState.gpsCoordinata || '',
+      tipoFirma: sigImg ? 'digitale' : 'cartacea',
+      clienti: clientiOut,
+      immobili: immobiliOut
+    };
+  };
+
+  document.getElementById('btnFvNativeSaveDraft')?.addEventListener('click', async () => {
+    const pkt = await buildCurrentPacket(false);
+    if (!pkt.idBozza) pkt.idBozza = `BOZZA_${Date.now()}`;
+    fvState.idBozza = pkt.idBozza;
+
+    let drafts = [];
+    try { drafts = JSON.parse(localStorage.getItem(STORAGE_FV_NATIVE_DRAFTS) || '[]'); } catch (_) {}
+    drafts = [pkt, ...drafts.filter((d) => d.idBozza !== pkt.idBozza)].slice(0, 15);
+    localStorage.setItem(STORAGE_FV_NATIVE_DRAFTS, JSON.stringify(drafts));
+
+    try {
+      const res = await callGasVisitaRpc('salvaBozzaFoglioVisita', [pkt]);
+      if (res && res.idBozza) fvState.idBozza = res.idBozza;
+      showToast('💾 Bozza Foglio Visita salvata sul Cloud e sul telefono!');
+    } catch (_) {
+      showToast('💾 Bozza salvata localmente sul dispositivo!');
+    }
+  });
+
+  const applyRestoredPacket = (pkt) => {
+    if (!pkt) return;
+    fvState.idBozza = pkt.idBozza || '';
+    if (dateInput && pkt.dataVisita) dateInput.value = pkt.dataVisita;
+    if (timeInput && pkt.oraInizio) timeInput.value = pkt.oraInizio;
+    if (agenteSelect && pkt.agente) agenteSelect.value = pkt.agente;
+    if (luogoInput && pkt.luogoFirma) luogoInput.value = pkt.luogoFirma;
+    if (noteInput && pkt.note) noteInput.value = pkt.note;
+
+    if (Array.isArray(pkt.clienti) && pkt.clienti.length) {
+      fvState.clienti = pkt.clienti.slice(0, 4).map((c) => {
+        const sp = c.residenza ? _suddividiResidenzaTesto(c.residenza) : { via: '', num: '', luogo: '' };
+        return {
+          nome: c.nome || '',
+          dataNascita: c.dataNascita || '',
+          luogoNascita: c.luogoNascita || '',
+          sesso: c.sesso || 'M',
+          cf: c.cf || '',
+          cfManual: !!c.cf,
+          belfioreHint: '',
+          resComune: c.residenzaComune || sp.luogo || '',
+          resVia: c.residenzaVia || sp.via || '',
+          resCiv: c.residenzaCivico || sp.num || '',
+          telefono: c.telefono || '',
+          email: c.email || ''
+        };
+      });
+    } else {
+      fvState.clienti = [createEmptyClient()];
+    }
+
+    fvState.immobiliSelezionati = Array.isArray(pkt.immobili) ? pkt.immobili.slice(0, 12) : [];
+    renderClients();
+    syncStep4ResidenceFromClient0();
+    renderSelectedImmobili();
+    modalDraftsWrap?.classList.add('hidden');
+    showToast('✅ Bozza ripristinata nel Foglio Visita!');
+  };
+
+  document.getElementById('btnFvNativeLoadDraft')?.addEventListener('click', async () => {
+    const listBox = document.getElementById('fvDraftsModalList');
+    if (!listBox) return;
+    listBox.innerHTML = '<div class="muted">⏳ Caricamento bozze dal registro Agenda...</div>';
+    modalDraftsWrap?.classList.remove('hidden');
+
+    let localDrafts = [];
+    try { localDrafts = JSON.parse(localStorage.getItem(STORAGE_FV_NATIVE_DRAFTS) || '[]'); } catch (_) {}
+
+    let cloudDrafts = [];
+    try {
+      const res = await callGasVisitaRpc('leggiBozzeVisiteComplete', []);
+      if (Array.isArray(res)) cloudDrafts = res;
+    } catch (_) {}
+
+    const rowsHtml = [];
+    cloudDrafts.forEach((b, i) => {
+      rowsHtml.push(`
+        <div class="fv-saved-card">
+          <div class="fv-saved-head">
+            <strong>☁️ ${escapeHtml(b.nomiClienti || 'Bozza Cloud')}</strong>
+            <span>${escapeHtml(b.dataVisita || '')}</span>
+          </div>
+          <div class="fv-saved-body">🏠 ${escapeHtml(b.descImmobili || 'Nessun immobile')}<br><small class="muted">Agente: ${escapeHtml(b.agente || '')}</small></div>
+          <div class="fv-saved-actions">
+            <button type="button" class="btn-mini" data-load-cloud-bozza="${escapeHtml(b.idBozza)}">📥 Ripristina</button>
+            <button type="button" class="btn-mini" data-del-cloud-bozza="${escapeHtml(b.idBozza)}">🗑️</button>
+          </div>
+        </div>
+      `);
+    });
+    localDrafts.forEach((d, idx) => {
+      const cliNames = (d.clienti || []).map((x) => x.nome).filter(Boolean).join(', ') || 'Bozza Locale';
+      const immDesc = (d.immobili || []).map((m) => m.tipo).filter(Boolean).join(', ') || 'Nessun immobile';
+      rowsHtml.push(`
+        <div class="fv-saved-card">
+          <div class="fv-saved-head">
+            <strong>📱 ${escapeHtml(cliNames)}</strong>
+            <span>${escapeHtml(d.dataVisita || '')}</span>
+          </div>
+          <div class="fv-saved-body">🏠 ${escapeHtml(immDesc)}</div>
+          <div class="fv-saved-actions">
+            <button type="button" class="btn-mini" data-load-local-bozza="${idx}">📥 Ripristina</button>
+          </div>
+        </div>
+      `);
+    });
+
+    listBox.innerHTML = rowsHtml.length ? rowsHtml.join('') : '<div class="muted-empty">Nessuna bozza salvata al momento.</div>';
+    listBox.querySelectorAll('[data-load-cloud-bozza]').forEach((btn) => {
+      btn.addEventListener('click', async () => {
+        btn.textContent = '⏳...';
+        try {
+          const rec = await callGasVisitaRpc('recuperaBozzaVisita', [btn.dataset.loadCloudBozza]);
+          if (rec) applyRestoredPacket(rec);
+        } catch (err) {
+          alert('Impossibile caricare la bozza cloud: ' + (err?.message || err));
+        }
+      });
+    });
+    listBox.querySelectorAll('[data-del-cloud-bozza]').forEach((btn) => {
+      btn.addEventListener('click', async () => {
+        try {
+          await callGasVisitaRpc('eliminaBozzaVisita', [btn.dataset.delCloudBozza]);
+          btn.closest('.fv-saved-card')?.remove();
+        } catch (_) {}
+      });
+    });
+    listBox.querySelectorAll('[data-load-local-bozza]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        applyRestoredPacket(localDrafts[Number(btn.dataset.loadLocalBozza)]);
+      });
+    });
+  });
+  document.getElementById('btnFvDraftsClose')?.addEventListener('click', () => modalDraftsWrap?.classList.add('hidden'));
+
+  // Storico Visite Salvate sul Dispositivo
+  const renderSavedVisitsList = () => {
     if (!listEl) return;
     let items = [];
-    try {
-      items = JSON.parse(localStorage.getItem(STORAGE_FOGLI_VISITA) || '[]');
-    } catch (_) {
-      items = [];
-    }
+    try { items = JSON.parse(localStorage.getItem(STORAGE_FOGLI_VISITA) || '[]'); } catch (_) {}
     if (!items.length) {
       listEl.innerHTML = '<div class="muted-empty">Nessun foglio visita salvato sul dispositivo.</div>';
       return;
     }
-    listEl.innerHTML = items
-      .slice(0, 8)
-      .map(
-        (v, idx) => `
+    listEl.innerHTML = items.slice(0, 10).map((v, idx) => `
       <div class="fv-saved-card">
         <div class="fv-saved-head">
-          <strong>${escapeHtml(v.nome)}</strong>
-          <span>${escapeHtml(v.data)} ${escapeHtml(v.ora)}</span>
+          <strong>${escapeHtml(v.nome || 'Cliente')}</strong>
+          <span>${escapeHtml(v.data || '')} ${escapeHtml(v.ora || '')}</span>
         </div>
         <div class="fv-saved-body">
-          ${v.dataNascita || v.luogoNascita ? `🎂 Nato il ${escapeHtml(v.dataNascita || '-')} a ${escapeHtml(v.luogoNascita || '-')} (${escapeHtml(v.sesso || 'M')})<br>` : ''}
           ${v.residenza ? `📍 Residenza: ${escapeHtml(v.residenza)}<br>` : ''}
-          🏠 ${escapeHtml(v.immobile)}<br>
-          📞 ${escapeHtml(v.telefono)} ${v.cf ? `• CF: ${escapeHtml(v.cf)}` : ''}
-          ${v.otpVerified ? ` • <span style="color:#059669;font-weight:700;">🔐 OTP OK (${escapeHtml(v.otpChannel || 'OTP')} ${escapeHtml(v.otpVerifiedAt || '')})</span>` : ' • <span style="color:#b45309;">⚠️ Senza OTP</span>'}
+          🏠 ${escapeHtml(v.immobile || '')}<br>
+          📞 ${escapeHtml(v.telefono || '')} ${v.cf ? `• CF: ${escapeHtml(v.cf)}` : ''}
+          ${v.otpVerified ? ` • <span style="color:#059669;font-weight:700;">🔐 OTP OK (${escapeHtml(v.otpChannel || 'OTP')})</span>` : ''}
           ${v.firmato ? ' • <span class="badge-signed">✍️ Firmato</span>' : ''}
-          ${v.tokenRif ? `<br><small style="color:#475569;">Ref: ${escapeHtml(v.tokenRif)} ${v.pdfSha256 ? `• SHA-256: ${escapeHtml(String(v.pdfSha256).slice(0, 14))}…` : ''}</small>` : ''}
         </div>
         <div class="fv-saved-actions">
-          ${v.urlPdf ? `<a class="btn-mini" href="${escapeHtml(v.urlPdf)}" target="_blank" style="text-decoration:none;">⬇️ Scarica PDF</a>` : ''}
-          ${v.urlPdfView ? `<a class="btn-mini" href="${escapeHtml(v.urlPdfView)}" target="_blank" style="text-decoration:none;">👁️ Drive</a>` : ''}
-          <button type="button" class="btn-mini btn-wa-fv" data-idx="${idx}">💬 Invia Riepilogo WhatsApp</button>
+          ${v.urlPdfCliente ? `<a class="btn-mini" href="${escapeHtml(v.urlPdfCliente)}" target="_blank" style="text-decoration:none;">🔗 Link 30gg</a>` : ''}
+          ${v.urlPdf ? `<a class="btn-mini" href="${escapeHtml(v.urlPdf)}" target="_blank" style="text-decoration:none;">⬇️ PDF</a>` : ''}
+          <button type="button" class="btn-mini btn-wa-fv" data-idx="${idx}">💬 WhatsApp</button>
           <button type="button" class="btn-mini btn-del-fv" data-idx="${idx}">🗑️</button>
         </div>
-      </div>`
-      )
-      .join('');
+      </div>
+    `).join('');
 
     listEl.querySelectorAll('.btn-wa-fv').forEach((b) => {
       b.addEventListener('click', () => {
         const v = items[Number(b.dataset.idx)];
         if (!v) return;
+        const link = v.urlPdfCliente || v.urlPdf || '';
         const msg =
-          `Gentile ${v.nome}, confermiamo il Foglio Visita del ${v.data} alle ${v.ora} per l'immobile: ${v.immobile}.\n` +
-          (v.urlPdf ? `📄 PDF Certificato: ${v.urlPdf}\n` : '') +
-          (v.otpVerified ? `🔐 OTP (${v.otpChannel || 'OTP'}): ${v.otpVerifiedAt || ''}\n` : '') +
-          (v.pdfSha256 ? `🛡️ SHA-256: ${String(v.pdfSha256).slice(0, 16)}...\n` : '') +
-          (v.note ? `Note: ${v.note}\n` : '') +
-          `— Immobiliare Giancani`;
+          `Gentile ${v.nome}, confermiamo il Foglio Visita del ${v.data} alle ${v.ora} per: ${v.immobile}.\n` +
+          (link ? `📄 PDF Visita (link riservato 30 giorni — copia originale conservata presso Immobiliare Giancani): ${link}\n` : '') +
+          (v.otpVerified ? `🔐 Validazione OTP (${v.otpChannel || 'OTP'}): ${v.otpVerifiedAt || 'OK'}\n` : '') +
+          `\n— Immobiliare Giancani`;
         if (window.GiancaniNative && typeof window.GiancaniNative.openWhatsAppShare === 'function') {
           window.GiancaniNative.openWhatsAppShare(v.telefono || '', msg);
           return;
         }
         const tel = String(v.telefono || '').replace(/\D/g, '');
-        const url = tel
-          ? `https://wa.me/${tel.startsWith('39') ? tel : '39' + tel}?text=${encodeURIComponent(msg)}`
-          : `https://wa.me/?text=${encodeURIComponent(msg)}`;
-        window.open(url, '_blank');
+        window.open(tel ? `https://wa.me/${tel.startsWith('39') ? tel : '39' + tel}?text=${encodeURIComponent(msg)}` : `https://wa.me/?text=${encodeURIComponent(msg)}`, '_blank');
       });
     });
 
@@ -790,174 +1537,142 @@ export function initFoglioVisitaWidget() {
       b.addEventListener('click', () => {
         items.splice(Number(b.dataset.idx), 1);
         localStorage.setItem(STORAGE_FOGLI_VISITA, JSON.stringify(items));
-        caricaLista();
+        renderSavedVisitsList();
       });
     });
   };
 
-  form?.addEventListener('submit', async (e) => {
-    e.preventDefault();
-    const nome = document.getElementById('fvNome')?.value.trim();
-    const dataNascita = document.getElementById('fvDataNascita')?.value.trim() || '';
-    const luogoNascita = document.getElementById('fvLuogoNascita')?.value.trim() || '';
-    const sesso = document.getElementById('fvSesso')?.value || 'M';
-    const resVia = document.getElementById('fvResidenzaVia')?.value.trim() || '';
-    const resNum = document.getElementById('fvResidenzaNum')?.value.trim() || '';
-    const resLuogo = document.getElementById('fvResidenzaLuogo')?.value.trim() || '';
-    const indirizzoParte = [resVia, resNum ? ('n. ' + resNum) : ''].filter(Boolean).join(' ');
-    const residenza = [indirizzoParte, resLuogo].filter(Boolean).join(', ');
-    const telefono = document.getElementById('fvTelefono')?.value.trim();
-    const email = document.getElementById('fvEmail')?.value.trim();
-    const cf = document.getElementById('fvCf')?.value.trim().toUpperCase();
-    const immobile = normalizzaMetriQuadri(document.getElementById('fvImmobile')?.value.trim());
-    const data = document.getElementById('fvData')?.value;
-    const ora = document.getElementById('fvOra')?.value;
-    const note = normalizzaMetriQuadri(document.getElementById('fvNote')?.value.trim());
-
-    if (!nome || !immobile) {
-      alert('Inserisci almeno Nome Visitatore e Immobile. — Immobiliare Giancani');
+  // Invio Finale: Salva in Agenda Registro Visite + Genera PDF (1 pag o 2+ pag) + Condividi WhatsApp
+  document.getElementById('btnFvSubmitFinal')?.addEventListener('click', async () => {
+    syncClient0ResidenceFromStep4();
+    const c0 = fvState.clienti[0] || {};
+    if (!String(c0.nome || '').trim()) {
+      alert('Inserisci almeno Cognome e Nome del Visitatore 1 nello Step 2. — Immobiliare Giancani');
+      setStep(2);
       return;
     }
-    if (telefono && !fvOtpState.verified) {
-      const okProceed = confirm('⚠️ L’OTP di questo cliente non è ancora stato verificato. Vuoi generare comunque il PDF segnalato come "NON VERIFICATO VIA OTP"?');
-      if (!okProceed) return;
+    if (!fvState.immobiliSelezionati.length) {
+      alert('Seleziona almeno 1 immobile nello Step 3 dalla Galleria/Rubrica o col form guidato. — Immobiliare Giancani');
+      setStep(3);
+      return;
+    }
+    if (c0.telefono && !fvState.otp.verified) {
+      const ok = confirm('⚠️ L’OTP del Visitatore 1 non risulta ancora verificato. Vuoi generare comunque il PDF?');
+      if (!ok) return;
     }
 
-    const submitBtn = form.querySelector('button[type="submit"]');
+    const submitBtn = document.getElementById('btnFvSubmitFinal');
     if (submitBtn) {
       submitBtn.disabled = true;
-      submitBtn.textContent = '⏳ Generazione PDF & SHA-256...';
+      submitBtn.textContent = '⏳ Generazione PDF Pastello & Archiviazione...';
     }
 
-    let gpsCoord = '';
-    try {
-      if (navigator.geolocation) {
-        gpsCoord = await new Promise((resolve) => {
-          navigator.geolocation.getCurrentPosition(
-            (p) => resolve(`${p.coords.latitude.toFixed(5)}, ${p.coords.longitude.toFixed(5)}`),
-            () => resolve(''),
-            { timeout: 3000 }
-          );
-        });
-      }
-    } catch (_) {}
-
-    const record = {
-      id: Date.now(),
-      nome,
-      dataNascita,
-      luogoNascita,
-      sesso,
-      residenza,
-      telefono,
-      email,
-      cf,
-      immobile,
-      data,
-      ora,
-      note,
-      gpsCoordinata: gpsCoord,
-      otpVerified: fvOtpState.verified,
-      otpSentAt: fvOtpState.sentAt,
-      otpVerifiedAt: fvOtpState.verifiedAt,
-      otpChannel: fvOtpState.channel,
-      otpToken: fvOtpState.token,
-      firmato: hasSigned,
-      firmaDataUrl: hasSigned && canvas ? canvas.toDataURL('image/png') : ''
-    };
-
+    const pkt = await buildCurrentPacket(true);
+    let serverRes = null;
     let serverErrMsg = '';
     try {
-      const resServer = await callGasVisitaRpc('salvaFoglioVisitaRapido', [record]);
-      if (resServer && resServer.successo) {
-        record.urlPdf = resServer.urlPdf || resServer.urlPdfCliente || '';
-        record.urlPdfView = resServer.urlPdfView || '';
-        record.drivePath = resServer.drivePath || 'Google Drive / 📁 ARCHIVIO_VISITE_GIANCANI';
-        record.tokenRif = resServer.tokenRif || '';
-        record.pdfSha256 = resServer.pdfSha256 || '';
-        record.emailCopiaInviate = resServer.emailCopiaInviate || 0;
-        record.waShareUrl = resServer.waShareUrl || '';
-      } else {
-        serverErrMsg = (resServer && (resServer.errore || resServer.messaggio)) || 'Generazione PDF non riuscita';
+      serverRes = await callGasVisitaRpc('salvaDatiFoglioVisita', [pkt]);
+      if (!serverRes || !serverRes.successo) {
+        serverErrMsg = (serverRes && (serverRes.messaggio || serverRes.errore)) || 'Generazione PDF non riuscita';
       }
     } catch (errSrv) {
       serverErrMsg = errSrv?.message || 'Errore connessione server Apps Script';
-      console.warn('Sync server salvaFoglioVisitaRapido:', errSrv);
     }
 
-    let items = [];
-    try {
-      items = JSON.parse(localStorage.getItem(STORAGE_FOGLI_VISITA) || '[]');
-    } catch (_) {
-      items = [];
-    }
-    items.unshift(record);
-    localStorage.setItem(STORAGE_FOGLI_VISITA, JSON.stringify(items.slice(0, 50)));
+    const urlPdfCliente = serverRes?.urlPdfCliente || serverRes?.urlPdf || '';
+    const urlPdfArchivio = serverRes?.urlPdf || serverRes?.urlPdfView || urlPdfCliente;
+    const summaryRecord = {
+      id: Date.now(),
+      nome: pkt.clienti.map((x) => x.nome).join(', '),
+      residenza: pkt.clienti[0]?.residenza || '',
+      immobile: pkt.immobili.map((m) => `${m.tipo}${m.citta ? ` (${m.citta})` : ''}`).join(' | '),
+      telefono: c0.telefono || '',
+      cf: c0.cf || '',
+      data: pkt.dataVisita,
+      ora: pkt.oraInizio,
+      otpVerified: !!pkt.clienti[0]?.otpVerified,
+      otpChannel: pkt.clienti[0]?.otpChannel || '',
+      otpVerifiedAt: pkt.clienti[0]?.otpVerifiedAt || '',
+      firmato: !!pkt.clienti[0]?.signature,
+      urlPdfCliente,
+      urlPdf: urlPdfArchivio,
+      pdfSha256: serverRes?.pdfSha256 || '',
+      drivePath: serverRes?.drivePath || 'Google Drive / ARCHIVIO_VISITE_GIANCANI'
+    };
+
+    let savedList = [];
+    try { savedList = JSON.parse(localStorage.getItem(STORAGE_FOGLI_VISITA) || '[]'); } catch (_) {}
+    savedList.unshift(summaryRecord);
+    localStorage.setItem(STORAGE_FOGLI_VISITA, JSON.stringify(savedList.slice(0, 50)));
+    renderSavedVisitsList();
 
     if (submitBtn) {
       submitBtn.disabled = false;
-      submitBtn.textContent = '💾 Salva Foglio Visita';
+      submitBtn.textContent = '✅ Genera PDF Foglio Visita & Invia WhatsApp';
     }
 
-    if (!record.urlPdf) {
-      caricaLista();
-      alert(`⚠️ Foglio salvato sul dispositivo ma il PDF su server ha dato errore:\n${serverErrMsg}\n— Immobiliare Giancani`);
+    if (!urlPdfCliente && !urlPdfArchivio) {
+      alert(`⚠️ Dati salvati sul dispositivo ma errore server PDF:\n${serverErrMsg}\n— Immobiliare Giancani`);
       return;
     }
 
+    const linkForClient = urlPdfCliente || urlPdfArchivio;
     const shareMsgWa =
       `🏡 *IMMOBILIARE GIANCANI*\n\n` +
-      `Gentile *${record.nome}*,\n` +
-      `ecco il Foglio Visita certificato (${record.tokenRif || '-'}) del ${record.data} alle ${record.ora} per: ${record.immobile}.\n` +
-      `📄 Scarica PDF: ${record.urlPdf}\n` +
-      (record.otpVerified ? `🔐 OTP (${record.otpChannel || 'OTP'}): ${record.otpVerifiedAt || ''}\n` : '') +
-      (record.pdfSha256 ? `🛡️ SHA-256: ${String(record.pdfSha256).slice(0, 16)}...\n` : '') +
+      `Gentile *${summaryRecord.nome}*,\n` +
+      `ecco il link al Suo Foglio Visita del ${summaryRecord.data} alle ${summaryRecord.ora}:\n` +
+      `🏠 ${summaryRecord.immobile}\n` +
+      `📄 Apri Foglio Visita (valido 30 giorni — copia originale conservata presso i server di agenzia): ${linkForClient}\n` +
+      (summaryRecord.otpVerified ? `🔐 Validato via OTP (${summaryRecord.otpChannel}) alle ${summaryRecord.otpVerifiedAt || ''}\n` : '') +
       `\n— Immobiliare Giancani`;
-    const telWa = String(record.telefono || '').replace(/\D/g, '');
-    const waFinalUrl = record.waShareUrl || (telWa ? `https://wa.me/${telWa.startsWith('39') ? telWa : '39' + telWa}?text=${encodeURIComponent(shareMsgWa)}` : `https://wa.me/?text=${encodeURIComponent(shareMsgWa)}`);
-    const apriWaSubito = () => {
+
+    const shareOnWa = () => {
       if (window.GiancaniNative && typeof window.GiancaniNative.openWhatsAppShare === 'function') {
-        window.GiancaniNative.openWhatsAppShare(record.telefono || '', shareMsgWa);
+        window.GiancaniNative.openWhatsAppShare(c0.telefono || '', shareMsgWa);
       } else {
-        window.open(waFinalUrl, '_blank');
+        const tel = String(c0.telefono || '').replace(/\D/g, '');
+        window.open(tel ? `https://wa.me/${tel.startsWith('39') ? tel : '39' + tel}?text=${encodeURIComponent(shareMsgWa)}` : `https://wa.me/?text=${encodeURIComponent(shareMsgWa)}`, '_blank');
       }
     };
 
-    form.reset();
-    cfEditedManually = false;
-    ocrBelfioreHint = '';
-    if (scanStatusEl) scanStatusEl.style.display = 'none';
-    if (dateInput) dateInput.value = new Date().toISOString().slice(0, 10);
-    if (canvas) {
-      canvas.getContext('2d').clearRect(0, 0, canvas.width, canvas.height);
-      hasSigned = false;
-    }
-    resetFvOtpState();
-    caricaLista();
-
     const resBox = document.getElementById('fvResultBox');
     const resMeta = document.getElementById('fvResultMeta');
+    const resCliLink = document.getElementById('fvResClientLink');
     const resDl = document.getElementById('fvResDownloadLink');
-    const resView = document.getElementById('fvResViewLink');
     const resWa = document.getElementById('fvResWaBtn');
     if (resBox && resMeta) {
       resMeta.innerHTML =
-        `<strong>Rif:</strong> ${escapeHtml(record.tokenRif || '-')}<br>` +
-        `<strong>Archivio:</strong> ${escapeHtml(record.drivePath || 'Google Drive / 📁 ARCHIVIO_VISITE_GIANCANI')}<br>` +
-        `<strong>SHA-256:</strong> ${escapeHtml(String(record.pdfSha256 || '').slice(0, 20))}...` +
-        (record.emailCopiaInviate ? `<br>📧 Copia PDF inviata via Email (${record.emailCopiaInviate})` : '');
-      if (resDl) resDl.href = record.urlPdf;
-      if (resView) resView.href = record.urlPdfView || record.urlPdf;
-      if (resWa) {
-        resWa.onclick = apriWaSubito;
-      }
+        `<strong>Visitatori:</strong> ${escapeHtml(summaryRecord.nome)} (${pkt.clienti.length} ${pkt.clienti.length === 1 ? 'pagina' : 'pagine'} PDF pastello)<br>` +
+        `<strong>Archivio:</strong> ${escapeHtml(summaryRecord.drivePath)}<br>` +
+        `<strong>Link Cliente 30gg:</strong> Attivo (non proprietario • conservato in agenzia)` +
+        (summaryRecord.pdfSha256 ? `<br><strong>SHA-256:</strong> ${escapeHtml(String(summaryRecord.pdfSha256).slice(0, 20))}...` : '');
+      if (resCliLink) resCliLink.href = linkForClient;
+      if (resDl) resDl.href = urlPdfArchivio;
+      if (resWa) resWa.onclick = shareOnWa;
       resBox.style.display = 'block';
       resBox.scrollIntoView({ behavior: 'smooth', block: 'center' });
     }
-    apriWaSubito();
+
+    // Reset modulo per la visita successiva lasciando visibile il box risultato PDF/WhatsApp
+    fvState.idBozza = '';
+    fvState.clienti = [createEmptyClient()];
+    fvState.immobiliSelezionati = [];
+    fvState.hasSigned = false;
+    fvState.cachedRemoteSign = '';
+    if (canvas) canvas.getContext('2d').clearRect(0, 0, canvas.width, canvas.height);
+    if (noteInput) noteInput.value = '';
+    resetOtpState();
+    renderClients();
+    syncStep4ResidenceFromClient0();
+    renderSelectedImmobili();
+    shareOnWa();
   });
 
-  caricaLista();
+  renderClients();
+  renderSelectedImmobili();
+  renderSavedVisitsList();
+  setStep(1);
+  loadInitialData();
 }
 
 export function initSimulatoreMutuoWidget() {

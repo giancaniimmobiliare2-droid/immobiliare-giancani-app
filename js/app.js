@@ -39,6 +39,14 @@ const STEP_AREA_TITLES = {
 
 function aggiornaBadgeNatAndroid(count) {
   try {
+    if (window.GiancaniNative && typeof window.GiancaniNative.syncCacciatoriMonitorState === 'function') {
+      window.GiancaniNative.syncCacciatoriMonitorState(
+        localStorage.getItem('GIANCANI_MEMORIA_30GG') || '{}',
+        localStorage.getItem('GIANCANI_PROMOSSI_PRIVATI') || '[]',
+        localStorage.getItem('GIANCANI_AGENZIE_SEGNALATE_ID') || '[]',
+        localStorage.getItem('GIANCANI_AGENZIE_SEGNALATE_TEL') || '[]'
+      );
+    }
     if (window.GiancaniNative && typeof window.GiancaniNative.updateAnnunciBadge === 'function') {
       window.GiancaniNative.updateAnnunciBadge(Number(count) || 0);
     }
@@ -116,7 +124,6 @@ function goStep(n) {
 
   if (n === 1) {
     renderVenditoriAll();
-    try { window.GiancaniNative?.clearSeenNotification?.('novita'); } catch {}
   }
   if (n === 2) renderAcquirentiAll();
   if (n === 3) {
@@ -191,7 +198,10 @@ function bindNavigationEvents() {
       goStep(targetStep);
       if (targetStep === 3 && sub) {
         try { selezionaInsSubTab(sub); } catch {}
-        if (sub === 'grafiche0840') try { caricaGraficheDelGiorno0840(false); } catch {}
+        if (sub === 'grafiche0840') {
+          try { caricaGraficheDelGiorno0840(false); } catch {}
+          try { window.GiancaniNative?.clearSeenNotification?.('grafiche'); } catch {}
+        }
       }
       if (targetStep === 1 && sub) {
         state.vndSwipeSection = sub;
@@ -251,7 +261,7 @@ async function init() {
   try { bindNavigationEvents(); } catch (e) { console.error('Nav bind error:', e); }
 
   if ('serviceWorker' in navigator) {
-    navigator.serviceWorker.register('./sw.js?v=16').catch(() => {});
+    navigator.serviceWorker.register('./sw.js?v=19').catch(() => {});
   }
 
   window.addEventListener('beforeinstallprompt', (e) => {
@@ -355,6 +365,29 @@ async function init() {
   safeRun('sectorDocsAcquirenti', () => renderGrigliaModuliSettore('acquirenti', 'sectorDocsAcquirenti'));
   safeRun('sectorDocsStudio', () => renderGrigliaModuliSettore('studio', 'sectorDocsStudio'));
   safeRun('sectorDocsDiretta', () => renderGrigliaModuliSettore('diretta', 'sectorDocsDiretta'));
+
+  // Gestione deep-link da notifiche esterne (Cacciatori Badge o Bot Grafiche 08:00)
+  const applyNativeRoute = (step, sub) => {
+    const s = Number(step);
+    if (!Number.isFinite(s) || s < 0) return;
+    goStep(s);
+    if (s === 3 && sub === 'grafiche0840') {
+      try {
+        document.querySelector('[data-ins-sub="grafiche0840"]')?.click();
+        window.GiancaniNative?.clearSeenNotification?.('grafiche');
+      } catch {}
+    } else if (s === 1 && sub === 'fogli_visita') {
+      try { selezionaVndSubTab('fogli_visita'); } catch {}
+    }
+  };
+  window.__onNativeNavigate = applyNativeRoute;
+  try {
+    const rawRoute = window.GiancaniNative?.consumePendingRoute?.();
+    if (rawRoute) {
+      const parsed = JSON.parse(rawRoute);
+      applyNativeRoute(parsed.step, parsed.sub);
+    }
+  } catch {}
 }
 
 document.addEventListener('DOMContentLoaded', init);

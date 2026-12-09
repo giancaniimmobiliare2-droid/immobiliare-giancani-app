@@ -361,20 +361,258 @@
         </div>
       </div>
 
-      <!-- SUB 7: FOGLI VISITA DIGITALI (UGUALE ALL'AGENDA DEL GIORNO) & MODULI -->
+      <!-- SUB 7: FOGLI VISITA DIGITALI NATIVI IN-APP (EX AGENDA DEL GIORNO) & MODULI -->
       <div id="vndPanelFogliVisita" style="display:none;">
-        <div class="card" style="padding:10px;">
-          <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:8px;">
-            <div>
-              <h2 style="margin:0;font-size:15px;">📝 Foglio Visita — Agenda del Giorno</h2>
-              <p class="muted" style="margin:2px 0 0;font-size:11.5px;">Modulo originale 4 step (Registro, Visitatori con residenza firmatario, Immobili in Rubrica &amp; GPS, Firma &amp; OTP) — Immobiliare Giancani</p>
+        <div id="fvNativeRoot" class="fv-native-shell">
+          <div class="card fv-native-header-card">
+            <div class="fv-native-topbar">
+              <div>
+                <h2 style="margin:0;font-size:15.5px;color:#0f172a;">📝 Foglio Visita — Agenda del Giorno</h2>
+                <p class="muted" style="margin:2px 0 0;font-size:11.5px;">Modulo nativo 4 step (Registro, Visitatori max 4 con residenza &amp; OCR, Galleria/Rubrica &amp; GPS, Clausole, OTP &amp; PDF 30gg) — Immobiliare Giancani</p>
+              </div>
+              <div class="fv-native-top-actions">
+                <button id="btnFvNativeLoadDraft" type="button" class="btn btn-outline btn-sm" style="width:auto;">📂 Bozze</button>
+                <button id="btnFvNativeSaveDraft" type="button" class="btn btn-cyan btn-sm" style="width:auto;">💾 Salva Bozza</button>
+                <button id="btnFvNativeRefreshData" type="button" class="btn btn-gold btn-sm" style="width:auto;">🔄 Aggiorna</button>
+              </div>
             </div>
-            <div style="display:flex;gap:6px;">
-              <button id="btnFvEmbedReload" type="button" class="btn btn-outline btn-sm" style="width:auto;">🔄 Ricarica</button>
-              <button id="btnFvEmbedFullscreen" type="button" class="btn btn-gold btn-sm" style="width:auto;">⛶ Schermo Intero</button>
+
+            <div id="fvNativeSyncBadge" class="fv-sync-pill">⏳ Caricamento rubrica immobili e storico clienti...</div>
+
+            <!-- Stepper 4 Passi -->
+            <div class="fv-stepper" id="fvStepperBar">
+              <button type="button" class="fv-step-btn active" data-fv-step="1"><span>1</span> Registro</button>
+              <button type="button" class="fv-step-btn" data-fv-step="2"><span>2</span> Visitatori</button>
+              <button type="button" class="fv-step-btn" data-fv-step="3"><span>3</span> Immobili</button>
+              <button type="button" class="fv-step-btn" data-fv-step="4"><span>4</span> Firma &amp; PDF</button>
             </div>
           </div>
-          <iframe id="fvAgendaEmbedIframe" src="docs_agenda/FoglioVisita.html" title="Foglio Visita Agenda del Giorno" allow="geolocation; camera" style="width:100%;height:78vh;min-height:660px;border:1px solid var(--border);border-radius:12px;background:#f8fafc;display:block;"></iframe>
+
+          <!-- STEP 1: PARAMETRI REGISTRO -->
+          <div class="card fv-step-pane active" id="fvPaneStep1" data-fv-pane="1">
+            <h3>📋 Step 1 — Parametri del Registro Visita</h3>
+            <div class="grid-2">
+              <div>
+                <label>📅 Data Visita</label>
+                <input id="fvData" type="date">
+              </div>
+              <div>
+                <label>⏰ Ora Inizio</label>
+                <input id="fvOra" type="time">
+              </div>
+              <div>
+                <label>🏢 Agente Immobiliare</label>
+                <select id="fvAgenteSelect">
+                  <option value="Antonio Giancani">Antonio Giancani (Titolare)</option>
+                  <option value="Immobiliare Giancani">Immobiliare Giancani</option>
+                  <option value="Collaboratore Agenzia">Collaboratore / Consulente</option>
+                </select>
+              </div>
+              <div>
+                <label>📍 Luogo Sottoscrizione</label>
+                <input id="fvLuogoFirma" type="text" value="Favara (AG)" placeholder="Favara (AG)">
+              </div>
+            </div>
+            <label style="margin-top:8px;">🗒️ Note / Modalità Visita (Opzionale)</label>
+            <input id="fvNote" type="text" placeholder="Es. Prima visita conoscitiva — misure in metri quadri verificate sul posto">
+            <div class="fv-nav-row" style="margin-top:12px;">
+              <button type="button" class="btn btn-gold" data-fv-go="2">Avanti: Dati Visitatori →</button>
+            </div>
+          </div>
+
+          <!-- STEP 2: VISITATORI (MAX 4) -->
+          <div class="card fv-step-pane" id="fvPaneStep2" data-fv-pane="2" style="display:none;">
+            <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;">
+              <h3 style="margin:0;">👥 Step 2 — Visitatori (1° Firmatario obbligatorio, max 4)</h3>
+              <button id="btnFvAddClient" type="button" class="btn btn-cyan btn-sm" style="width:auto;">➕ Aggiungi Visitatore</button>
+            </div>
+            <p class="muted" style="margin:4px 0 8px;font-size:11.5px;">Con 1 visitatore il PDF esce su <strong>1 pagina ordinata</strong>; con 2 o più visitatori dal 2° in poi prosegue su pagine aggiuntive con tabelle pastello.</p>
+            <div id="fvClientsList" class="fv-clients-list"></div>
+            <div class="fv-nav-row" style="margin-top:12px;">
+              <button type="button" class="btn btn-outline" data-fv-go="1">← Indietro</button>
+              <button type="button" class="btn btn-gold" data-fv-go="3">Avanti: Immobili Visitati →</button>
+            </div>
+          </div>
+
+          <!-- STEP 3: IMMOBILI VISITATI & GALLERIA/RUBRICA -->
+          <div class="card fv-step-pane" id="fvPaneStep3" data-fv-pane="3" style="display:none;">
+            <h3>🏠 Step 3 — Immobili Visitati (Selettore Galleria/Rubrica &amp; GPS)</h3>
+
+            <div class="fv-gps-bar">
+              <div>
+                <strong>📍 Posizione GPS Sopralluogo</strong>
+                <div id="fvGpsStatus" class="muted" style="font-size:11.5px;">Non ancora rilevata (verrà acquisita anche all'invio).</div>
+              </div>
+              <button id="btnFvDetectGps" type="button" class="btn btn-outline btn-sm" style="width:auto;">📡 Rileva GPS</button>
+            </div>
+
+            <!-- Immobili Selezionati per questa Visita -->
+            <div class="fv-selected-imm-box">
+              <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;margin-bottom:6px;">
+                <strong style="font-size:13px;color:#0f172a;">✅ Immobili Inseriti nel Foglio Visita (<span id="fvSelectedImmCount">0</span>/12)</strong>
+                <button id="btnFvClearSelectedImm" type="button" class="btn btn-outline btn-sm" style="width:auto;font-size:11px;">🧹 Svuota</button>
+              </div>
+              <div id="fvSelectedImmList" class="fv-selected-imm-list">
+                <div class="muted-empty">Seleziona almeno 1 immobile dalla Galleria/Rubrica sotto oppure aggiungilo con il form guidato.</div>
+              </div>
+            </div>
+
+            <!-- Sezione Sempre Aperta: Immobili in Galleria & Rubrica -->
+            <div class="fv-rubrica-box">
+              <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:8px;">
+                <strong style="font-size:13px;color:#0369a1;">📸 Immobili già in Galleria &amp; Rubrica (1-Tap per aggiungere)</strong>
+                <div class="fv-rubrica-filters">
+                  <button type="button" class="chip active" data-fv-imm-filter="tutti" id="fvImmFilterTutti">🌟 Tutti</button>
+                  <button type="button" class="chip" data-fv-imm-filter="galleria" id="fvImmFilterGalleria">📸 Solo in Galleria con Foto</button>
+                </div>
+              </div>
+              <input id="fvRubricaSearch" type="text" placeholder="🔍 Cerca per via, comune, prezzo, codice incarico...">
+              <div id="fvRubricaList" class="fv-rubrica-grid"></div>
+            </div>
+
+            <!-- Form Guidato Inserimento Manuale (Tipologie + Box Auto check) -->
+            <div class="fv-manual-imm-box">
+              <h4 style="margin:0 0 8px;font-size:13px;color:#92400e;">➕ Aggiungi Immobile Mancante (Form Guidato)</h4>
+              <div class="grid-2">
+                <div>
+                  <label>🏷️ Tipologia Immobile</label>
+                  <select id="fvManTipo">
+                    <option value="Appartamento">Appartamento</option>
+                    <option value="Villa">Villa</option>
+                    <option value="Casa Singola">Casa Singola</option>
+                    <option value="Casa Indipendente">Casa Indipendente</option>
+                    <option value="Palazzina / Stabile">Palazzina / Stabile</option>
+                    <option value="Attico / Mansarda">Attico / Mansarda</option>
+                    <option value="Magazzino / Deposito">Magazzino / Deposito</option>
+                    <option value="Locale Commerciale">Locale Commerciale</option>
+                    <option value="Terreno Agricolo / Edificabile">Terreno Agricolo / Edificabile</option>
+                    <option value="Garage / Box Auto">Garage / Box Auto</option>
+                  </select>
+                </div>
+                <div>
+                  <label>📐 Superficie (metri quadri)</label>
+                  <input id="fvManMq" type="text" placeholder="Es. 120 metri quadri">
+                </div>
+                <div>
+                  <label>📍 Città / Comune</label>
+                  <input id="fvManCitta" type="text" value="Favara" placeholder="Favara">
+                </div>
+                <div>
+                  <label>🛣️ Via / Indirizzo</label>
+                  <input id="fvManVia" type="text" placeholder="Es. Corso Vittorio Veneto 151">
+                </div>
+                <div>
+                  <label>💰 Prezzo (€)</label>
+                  <input id="fvManPrezzo" type="text" placeholder="Es. 85.000 €">
+                </div>
+                <div>
+                  <label>🔑 Rif. / Cod. Incarico</label>
+                  <input id="fvManIncarico" type="text" placeholder="Es. RIF-104 (opz.)">
+                </div>
+              </div>
+              <label id="fvManBoxWrap" class="fv-check-box-row">
+                <input id="fvManHasBox" type="checkbox">
+                <span>🚗 Aggiungi anche <strong>Box Auto / Garage</strong> di pertinenza all'Appartamento</span>
+              </label>
+              <button id="btnFvAddManualImm" type="button" class="btn btn-outline" style="margin-top:8px;">➕ Aggiungi questo Immobile alla Visita</button>
+            </div>
+
+            <div class="fv-nav-row" style="margin-top:12px;">
+              <button type="button" class="btn btn-outline" data-fv-go="2">← Indietro</button>
+              <button type="button" class="btn btn-gold" data-fv-go="4">Avanti: Clausole, OTP &amp; Firma →</button>
+            </div>
+          </div>
+
+          <!-- STEP 4: RESIDENZA FIRMATARIO, CLAUSOLE, OTP, FIRMA & PDF -->
+          <div class="card fv-step-pane" id="fvPaneStep4" data-fv-pane="4" style="display:none;">
+            <h3>✍️ Step 4 — Residenza Firmatario, Clausole, OTP &amp; PDF</h3>
+
+            <!-- Residenza rapida cliente firmatario -->
+            <div class="fv-residenza-confirm-box">
+              <strong style="font-size:12.5px;color:#0f172a;">📍 Residenza del Cliente Firmatario (Cliente 1)</strong>
+              <p class="muted" style="margin:2px 0 6px;font-size:11px;">Verificabile e modificabile anche all'ultimo istante prima della firma e dell'OTP.</p>
+              <div class="grid-3">
+                <div>
+                  <label>Comune Residenza</label>
+                  <input id="fvStep4ResComune" type="text" placeholder="Favara (AG)">
+                </div>
+                <div>
+                  <label>Via / Piazza</label>
+                  <input id="fvStep4ResVia" type="text" placeholder="Via Roma">
+                </div>
+                <div>
+                  <label>N° Civico</label>
+                  <input id="fvStep4ResCiv" type="text" placeholder="12">
+                </div>
+              </div>
+            </div>
+
+            <!-- Anteprima Clausole Legali Leggibili -->
+            <div class="fv-clausole-box">
+              <strong style="font-size:12px;color:#92400e;">⚖️ Clausole Mandato &amp; Informativa Privacy (Anteprima Cliente anche su Link OTP)</strong>
+              <div class="fv-clausole-scroll">
+                1) <strong>Compenso di Mediazione:</strong> Per l'attività di mediazione svolta da <em>Immobiliare Giancani</em>, il Visitatore riconosce e si impegna a corrispondere una provvigione forfettaria pari ad <strong>€ 2.500,00 oltre IVA di legge</strong> per gli immobili di valore fino a <strong>€ 85.000,00</strong>, ovvero pari al <strong>3% oltre IVA di legge</strong> sul prezzo complessivo di acquisto per gli immobili di valore superiore ad € 85.000,00, maturata alla conclusione dell'affare.<br>
+                2) <strong>Estensione a Parenti di 1° Grado &amp; Penale di Scavalco:</strong> L'obbligo provvigionale si estende espressamente qualora l'acquisto venga concluso direttamente o indirettamente dal Visitatore, dal coniuge/convivente o da parenti e affini di <strong>primo grado (figli o genitori)</strong> o società riconducibili. In caso di elusione, frode o conclusione diretta/per interposta persona con il proprietario (<em>scavalco</em>) o mancato rispetto dell'impegno, sarà dovuta una penale pari al <strong>doppio (2x)</strong> della provvigione pattuita.<br>
+                3) <strong>Trattamento Dati Personali (GDPR Reg. UE 2016/679) &amp; Conservazione Documento:</strong> Il Visitatore autorizza il trattamento dei dati e la validazione OTP/firma digitale. L'originale certificato è conservato in agenzia sui server sicuri di <strong>Immobiliare Giancani</strong>; il link PDF rilasciato al cliente ha validità limitata a <strong>30 giorni</strong> (non scaricabile oltre tale termine: eventuali copie successive vanno richieste all'agente immobiliare di riferimento).
+              </div>
+            </div>
+
+            <!-- Verifica OTP Multi-Canale -->
+            <div class="fv-otp-box">
+              <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;flex-wrap:wrap;">
+                <strong style="font-size:13px;color:#0369a1;">🔐 Verifica Identità OTP &amp; Firma Remota sul Telefono del Cliente</strong>
+                <span id="fvOtpStatus" style="font-size:11.5px;font-weight:700;color:#b45309;">⏳ In attesa di invio OTP al Visitatore 1</span>
+              </div>
+              <p class="muted" style="margin:4px 0 8px;font-size:11px;">Il cliente riceve le clausole in anteprima e può confermare codice OTP + firmare direttamente dal proprio smartphone.</p>
+              <div class="fv-otp-actions">
+                <button id="btnFvOtpSms" type="button" class="btn btn-outline btn-sm">📱 SMS SIM</button>
+                <button id="btnFvOtpWa" type="button" class="btn btn-emerald btn-sm">💬 Link WhatsApp</button>
+                <button id="btnFvOtpEmail" type="button" class="btn btn-outline btn-sm">📧 Email</button>
+                <button id="btnFvOtpTg" type="button" class="btn btn-cyan btn-sm">✈️ Telegram</button>
+                <button id="btnFvOtpPoll" type="button" class="btn btn-outline btn-sm">🔄 Controlla Link</button>
+              </div>
+              <div style="display:flex;gap:8px;margin-top:8px;align-items:center;">
+                <input id="fvOtpCode" type="text" inputmode="numeric" maxlength="8" placeholder="Codice OTP (es. 482910)" style="flex:1;">
+                <button id="btnFvOtpVerify" type="button" class="btn btn-gold btn-sm" style="width:auto;">✅ Verifica Codice</button>
+              </div>
+            </div>
+
+            <!-- Firma Digitale Touch del Cliente 1 -->
+            <div class="fv-sign-section">
+              <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:6px;">
+                <strong style="font-size:13px;color:#0f172a;">✍️ Firma Digitale Visitatore (Dito su Schermo)</strong>
+                <div style="display:flex;gap:6px;">
+                  <button id="btnFvOpenSignModal" type="button" class="btn btn-cyan btn-sm" style="width:auto;">⛶ Firma Grande</button>
+                  <button id="btnFvClearSign" type="button" class="btn btn-outline btn-sm" style="width:auto;">🧹 Pulisci</button>
+                </div>
+              </div>
+              <canvas id="fvSignCanvas" width="600" height="220" class="fv-sign-canvas"></canvas>
+              <div id="fvSignBadgeInfo" class="muted" style="font-size:11px;margin-top:4px;">Firma qui sopra oppure fai firmare il cliente direttamente nel link OTP WhatsApp.</div>
+            </div>
+
+            <!-- Pulsante Finale Genera PDF & Condividi -->
+            <div class="fv-nav-row" style="margin-top:12px;">
+              <button type="button" class="btn btn-outline" data-fv-go="3">← Indietro</button>
+              <button id="btnFvSubmitFinal" type="button" class="btn btn-emerald" style="flex:2;">✅ Genera PDF Foglio Visita &amp; Invia WhatsApp</button>
+            </div>
+
+            <!-- Box Esito PDF + Condivisione WhatsApp -->
+            <div id="fvResultBox" class="fv-result-box" style="display:none;margin-top:12px;">
+              <h4 style="margin:0 0 6px;color:#065f46;">✅ Foglio Visita Certificato &amp; PDF Generato!</h4>
+              <div id="fvResultMeta" style="font-size:12px;color:#0f172a;line-height:1.45;"></div>
+              <div class="row-actions" style="margin-top:8px;flex-wrap:wrap;">
+                <a id="fvResClientLink" href="#" target="_blank" class="btn btn-cyan btn-sm" style="text-decoration:none;flex:1;">🔗 Link Cliente (30gg)</a>
+                <a id="fvResDownloadLink" href="#" target="_blank" class="btn btn-outline btn-sm" style="text-decoration:none;flex:1;">⬇️ PDF Archivio</a>
+                <button id="fvResWaBtn" type="button" class="btn btn-emerald btn-sm" style="flex:2;">💬 Condividi subito su WhatsApp</button>
+              </div>
+            </div>
+          </div>
+
+          <!-- Storico Visite Salvate sul Dispositivo -->
+          <div class="card">
+            <h3 style="margin:0 0 8px;font-size:14px;">🗂️ Ultimi Fogli Visita Certificati sul Dispositivo</h3>
+            <div id="fvSavedList" class="fv-saved-list"></div>
+          </div>
         </div>
 
         <div class="card">
@@ -547,7 +785,8 @@
             <div>
               <label for="selGraficheStile0840">🎨 Stile Unico per Tutti gli Immobili</label>
               <select id="selGraficheStile0840">
-                <option value="auto">🎲 1 Stile Random del Giorno (Uguale per Tutti)</option>
+                <option value="auto">🎲 Stile Random all'Apertura App (Uguale per Tutti)</option>
+                <option value="scheda_diagonale">📐 Scheda Diagonale Multi-Foto (Immobiliare Giancani)</option>
                 <option value="una_casa_esigenze">🏡 Cornice Aperta • Una Casa, Tante Esigenze</option>
                 <option value="cornice_immobile">🏛️ Cornice Aperta • Scheda Immobile &amp; Colonna F</option>
                 <option value="cb_curved_wave">🌊 Coldwell Banker Curved Wave</option>
@@ -2324,6 +2563,32 @@
     </div>
   </div>
 
+  <!-- MODALE FIRMA GRANDE IN-APP FOGLIO VISITA -->
+  <div id="modalFvSignFull" class="doc-viewer-modal hidden">
+    <div class="doc-viewer-sheet" style="max-width:680px;height:auto;max-height:92vh;padding:14px;">
+      <div class="doc-viewer-header" style="margin-bottom:10px;">
+        <strong style="font-size:14px;color:#0f172a;">✍️ Firma Digitale Visitatore (Area Ampia)</strong>
+        <button id="btnFvSignModalClose" type="button" class="btn btn-outline btn-sm" style="width:auto;">✕ Annulla</button>
+      </div>
+      <canvas id="fvSignModalCanvas" width="800" height="360" class="fv-sign-canvas" style="height:260px;"></canvas>
+      <div style="display:flex;gap:8px;margin-top:10px;">
+        <button id="btnFvSignModalClear" type="button" class="btn btn-outline" style="flex:1;">🧹 Pulisci</button>
+        <button id="btnFvSignModalSave" type="button" class="btn btn-emerald" style="flex:2;">✅ Conferma Firma</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODALE BOZZE FOGLIO VISITA -->
+  <div id="modalFvDrafts" class="doc-viewer-modal hidden">
+    <div class="doc-viewer-sheet" style="max-width:620px;height:auto;max-height:85vh;padding:14px;">
+      <div class="doc-viewer-header" style="margin-bottom:10px;">
+        <strong style="font-size:14px;color:#0f172a;">📂 Bozze Foglio Visita (Cloud &amp; Dispositivo)</strong>
+        <button id="btnFvDraftsClose" type="button" class="btn btn-gold btn-sm" style="width:auto;">✕ Chiudi</button>
+      </div>
+      <div id="fvDraftsModalList" style="overflow-y:auto;max-height:64vh;display:flex;flex-direction:column;gap:8px;"></div>
+    </div>
+  </div>
+
   <!-- MODALE VISUALIZZATORE DOCUMENTI HTML DI SETTORE (OFFLINE IN APP) -->
   <div id="modalDocViewer" class="doc-viewer-modal hidden">
     <div class="doc-viewer-sheet">
@@ -2339,7 +2604,7 @@
   </div>
 
   <div id="toast" class="toast"></div>
-  <script type="module" src="./js/app.js?v=16"></script>
+  <script type="module" src="./js/app.js?v=19"></script>
   <script src="./js/bot_storie_monitor.js?v=1"></script>
 </body>
 </html>

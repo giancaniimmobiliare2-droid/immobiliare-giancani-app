@@ -40,23 +40,52 @@ import java.util.Locale;
 import org.json.JSONObject;
 
 public class MainActivity extends BridgeActivity {
-    private static final String CHANNEL_BADGE = "annunci_badge_channel";
-    private static final int NOTIF_ID_BADGE = 9001;
+    private static final String CHANNEL_BADGE = BackgroundPollReceiver.CHANNEL_BADGE_V2;
+    private static final int NOTIF_ID_BADGE = BackgroundPollReceiver.NOTIF_ID_BADGE;
     private static final int REQ_PERMISSIONS = 1001;
     private static WeakReference<MainActivity> activeInstance = new WeakReference<>(null);
     private PowerManager.WakeLock prepWakeLock;
+    private volatile int pendingNavStep = -1;
+    private volatile String pendingNavSub = "";
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
         activeInstance = new WeakReference<>(this);
+        captureNavIntent(getIntent());
 
         requestAppPermissionsIfNeeded();
         createNotificationChannels();
-        scheduleDailyNovitaAlarm(8, 40);
+        scheduleDailyNovitaAlarm(8, 15);
+        BackgroundPollReceiver.schedulePeriodicPoll(this);
 
         if (getBridge() != null && getBridge().getWebView() != null) {
             getBridge().getWebView().addJavascriptInterface(new GiancaniNativeBridge(), "GiancaniNative");
+        }
+    }
+
+    @Override
+    protected void onNewIntent(Intent intent) {
+        super.onNewIntent(intent);
+        setIntent(intent);
+        captureNavIntent(intent);
+        if (pendingNavStep >= 0) {
+            int s = pendingNavStep;
+            String sub = pendingNavSub != null ? pendingNavSub : "";
+            pendingNavStep = -1;
+            pendingNavSub = "";
+            evalJsOnUi("window.__onNativeNavigate && window.__onNativeNavigate("
+                + s + "," + JSONObject.quote(sub) + ");");
+        }
+    }
+
+    private void captureNavIntent(Intent intent) {
+        if (intent == null) return;
+        int step = intent.getIntExtra("openStep", -1);
+        String sub = intent.getStringExtra("openSub");
+        if (step >= 0) {
+            pendingNavStep = step;
+            pendingNavSub = sub != null ? sub : "";
         }
     }
 
@@ -78,19 +107,7 @@ public class MainActivity extends BridgeActivity {
     }
 
     private void createNotificationChannels() {
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-            NotificationManager nm = (NotificationManager) getSystemService(Context.NOTIFICATION_SERVICE);
-            if (nm == null) return;
-
-            NotificationChannel badgeChannel = new NotificationChannel(
-                CHANNEL_BADGE,
-                "Annunci Non Visti (Badge)",
-                NotificationManager.IMPORTANCE_LOW
-            );
-            badgeChannel.setDescription("Mostra il fumetto rosso con il numero di annunci immobiliari non ancora visti o contattati");
-            badgeChannel.setShowBadge(true);
-            nm.createNotificationChannel(badgeChannel);
-        }
+        BackgroundPollReceiver.ensureChannels(this);
     }
 
     private void scheduleDailyNovitaAlarm(int hour, int minute) {
@@ -162,46 +179,66 @@ public class MainActivity extends BridgeActivity {
     public class GiancaniNativeBridge {
         @JavascriptInterface
         public void updateAnnunciBadge(int count) {
-            NotificationManager nm = (NotificationManager) getSystemService(Context.NOTIFICATION_SERVICE);
-            if (nm == null) return;
-
-            if (count <= 0) {
-                nm.cancel(NOTIF_ID_BADGE);
-                nm.cancelAll();
-                return;
-            }
-
-            Intent openIntent = new Intent(MainActivity.this, MainActivity.class);
-            openIntent.setFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TOP);
-            PendingIntent pi = PendingIntent.getActivity(
+            int safeCount = Math.max(0, count);
+            try {
+                getSharedPreferences(BackgroundPollReceiver.PREFS_MONITOR, Context.MODE_PRIVATE)
+                    .edit()
+                    .putInt(BackgroundPollReceiver.KEY_LAST_UNREAD_COUNT, safeCount)
+                    .apply();
+            } catch (Exception ignored) {}
+            BackgroundPollReceiver.ensureChannels(MainActivity.this);
+            BackgroundPollReceiver.postOrClearCacciatoriBadge(
                 MainActivity.this,
-                1,
-                openIntent,
-                PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE
+                safeCount,
+                0,
+                "",
+                "",
+                false
             );
+        }
 
-            NotificationCompat.Builder builder = new NotificationCompat.Builder(MainActivity.this, CHANNEL_BADGE)
-                .setSmallIcon(android.R.drawable.ic_dialog_info)
-                .setContentTitle("🏠 " + count + " nuovi annunci da vedere")
-                .setContentText("Hai " + count + " immobili non ancora visti o contattati. — Immobiliare Giancani")
-                .setNumber(count)
-                .setBadgeIconType(NotificationCompat.BADGE_ICON_SMALL)
-                .setOngoing(false)
-                .setAutoCancel(true)
-                .setContentIntent(pi);
+        @JavascriptInterface
+        public void syncCacciatoriMonitorState(String localMemJson, String promossiJson, String agenzieIdJson, String agenzieTelJson) {
+            try {
+                getSharedPreferences(BackgroundPollReceiver.PREFS_MONITOR, Context.MODE_PRIVATE)
+                    .edit()
+                    .putString(BackgroundPollReceiver.KEY_LOCAL_MEM, localMemJson != null ? localMemJson : "{}")
+                    .putString(BackgroundPollReceiver.KEY_PROMOSSI, promossiJson != null ? promossiJson : "[]")
+                    .putString(BackgroundPollReceiver.KEY_AGENZIE_ID, agenzieIdJson != null ? agenzieIdJson : "[]")
+                    .putString(BackgroundPollReceiver.KEY_AGENZIE_TEL, agenzieTelJson != null ? agenzieTelJson : "[]")
+                    .apply();
+            } catch (Exception ignored) {}
+        }
 
-            nm.notify(NOTIF_ID_BADGE, builder.build());
+        @JavascriptInterface
+        public String consumePendingRoute() {
+            if (pendingNavStep < 0) return "";
+            try {
+                JSONObject obj = new JSONObject();
+                obj.put("step", pendingNavStep);
+                obj.put("sub", pendingNavSub != null ? pendingNavSub : "");
+                pendingNavStep = -1;
+                pendingNavSub = "";
+                return obj.toString();
+            } catch (Exception ex) {
+                return "";
+            }
+        }
+
+        @JavascriptInterface
+        public void triggerBackgroundPollNow() {
+            BackgroundPollReceiver.performBackgroundSyncAsync(getApplicationContext(), null);
         }
 
         @JavascriptInterface
         public void clearSeenNotification(String type) {
             NotificationManager nm = (NotificationManager) getSystemService(Context.NOTIFICATION_SERVICE);
             if (nm == null) return;
-            if ("novita".equals(type)) {
+            if ("novita".equals(type) || "grafiche".equals(type)) {
                 nm.cancel(DailyNovitaReceiver.NOTIF_ID_NOVITA);
             } else {
                 nm.cancel(NOTIF_ID_BADGE);
-                nm.cancelAll();
+                LauncherBadgeHelper.applyBadge(MainActivity.this, 0);
             }
         }
 

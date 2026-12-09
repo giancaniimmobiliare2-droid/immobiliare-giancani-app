@@ -261,7 +261,7 @@ async function init() {
   try { bindNavigationEvents(); } catch (e) { console.error('Nav bind error:', e); }
 
   if ('serviceWorker' in navigator) {
-    navigator.serviceWorker.register('./sw.js?v=20').catch(() => {});
+    navigator.serviceWorker.register('./sw.js?v=21').catch(() => {});
   }
 
   window.addEventListener('beforeinstallprompt', (e) => {

@@ -783,22 +783,36 @@
           <!-- BARRA CONTROLLO STILE BOT GITHUB + PALETTE + IMMOBILE + MUSICA + FORMATO -->
           <div class="grafiche-controls-bar">
             <div>
-              <label for="selGraficheStile0840">🎨 Stile Unico per Tutti gli Immobili</label>
+              <label for="selGraficheStile0840">🎨 Stile Unico Unificato (27 Grafiche: App + Bot Automatico)</label>
               <select id="selGraficheStile0840">
                 <option value="auto">🎲 Stile Random all'Apertura App (Uguale per Tutti)</option>
+                <option value="investimento_navy_gold">💼 Investimento Navy &amp; Gold (Nuova 1 • Esclusiva)</option>
+                <option value="esigenze_emerald_clean">🌿 Cornice Smeraldo &amp; Panna (Nuova 2 • Studio Casa)</option>
                 <option value="scheda_diagonale">📐 Scheda Diagonale Multi-Foto (Immobiliare Giancani)</option>
                 <option value="una_casa_esigenze">🏡 Cornice Aperta • Una Casa, Tante Esigenze</option>
                 <option value="cornice_immobile">🏛️ Cornice Aperta • Scheda Immobile &amp; Colonna F</option>
-                <option value="cb_curved_wave">🌊 Coldwell Banker Curved Wave</option>
-                <option value="luxury_glass">✨ Luxury Glassmorphism &amp; Oro</option>
+                <option value="cb_curved_wave">🌊 Coldwell Banker Curved Wave (Bot Lunedì)</option>
+                <option value="metroquadro_gradient">🖤 Metroquadro Noir &amp; Oro (Bot Martedì)</option>
+                <option value="professionecasa_sidebar">🟥 Sidebar Corsa Prestige (Bot Mercoledì)</option>
+                <option value="luxury_glass">✨ Luxury Glassmorphism &amp; Oro (Bot Giovedì)</option>
+                <option value="arco_architettonico">🏛️ Arco Architettonico Smeraldo (Bot Venerdì)</option>
+                <option value="gabetti_diagonal">📐 Gabetti Diagonal Cut (Bot Sabato)</option>
+                <option value="minimal_clean">🤍 Minimal Clean Passepartout (Bot Domenica)</option>
+                <option value="twilight_penthouse">🌆 Twilight Penthouse</option>
+                <option value="tech_card_modern">💠 Tech Card Ciano Modern</option>
+                <option value="mediterranean_coastal">🏖️ Mediterranean Coastal</option>
+                <option value="vogue_editorial">👑 Vogue Cover Oro Antico</option>
+                <option value="diamond_prestige">💎 Diamond Prestige Carbone</option>
+                <option value="country_chic_sage">🫒 Country Chic Salvia &amp; Lino</option>
+                <option value="cinematic_hero">🎬 Cinematic Hero Anamorphic</option>
                 <option value="split_screen">🪟 Split-Screen 3D Ribbon</option>
-                <option value="gabetti_diagonal">📐 Gabetti Diagonal Cut</option>
                 <option value="capellupo_sidebar">📋 Capellupo Sidebar Tecnica</option>
                 <option value="editorial">📰 Editorial Magazine Chic</option>
                 <option value="marketing_banner">📢 Marketing Banner 3D</option>
-                <option value="minimal_clean">🤍 Minimal Clean Passepartout</option>
-                <option value="twilight_penthouse">🌆 Twilight Penthouse</option>
-                <option value="mediterranean_coastal">🏖️ Mediterranean Coastal</option>
+                <option value="cam_hero_badge">🎯 Hero Badge Prestige</option>
+                <option value="tempocasa_multiphoto">🖼️ Multi-Foto Galleria</option>
+                <option value="al_tuo_fianco_passo_dopo_passo">🤝 Al Tuo Fianco Passo Dopo Passo</option>
+                <option value="servizi_360">⭐ Servizi 360° Immobiliare Giancani</option>
               </select>
             </div>
             <div>
@@ -852,6 +866,28 @@
             1️⃣ Genera <strong>1 stessa grafica di design al giorno per TUTTI gli immobili reali nello Sheet</strong>, scegliendo per ciascuno <strong>1 foto random diversa + il testo Colonna F di quella stessa riga</strong>.<br>
             2️⃣ Tocca <strong>🎲 Nuova Grafica Random</strong> per cambiare in 1 clic stile, palette e foto di tutti gli immobili (oppure <strong>🎲 Cambia Foto</strong> sulla singola card).<br>
             3️⃣ Premi <strong>📘 Storia FB</strong>, <strong>📸 Storia IG</strong>, <strong>💬 Stato WA</strong>, <strong>🎵 TikTok</strong> o <strong>🤖 Bot Canali</strong>!
+          </div>
+
+          <!-- PROGRAMMAZIONE ORARIO & INVIO DIRETTO BOT GRAFICHE SUI CANALI -->
+          <div style="background:linear-gradient(135deg,#0f172a,#1e3a8a); color:#fff; border:1.5px solid #f59e0b; border-radius:14px; padding:12px; margin-top:10px;">
+            <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; flex-wrap:wrap; margin-bottom:8px;">
+              <div>
+                <strong style="font-size:13.5px; color:#fbbf24;">⏰ Programmazione Orario &amp; Invio Immediato Bot</strong>
+                <div id="lblBotOrarioStatus" style="font-size:11.5px; color:#cbd5e1; margin-top:2px;">Avvio automatico alle 08:00 • Tutti i 27 stili unificati attivi</div>
+              </div>
+              <label style="display:inline-flex; align-items:center; gap:6px; font-size:12px; font-weight:700; cursor:pointer;">
+                <input id="chkBotAttivoOrario" type="checkbox" checked style="width:16px;height:16px;accent-color:#10b981;">
+                <span>Bot Attivo</span>
+              </label>
+            </div>
+            <div style="display:flex; gap:8px; align-items:center; flex-wrap:wrap;">
+              <div style="display:flex; align-items:center; gap:6px; flex:1; min-width:170px;">
+                <label for="inpBotOrarioAvvio" style="margin:0; font-size:12px; color:#e2e8f0; white-space:nowrap;">Orario:</label>
+                <input id="inpBotOrarioAvvio" type="time" value="08:00" style="background:#ffffff; color:#0f172a; font-weight:800; flex:1;">
+              </div>
+              <button id="btnSalvaOrarioBot" type="button" class="btn btn-gold btn-sm" style="width:auto; flex:1;">⏰ Imposta Orario</button>
+              <button id="btnInviaBotPubblicaOra" type="button" class="btn btn-emerald btn-sm" style="width:auto; flex:1.4;">📤 INVIA / PUBBLICA BOT ORA</button>
+            </div>
           </div>
 
           <!-- AZIONI RAPIDE BOT + FOTO TELEFONO + CONFIGURAZIONE CANALI -->
@@ -2621,7 +2657,7 @@
   </div>
 
   <div id="toast" class="toast"></div>
-  <script type="module" src="./js/app.js?v=20"></script>
+  <script type="module" src="./js/app.js?v=21"></script>
   <script src="./js/bot_storie_monitor.js?v=1"></script>
 </body>
 </html>

@@ -2015,19 +2015,33 @@ const MUSICA_BOT_LIST = [
 ];
 
 const STILI_BOT_10 = [
+  { id: 'investimento_navy_gold', label: '💼 Investimento Navy & Gold' },
+  { id: 'esigenze_emerald_clean', label: '🌿 Cornice Smeraldo & Panna' },
   { id: 'scheda_diagonale', label: '📐 Scheda Diagonale Multi-Foto' },
   { id: 'una_casa_esigenze', label: '🏡 Cornice Aperta • Esigenze' },
   { id: 'cornice_immobile', label: '🏛️ Cornice Aperta • Immobile' },
-  { id: 'cb_curved_wave', label: '🌊 Curved Wave' },
-  { id: 'luxury_glass', label: '✨ Luxury Glass' },
+  { id: 'cb_curved_wave', label: '🌊 Curved Wave (Lunedì)' },
+  { id: 'metroquadro_gradient', label: '🖤 Metroquadro Noir & Oro (Martedì)' },
+  { id: 'professionecasa_sidebar', label: '🟥 Sidebar Corsa Prestige (Mercoledì)' },
+  { id: 'luxury_glass', label: '✨ Luxury Glass (Giovedì)' },
+  { id: 'arco_architettonico', label: '🏛️ Arco Architettonico (Venerdì)' },
+  { id: 'gabetti_diagonal', label: '📐 Gabetti Diagonal (Sabato)' },
+  { id: 'minimal_clean', label: '🤍 Minimal Clean (Domenica)' },
+  { id: 'twilight_penthouse', label: '🌆 Twilight Penthouse' },
+  { id: 'tech_card_modern', label: '💠 Tech Card Ciano Modern' },
+  { id: 'mediterranean_coastal', label: '🏖️ Mediterranean Coastal' },
+  { id: 'vogue_editorial', label: '👑 Vogue Cover Oro Antico' },
+  { id: 'diamond_prestige', label: '💎 Diamond Prestige Carbone' },
+  { id: 'country_chic_sage', label: '🫒 Country Chic Salvia & Lino' },
+  { id: 'cinematic_hero', label: '🎬 Cinematic Hero Anamorphic' },
   { id: 'split_screen', label: '🪟 Split-Screen 3D' },
-  { id: 'gabetti_diagonal', label: '📐 Gabetti Diagonal' },
   { id: 'capellupo_sidebar', label: '📋 Sidebar Tecnica' },
   { id: 'editorial', label: '📰 Editorial Chic' },
   { id: 'marketing_banner', label: '📢 Marketing Banner' },
-  { id: 'minimal_clean', label: '🤍 Minimal Clean' },
-  { id: 'twilight_penthouse', label: '🌆 Twilight Penthouse' },
-  { id: 'mediterranean_coastal', label: '🏖️ Mediterranean Coastal' }
+  { id: 'cam_hero_badge', label: '🎯 Hero Badge Prestige' },
+  { id: 'tempocasa_multiphoto', label: '🖼️ Multi-Foto Galleria' },
+  { id: 'al_tuo_fianco_passo_dopo_passo', label: '🤝 Al Tuo Fianco' },
+  { id: 'servizi_360', label: '⭐ Servizi 360° Giancani' }
 ];
 
 const PALETTE_STORIE_7 = [
@@ -2911,9 +2925,141 @@ function disegnaGraficaSocialCanvas(canvas, item, styleKey, palette, imgObjOverr
     ctx.font = '900 18.5px "Segoe UI", Roboto, Arial, sans-serif';
     ctx.fillText('— Immobiliare Giancani', w / 2, midBottom + 84);
     ctx.restore();
-  } else if (styleKey === 'una_casa_esigenze' || styleKey === 'cornice_immobile') {
-    const isEsigenze = styleKey === 'una_casa_esigenze';
-    const archColor = getArchitecturalBrandColor(pal.primary);
+  } else if (styleKey === 'investimento_navy_gold') {
+    const navy = '#0b1d36';
+    const gold = '#d4af37';
+    const goldSoft = '#f3d273';
+    ctx.fillStyle = navy;
+    ctx.fillRect(0, 0, w, h);
+
+    // Hero photo alta con sfumatura sinistra verso Navy
+    const heroH = 560;
+    drawCoverPhoto(ctx, imgObj, 0, 0, w, heroH, 0, zoomFactor);
+    const sideGrad = ctx.createLinearGradient(0, 0, w, 0);
+    sideGrad.addColorStop(0.0, 'rgba(11, 29, 54, 0.96)');
+    sideGrad.addColorStop(0.48, 'rgba(11, 29, 54, 0.90)');
+    sideGrad.addColorStop(0.84, 'rgba(11, 29, 54, 0.25)');
+    sideGrad.addColorStop(1.0, 'rgba(11, 29, 54, 0.08)');
+    ctx.fillStyle = sideGrad;
+    ctx.fillRect(0, 0, w, heroH);
+
+    drawLogoProtetto(ctx, 26, 24, 180, true);
+
+    // Bollino circolare oro in alto a destra
+    const cx = w - 92;
+    const cy = 94;
+    ctx.save();
+    ctx.beginPath();
+    ctx.arc(cx, cy, 66, 0, Math.PI * 2);
+    ctx.fillStyle = gold;
+    ctx.fill();
+    ctx.lineWidth = 3;
+    ctx.strokeStyle = '#ffffff';
+    ctx.stroke();
+    ctx.fillStyle = navy;
+    ctx.textAlign = 'center';
+    ctx.font = '800 13px sans-serif';
+    ctx.fillText('PROPOSTA', cx, cy - 22);
+    ctx.font = '900 21px sans-serif';
+    ctx.fillText(prezzoStr.slice(0, 12), cx, cy + 12);
+    ctx.restore();
+
+    ctx.textAlign = 'left';
+    ctx.fillStyle = '#ffffff';
+    ctx.font = '900 32px sans-serif';
+    ctx.fillText('OPPORTUNITÀ', 28, 128);
+    ctx.font = '900 31px sans-serif';
+    ctx.fillText(titoloClean.toUpperCase().slice(0, 22), 28, 166);
+    ctx.fillStyle = goldSoft;
+    ctx.font = '900 24px sans-serif';
+    ctx.fillText((stanzaStr || 'IMMOBILE ESCLUSIVO').slice(0, 24), 28, 198);
+
+    // Barra Oro Località
+    drawCardShadow(28, 214, 430, 38, 19, gold);
+    ctx.fillStyle = navy;
+    ctx.font = '900 16px sans-serif';
+    ctx.fillText(`📍 ${zonaStr.toUpperCase().slice(0, 32)}`, 44, 239);
+
+    ctx.fillStyle = '#ffffff';
+    ctx.font = '800 17px sans-serif';
+    ctx.fillText(`📐 SUPERFICIE: ${mqStr.toUpperCase()}`, 28, 286);
+    ctx.fillStyle = goldSoft;
+    ctx.font = '800 16px sans-serif';
+    ctx.fillText(`💰 VALORE: ${prezzoStr}`, 28, 314);
+    ctx.fillStyle = '#f1f5f9';
+    ctx.font = '18px sans-serif';
+    drawWrappedText(ctx, colF, 28, 352, 430, 26, 6);
+
+    // Fascia Oro Centrale
+    ctx.fillStyle = gold;
+    ctx.fillRect(0, heroH, w, 50);
+    ctx.fillStyle = navy;
+    ctx.textAlign = 'center';
+    ctx.font = '900 17px sans-serif';
+    ctx.fillText('🔒 VALUTAZIONE CERTIFICATA • VISITA CONSIGLIATA', w / 2, heroH + 31);
+
+    // Striscia 3 foto affiancate
+    const stripY = heroH + 50;
+    const stripH = 276;
+    const cellW = Math.floor(w / 3);
+    const e0 = Array.isArray(item.extraImgs) && item.extraImgs[0] ? item.extraImgs[0] : imgObj;
+    const e1 = Array.isArray(item.extraImgs) && item.extraImgs[1] ? item.extraImgs[1] : imgObj;
+    [
+      { img: imgObj, z: zoomFactor },
+      { img: e0, z: e0 !== imgObj ? zoomFactor : Math.max(1.22, zoomFactor * 1.2) },
+      { img: e1, z: e1 !== imgObj ? zoomFactor : Math.max(1.36, zoomFactor * 1.32) }
+    ].forEach((cell, i) => {
+      drawCoverPhoto(ctx, cell.img, i * cellW, stripY, cellW + 2, stripH, 0, cell.z);
+      if (i > 0) {
+        ctx.fillStyle = navy;
+        ctx.fillRect(i * cellW - 2, stripY, 4, stripH);
+      }
+    });
+
+    // 4 colonne bottom perks
+    const barY = stripY + stripH;
+    ctx.fillStyle = navy;
+    ctx.fillRect(0, barY, w, h - barY - 120);
+    const colW = w / 4;
+    [
+      { k: 'SUPERFICIE', v: mqStr.slice(0, 15) },
+      { k: 'ZONA', v: zonaStr.slice(0, 15) },
+      { k: 'PREZZO', v: prezzoStr.slice(0, 15) },
+      { k: 'CONTATTO', v: '320 166 7156' }
+    ].forEach((p, idxC) => {
+      const xC = idxC * colW;
+      if (idxC > 0) {
+        ctx.strokeStyle = 'rgba(212,175,55,0.35)';
+        ctx.lineWidth = 1.5;
+        ctx.beginPath();
+        ctx.moveTo(xC, barY + 24);
+        ctx.lineTo(xC, h - 138);
+        ctx.stroke();
+      }
+      ctx.fillStyle = goldSoft;
+      ctx.font = '900 14px sans-serif';
+      ctx.textAlign = 'center';
+      ctx.fillText(p.k, xC + colW / 2, barY + 62);
+      ctx.fillStyle = '#ffffff';
+      ctx.font = '800 15px sans-serif';
+      drawWrappedText(ctx, p.v, xC + colW / 2, barY + 100, colW - 14, 20, 2);
+    });
+
+    // Barra Finale Oro + Targa Immobiliare Giancani
+    ctx.fillStyle = gold;
+    ctx.fillRect(0, h - 120, w, 120);
+    drawCardShadow(24, h - 104, w - 48, 88, 16, navy);
+    ctx.textAlign = 'center';
+    ctx.fillStyle = '#ffffff';
+    ctx.font = '700 16px sans-serif';
+    ctx.fillText('Corso Vittorio Veneto 151, Favara • 320 166 7156', w / 2, h - 68);
+    ctx.fillStyle = goldSoft;
+    ctx.font = '900 21px sans-serif';
+    ctx.fillText('— Immobiliare Giancani', w / 2, h - 34);
+  } else if (styleKey === 'esigenze_emerald_clean' || styleKey === 'una_casa_esigenze' || styleKey === 'cornice_immobile') {
+    const isCleanEmerald = styleKey === 'esigenze_emerald_clean';
+    const isEsigenze = isCleanEmerald || styleKey === 'una_casa_esigenze';
+    const archColor = isCleanEmerald ? '#065f46' : getArchitecturalBrandColor(pal.primary);
     const ivoryHex = '#f7f8f4';
 
     // 1. Sfondo avorio architettonico superiore + Foto Immobile nitida nella metà medio-inferiore
@@ -3264,6 +3410,87 @@ function disegnaGraficaSocialCanvas(canvas, item, styleKey, palette, imgObjOverr
     ctx.font = isEd ? '20.5px Georgia, serif' : '20.5px sans-serif';
     drawWrappedText(ctx, colF, 52, cardY + 132, w - 104, 29, 7);
     drawAgencyFooterLine(ctx, 52, w - 52, cardY + 402, pal.primary, '#64748b');
+  } else if (
+    ['metroquadro_gradient', 'professionecasa_sidebar', 'arco_architettonico', 'tech_card_modern',
+     'vogue_editorial', 'diamond_prestige', 'country_chic_sage', 'cinematic_hero',
+     'cam_hero_badge', 'tempocasa_multiphoto', 'al_tuo_fianco_passo_dopo_passo', 'servizi_360'].includes(styleKey)
+  ) {
+    // Rendering dedicato per gli stili Bot Unificati
+    const isSage = styleKey === 'country_chic_sage';
+    const isEmeraldArco = styleKey === 'arco_architettonico';
+    const isRedBar = styleKey === 'professionecasa_sidebar';
+    const isCinema = styleKey === 'cinematic_hero' || styleKey === 'vogue_editorial';
+    const isDiamond = styleKey === 'diamond_prestige';
+    const isTech = styleKey === 'tech_card_modern';
+
+    const bgHex = isSage ? '#3f6212' : (isEmeraldArco ? '#065f46' : (isDiamond ? '#18181b' : '#0f172a'));
+    const accHex = isTech ? '#06b6d4' : (isSage ? '#fef3c7' : (isRedBar ? '#ef4444' : '#d4af37'));
+
+    ctx.fillStyle = bgHex;
+    ctx.fillRect(0, 0, w, h);
+
+    if (isRedBar) {
+      drawCoverPhoto(ctx, imgObj, 195, 0, w - 195, 840, 0, zoomFactor);
+      ctx.fillStyle = '#b91c1c';
+      ctx.fillRect(0, 0, 195, h);
+      drawLogoProtetto(ctx, 12, 26, 170, true);
+    } else if (isDiamond) {
+      ctx.save();
+      ctx.beginPath();
+      ctx.moveTo(w / 2, 130);
+      ctx.lineTo(w - 46, 470);
+      ctx.lineTo(w / 2, 810);
+      ctx.lineTo(46, 470);
+      ctx.closePath();
+      ctx.clip();
+      drawCoverPhoto(ctx, imgObj, 0, 120, w, 700, 0, zoomFactor);
+      ctx.restore();
+      ctx.strokeStyle = '#38bdf8';
+      ctx.lineWidth = 5;
+      ctx.beginPath();
+      ctx.moveTo(w / 2, 130);
+      ctx.lineTo(w - 46, 470);
+      ctx.lineTo(w / 2, 810);
+      ctx.lineTo(46, 470);
+      ctx.closePath();
+      ctx.stroke();
+      drawLogoProtetto(ctx, (w - 190) / 2, 26, 190, true);
+    } else {
+      const padFrame = isCinema ? 0 : 28;
+      const topFrame = isCinema ? 132 : 124;
+      const hFrame = isCinema ? 690 : 690;
+      drawCoverPhoto(ctx, imgObj, padFrame, topFrame, w - padFrame * 2, hFrame, isCinema ? 0 : 22, zoomFactor);
+      drawLogoProtetto(ctx, 28, 28, 185, true);
+      drawCardShadow(w - 266, 32, 238, 52, 26, accHex);
+      ctx.fillStyle = '#0f172a';
+      ctx.font = '900 22px sans-serif';
+      ctx.textAlign = 'center';
+      ctx.fillText(prezzoStr, w - 147, 65);
+    }
+
+    if (stanzaStr && !isRedBar) {
+      drawRoomPill(ctx, stanzaStr, 34, 748, 'rgba(15,23,42,0.86)', accHex);
+    }
+
+    const cardLeft = isRedBar ? 212 : 28;
+    const cardW = w - cardLeft - 28;
+    const cardY = 824;
+    const cardFill = isSage ? 'rgba(254,243,199,0.96)' : (isTech || isDiamond || isCinema || styleKey === 'metroquadro_gradient' ? 'rgba(15,23,42,0.92)' : 'rgba(255,255,255,0.96)');
+    const titleInk = (cardFill.includes('255') || isSage) ? '#0f172a' : '#ffffff';
+    const bodyInk = (cardFill.includes('255') || isSage) ? '#334155' : '#e2e8f0';
+
+    drawCardShadow(cardLeft, cardY, cardW, 424, 22, cardFill, accHex, 3);
+    ctx.textAlign = 'left';
+    ctx.fillStyle = isSage ? '#3f6212' : accHex;
+    ctx.font = '800 18px sans-serif';
+    ctx.fillText(`📍 ${zonaStr} • 📐 ${mqStr}`, cardLeft + 22, cardY + 42);
+    ctx.fillStyle = titleInk;
+    ctx.font = '900 28px sans-serif';
+    ctx.fillText(titoloClean.slice(0, 30), cardLeft + 22, cardY + 80);
+    ctx.fillStyle = bodyInk;
+    ctx.font = '20px sans-serif';
+    drawWrappedText(ctx, colF, cardLeft + 22, cardY + 122, cardW - 44, 28, 7);
+    drawAgencyFooterLine(ctx, cardLeft + 22, cardLeft + cardW - 22, cardY + 394, isSage ? '#3f6212' : accHex, bodyInk);
   } else {
     // split_screen & marketing_banner
     const isBanner = styleKey === 'marketing_banner';
@@ -3700,9 +3927,10 @@ function renderGrafiche0840Cards(items) {
             <button type="button" class="btn-story-social btn-story-tt" data-graf-story="tiktok" data-graf-idx="${idx}">🎵 TikTok</button>
           </div>
           <div class="row-actions" style="margin-top:6px;">
-            <button type="button" class="btn-bot-channels" data-graf-bot="${idx}" style="flex:1.6;">🤖 Bot Canali</button>
-            ${it.tabName ? `<button type="button" class="btn btn-outline btn-sm" data-graf-reroll="${idx}" style="flex:1;">🎲 Foto</button>` : ''}
-            <button type="button" class="btn btn-outline btn-sm" data-graf-dlvid="${idx}" style="flex:0.9;">🎬 Video</button>
+            <button type="button" class="btn btn-emerald btn-sm" data-graf-pub-now="${idx}" style="flex:1.4;font-weight:900;">📤 Invia</button>
+            <button type="button" class="btn-bot-channels" data-graf-bot="${idx}" style="flex:1.3;">🤖 Canali</button>
+            ${it.tabName ? `<button type="button" class="btn btn-outline btn-sm" data-graf-reroll="${idx}" style="flex:0.9;">🎲 Foto</button>` : ''}
+            <button type="button" class="btn btn-outline btn-sm" data-graf-dlvid="${idx}" style="flex:0.8;">🎬</button>
             <button type="button" class="btn btn-outline btn-sm" data-graf-dl="${idx}" style="flex:0.7;">🖼️</button>
           </div>
           ${it.tabName ? `<div style="margin-top:6px;"><button type="button" class="btn btn-outline btn-sm" data-graf-del-imm="${idx}" style="width:100%;border-color:#dc2626;color:#dc2626;background:rgba(220,38,38,0.06);font-weight:800;">🗑️ Elimina da Sheet &amp; Galleria</button></div>` : ''}
@@ -3716,7 +3944,7 @@ function renderGrafiche0840Cards(items) {
     const stKey = getResolvedStyleKey(idx);
     const pal = getPaletteGiornoCorrente(idx);
     disegnaGraficaSocialCanvas(cvs, it, stKey, pal, it.imgObj || null, 1.0);
-    if (stKey === 'scheda_diagonale' && it.tabName && !it._extraImgsLoaded) {
+    if ((stKey === 'scheda_diagonale' || stKey === 'investimento_navy_gold' || stKey === 'tempocasa_multiphoto') && it.tabName && !it._extraImgsLoaded) {
       caricaFotoExtraPerSchedaDiagonale(it, idx);
     }
   });
@@ -3726,6 +3954,9 @@ function renderGrafiche0840Cards(items) {
   });
   grid.querySelectorAll('[data-graf-story]').forEach((b) => {
     b.onclick = () => condividiGraficaSuStoriaApp(Number(b.dataset.grafIdx), b.dataset.grafStory);
+  });
+  grid.querySelectorAll('[data-graf-pub-now]').forEach((b) => {
+    b.onclick = () => pubblicaSingolaGraficaInviaOra(Number(b.dataset.grafPubNow), b);
   });
   grid.querySelectorAll('[data-graf-bot]').forEach((b) => {
     b.onclick = () => inviaGraficaBotCanali(Number(b.dataset.grafBot), false);
@@ -3862,6 +4093,125 @@ async function caricaFeedXmlGraficheFallback() {
     return out;
   } catch {
     return [];
+  }
+}
+
+const LS_BOT_ORARIO_CFG = 'GIANCANI_BOT_GRAFICHE_ORARIO_V1';
+
+async function caricaConfigOrarioBotGrafiche() {
+  const inpTime = $('#inpBotOrarioAvvio');
+  const chkAtt = $('#chkBotAttivoOrario');
+  const lblSt = $('#lblBotOrarioStatus');
+  if (!inpTime) return;
+  try {
+    const localCfg = JSON.parse(localStorage.getItem(LS_BOT_ORARIO_CFG) || 'null');
+    if (localCfg?.ora_inizio) inpTime.value = localCfg.ora_inizio;
+    if (chkAtt && localCfg?.attivo !== undefined) chkAtt.checked = !!localCfg.attivo;
+  } catch {}
+  try {
+    const raw = await nativeOrWebFetchText(`${GAS_WEBAPP_URL}?action=get_orario_bot_grafiche&ts=${Date.now()}`, false);
+    const data = JSON.parse(raw || '{}');
+    if (data && data.ora_inizio) {
+      inpTime.value = data.ora_inizio;
+      if (chkAtt && data.attivo !== undefined) chkAtt.checked = !!data.attivo;
+      localStorage.setItem(LS_BOT_ORARIO_CFG, JSON.stringify(data));
+      if (lblSt) {
+        lblSt.textContent = `⏰ Programmato alle ${data.ora_inizio} (${data.attivo !== false ? 'Attivo' : 'Sospeso'}) • Stile: ${data.stile || 'auto'} — 27 grafiche unificate`;
+      }
+    }
+  } catch {}
+}
+
+async function salvaOrarioBotGraficheDaApp() {
+  const oraInizio = $('#inpBotOrarioAvvio')?.value || '08:00';
+  const attivo = $('#chkBotAttivoOrario') ? $('#chkBotAttivoOrario').checked : true;
+  const stile = $('#selGraficheStile0840')?.value || 'auto';
+  const btn = $('#btnSalvaOrarioBot');
+  const lblSt = $('#lblBotOrarioStatus');
+  if (btn) { btn.disabled = true; btn.textContent = '⏳ Salvataggio...'; }
+  try {
+    localStorage.setItem(LS_BOT_ORARIO_CFG, JSON.stringify({ ora_inizio: oraInizio, attivo, stile }));
+    const res = await gasPostJson({
+      action: 'salva_orario_bot_grafiche',
+      ora_inizio: oraInizio,
+      attivo,
+      stile
+    });
+    const m = oraInizio.match(/^(\d{1,2}):(\d{2})$/);
+    if (m && window.GiancaniNative?.scheduleDailyNovita) {
+      try { window.GiancaniNative.scheduleDailyNovita(Number(m[1]), Number(m[2])); } catch {}
+    }
+    if (lblSt) {
+      lblSt.textContent = `✅ Salvato: Avvio alle ${oraInizio} (${attivo ? 'Attivo' : 'Sospeso'}) • Stile: ${stile}`;
+    }
+    showToast(res?.messaggio || `⏰ Orario bot impostato alle ${oraInizio}!`);
+  } catch (err) {
+    showToast(`⚠️ Salvato sul dispositivo (${oraInizio}), errore sync server: ${err.message}`);
+  } finally {
+    if (btn) { btn.disabled = false; btn.textContent = '⏰ Imposta Orario'; }
+  }
+}
+
+async function pubblicaSingolaGraficaInviaOra(idx, btn) {
+  const item = (state.grafiche0840Items || [])[idx];
+  if (!item) return;
+  const styleKey = getResolvedStyleKey(idx);
+  const origTxt = btn ? btn.textContent : '📤 Invia';
+  if (btn) { btn.disabled = true; btn.textContent = '⏳ Invio...'; }
+  try {
+    const [resBotCanali, resCloud] = await Promise.all([
+      inviaGraficaBotCanali(idx, true).catch(() => ({ tgOk: 0 })),
+      gasPostJson({
+        action: 'pubblica_bot_grafiche_ora',
+        soloSingolaCard: true,
+        stile: styleKey,
+        fotoUrl: item.pic || '',
+        titolo: item.titolo || '',
+        stanza: item.stanza || '',
+        mq: normalizzaMetriQuadriStr(item.mq || '120'),
+        prezzo: item.prezzo || '',
+        testoF: getCaptionGraficaColF(item)
+      }).catch(() => null)
+    ]);
+    const stBox = $('#graficheBotStatusBanner');
+    if (stBox) {
+      stBox.style.display = 'block';
+      stBox.innerHTML = `📤 <strong>Inviato Ora (${escapeHtml(item.titolo)}):</strong> Telegram OK (${resBotCanali?.tgOk || 0})${resCloud?.success ? ' • Social FB/Storie avviati' : ''}. — Immobiliare Giancani`;
+    }
+    showToast(`📤 "${item.titolo}" inviato sui canali!`);
+  } catch (err) {
+    showToast(`⚠️ Errore invio: ${err.message}`);
+  } finally {
+    if (btn) { btn.disabled = false; btn.textContent = origTxt; }
+  }
+}
+
+async function pubblicaBotGraficheTuttoOra() {
+  const btn = $('#btnInviaBotPubblicaOra');
+  const stile = $('#selGraficheStile0840')?.value || getResolvedStyleKey(0) || 'auto';
+  const list = state.grafiche0840Items || [];
+  if (btn) { btn.disabled = true; btn.textContent = '⏳ Avvio Bot...'; }
+  try {
+    const resCloud = await gasPostJson({
+      action: 'pubblica_bot_grafiche_ora',
+      stile,
+      forzaReset: false
+    }).catch(() => null);
+    let tgCount = 0;
+    for (let i = 0; i < Math.min(list.length, 3); i++) {
+      const r = await inviaGraficaBotCanali(i, true).catch(() => ({ tgOk: 0 }));
+      tgCount += Number(r?.tgOk || 0);
+    }
+    const stBox = $('#graficheBotStatusBanner');
+    if (stBox) {
+      stBox.style.display = 'block';
+      stBox.innerHTML = `🚀 <strong>Invio Avviato!</strong> ${escapeHtml(resCloud?.messaggio || 'Bot Automatico in esecuzione su FB, IG, YouTube e Telegram.')} (${tgCount} invii diretti da App) — Immobiliare Giancani`;
+    }
+    showToast(resCloud?.messaggio || '🚀 Bot Grafiche avviato adesso!');
+  } catch (err) {
+    showToast(`⚠️ Errore avvio bot: ${err.message}`);
+  } finally {
+    if (btn) { btn.disabled = false; btn.textContent = '📤 INVIA / PUBBLICA BOT ORA'; }
   }
 }
 
@@ -4248,6 +4598,9 @@ export function bindGalleriaEvents() {
   });
   if ($('#btnRollGrafiche0840')) $('#btnRollGrafiche0840').onclick = () => caricaGraficheDelGiorno0840(true, true);
   if ($('#btnRefreshGrafiche0840')) $('#btnRefreshGrafiche0840').onclick = () => caricaGraficheDelGiorno0840(true, false);
+  if ($('#btnSalvaOrarioBot')) $('#btnSalvaOrarioBot').onclick = salvaOrarioBotGraficheDaApp;
+  if ($('#btnInviaBotPubblicaOra')) $('#btnInviaBotPubblicaOra').onclick = pubblicaBotGraficheTuttoOra;
+  caricaConfigOrarioBotGrafiche();
   if ($('#selGraficheStile0840')) $('#selGraficheStile0840').onchange = () => {
     stopGraficaMusicPreview();
     (state.grafiche0840Items || []).forEach((it) => { delete it._cachedVideo; });

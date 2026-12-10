@@ -4168,14 +4168,14 @@ async function caricaPromoPortaliReminderCfg() {
   let liveStato = null;
   try {
     const rawSt = await nativeOrWebFetchText(
-      `https://raw.githubusercontent.com/giancaniimmobiliare2-droid/immobiliare-giancani-automazioni/main/stato_promo_portali.json?ts=${Date.now()}`,
+      `https://raw.githubusercontent.com/giancaniimmobiliare2-droid/tv-immobiliare-giancani/main/stato_promo_portali.json?ts=${Date.now()}`,
       false
     );
     if (rawSt && rawSt.trim().startsWith('{')) liveStato = JSON.parse(rawSt);
   } catch {}
   try {
     const rawCfg = await nativeOrWebFetchText(
-      `https://raw.githubusercontent.com/giancaniimmobiliare2-droid/immobiliare-giancani-automazioni/main/config_promo_portali.json?ts=${Date.now()}`,
+      `https://raw.githubusercontent.com/giancaniimmobiliare2-droid/tv-immobiliare-giancani/main/config_promo_portali.json?ts=${Date.now()}`,
       false
     );
     if (rawCfg && rawCfg.trim().startsWith('{')) {

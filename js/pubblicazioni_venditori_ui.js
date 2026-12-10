@@ -83,10 +83,99 @@ function renderPubblicazioniVenditori() {
   grid.innerHTML = filtered.map(formattaCardPubblicazioneVenditore).join('');
 }
 
+export async function caricaOpzioniImmobiliPerIncrocio() {
+  const selImm = document.getElementById('pvSelectImmobile');
+  const selDir = document.getElementById('pvSelectDriveFolder');
+  try {
+    const [rImm, rDir] = await Promise.all([
+      fetch(`${VP_MONITOR_URL}?action=get_elenco_immobili&ts=${Date.now()}`, { cache: 'no-store' }).then((r) => r.json()).catch(() => null),
+      fetch(`${VP_MONITOR_URL}?action=get_drive_folders&ts=${Date.now()}`, { cache: 'no-store' }).then((r) => r.json()).catch(() => null)
+    ]);
+    if (selImm && rImm && Array.isArray(rImm.immobili)) {
+      selImm.innerHTML = '<option value="">-- Seleziona Immobile Sheet --</option>';
+      rImm.immobili
+        .filter((x) => x.tabName && x.tabName !== 'REPORT_48H_BOT')
+        .forEach((imm) => {
+          const opt = document.createElement('option');
+          opt.value = imm.tabName;
+          opt.textContent = `${imm.nome || imm.tabName} (${imm.totFoto || 0} foto)`;
+          selImm.appendChild(opt);
+        });
+    }
+    if (selDir) {
+      const folders = Array.isArray(rDir) ? rDir : (rDir && Array.isArray(rDir.folders) ? rDir.folders : []);
+      selDir.innerHTML = '<option value="">(Opzionale) Cartella Drive extra</option>';
+      folders.forEach((f) => {
+        const opt = document.createElement('option');
+        opt.value = f.id;
+        opt.textContent = f.cleanName || f.name;
+        selDir.appendChild(opt);
+      });
+    }
+  } catch (e) {}
+}
+
+export async function incrociaVenditoreConImmobile() {
+  const username = (document.getElementById('pvNewUser')?.value || '').trim();
+  const password = (document.getElementById('pvNewPass')?.value || '').trim();
+  const nomeCliente = (document.getElementById('pvNewNome')?.value || '').trim();
+  const idImmobile = (document.getElementById('pvSelectImmobile')?.value || '').trim();
+  const cartellaDriveId = (document.getElementById('pvSelectDriveFolder')?.value || '').trim();
+  const msgEl = document.getElementById('pvIncrociaMsg');
+
+  if (!username || !password || !idImmobile) {
+    if (msgEl) {
+      msgEl.style.color = '#dc2626';
+      msgEl.textContent = 'Compila Username, Password e scegli un Immobile.';
+    }
+    return;
+  }
+
+  if (msgEl) {
+    msgEl.style.color = '#334155';
+    msgEl.textContent = 'Salvataggio incrocio in corso...';
+  }
+
+  try {
+    const res = await fetch(VP_MONITOR_URL, {
+      method: 'POST',
+      headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+      body: JSON.stringify({
+        action: 'venditore_incrocia_immobile',
+        username,
+        password,
+        nomeCliente,
+        idImmobile,
+        cartellaDriveId
+      })
+    });
+    const data = await res.json();
+    if (!data || !data.ok) {
+      if (msgEl) {
+        msgEl.style.color = '#dc2626';
+        msgEl.textContent = (data && data.error) || 'Errore incrocio';
+      }
+      return;
+    }
+    if (msgEl) {
+      msgEl.style.color = '#059669';
+      msgEl.textContent = `✅ Collegato "${data.username}" -> ${data.indirizzo} (${data.mediaCount} foto/video)!`;
+    }
+    await caricaPubblicazioniVenditori();
+  } catch (err) {
+    if (msgEl) {
+      msgEl.style.color = '#dc2626';
+      msgEl.textContent = 'Errore rete: ' + err.message;
+    }
+  }
+}
+
 export async function caricaPubblicazioniVenditori() {
   const statusEl = document.getElementById('pvStatusLabel');
   const sheetBtn = document.getElementById('pvBtnOpenSheet');
   if (statusEl) statusEl.textContent = 'Aggiornamento pubblicazioni da Log Clienti Immobiliare...';
+  const selImm = document.getElementById('pvSelectImmobile');
+  if (selImm && selImm.options.length <= 1) caricaOpzioniImmobiliPerIncrocio();
 
   try {
     const res = await fetch(`${VP_MONITOR_URL}?action=venditore_portale_pubblicazioni&ts=${Date.now()}`, {
@@ -112,6 +201,8 @@ export async function caricaPubblicazioniVenditori() {
 document.addEventListener('DOMContentLoaded', () => {
   const btnRef = document.getElementById('pvBtnRefresh');
   const filterInp = document.getElementById('pvFilterInput');
+  const btnIncr = document.getElementById('pvBtnIncrocia');
   if (btnRef) btnRef.addEventListener('click', () => caricaPubblicazioniVenditori());
   if (filterInp) filterInp.addEventListener('input', () => renderPubblicazioniVenditori());
+  if (btnIncr) btnIncr.addEventListener('click', () => incrociaVenditoreConImmobile());
 });

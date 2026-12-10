@@ -2267,6 +2267,26 @@
 
         <div id="pvStatusLabel" style="font-size:12.5px;color:#334155;font-weight:700;margin-bottom:10px;">Premi Aggiorna per caricare le pubblicazioni...</div>
 
+        <!-- INCROCIA VENDITORE CON IMMOBILE REALE (1-CLICK) -->
+        <div style="background:#f8fafc;border:1px solid #cbd5e1;border-radius:12px;padding:12px;margin-bottom:14px;">
+          <strong style="font-size:13px;color:#0f172a;display:block;margin-bottom:8px;">🔗 Incrocia / Collega Venditore con Immobile Reale</strong>
+          <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:8px;">
+            <input type="text" id="pvNewUser" placeholder="Username (es. mario_rossi)" style="padding:9px;border:1px solid #cbd5e1;border-radius:8px;">
+            <input type="text" id="pvNewPass" placeholder="Password (es. giancani2026)" style="padding:9px;border:1px solid #cbd5e1;border-radius:8px;">
+            <input type="text" id="pvNewNome" placeholder="Nome Proprietario" style="padding:9px;border:1px solid #cbd5e1;border-radius:8px;">
+            <select id="pvSelectImmobile" style="padding:9px;border:1px solid #cbd5e1;border-radius:8px;">
+              <option value="">Caricamento immobili...</option>
+            </select>
+            <select id="pvSelectDriveFolder" style="padding:9px;border:1px solid #cbd5e1;border-radius:8px;">
+              <option value="">(Opzionale) Cartella Drive foto/video</option>
+            </select>
+          </div>
+          <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-top:8px;">
+            <button type="button" id="pvBtnIncrocia" class="btn btn-primary btn-sm" style="width:auto;background:#dc2626;border-color:#dc2626;">🔗 Incrocia &amp; Salva Account</button>
+            <span id="pvIncrociaMsg" style="font-size:12px;font-weight:700;color:#059669;"></span>
+          </div>
+        </div>
+
         <div style="margin-bottom:12px;">
           <strong style="font-size:12.5px;color:#0f172a;display:block;margin-bottom:6px;">👥 Account Clienti &amp; Stato Pausa 4 Ore</strong>
           <div id="pvClientiStatoGrid" style="display:grid;grid-template-columns:repeat(auto-fill,minmax(240px,1fr));gap:8px;"></div>

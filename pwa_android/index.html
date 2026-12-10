@@ -101,6 +101,14 @@
         </div>
       </button>
 
+      <button type="button" class="drawer-item" data-drawer-step="7">
+        <div class="drawer-icon" style="background:#fef2f2; color:#dc2626;">🔐</div>
+        <div class="drawer-item-text">
+          <strong>Pubblicazioni Clienti Venditori</strong>
+          <span>Storie FB, IG e Threads da Vendi Con Giancani</span>
+        </div>
+      </button>
+
       <div class="drawer-section-label" style="margin-top:14px;">STRUMENTI RAPIDI</div>
       <button type="button" class="drawer-item" id="btnDrawerOpenTutorial">
         <div class="drawer-icon" style="background:#fef3c7; color:#b45309;">📖</div>
@@ -217,6 +225,14 @@
           </div>
           <button type="button" id="btnHomeOpenPromoPortaliReminder" class="btn btn-gold btn-sm" style="width:auto; white-space:nowrap;">⚙️ Apri / Modifica</button>
         </div>
+      </div>
+
+      <div style="margin-top:10px; background:#ffffff; border:2px solid #dc2626; border-radius:16px; padding:12px 14px; display:flex; justify-content:space-between; align-items:center; gap:10px; flex-wrap:wrap;">
+        <div>
+          <strong style="font-size:13.5px; color:#dc2626;">🔐 Monitor Pubblicazioni App Venditori</strong>
+          <div style="font-size:11.5px; color:#475569; margin-top:2px;">Vedi in tempo reale le storie pubblicate dai proprietari su Facebook, Instagram e Threads (pausa 4 ore).</div>
+        </div>
+        <button type="button" class="btn btn-primary btn-sm" data-tile-step="7" style="width:auto; background:#dc2626; border-color:#dc2626;">📊 Apri Monitor</button>
       </div>
     </section>
 
@@ -2232,6 +2248,33 @@
 
         <div id="annunciPubblicatiStatus" style="font-size:12px;color:#334155;font-weight:700;margin-bottom:10px;">Caricamento annunci dal feed XML in corso...</div>
         <div id="annunciPubblicatiGrid" style="display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:14px;"></div>
+      </div>
+    </section>
+
+    <!-- STEP 7: MONITORAGGIO PUBBLICAZIONI CLIENTI VENDITORI -->
+    <section class="step-panel" data-step="7" id="step-pubblicazioni-venditori" style="display:none;">
+      <div class="card">
+        <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px;margin-bottom:12px;">
+          <div>
+            <h2 style="margin:0;color:#dc2626;">🔐 Pubblicazioni Clienti Venditori</h2>
+            <p class="muted" style="margin:2px 0 0;">Cronologia in tempo reale delle storie pubblicate dall'app <strong>Vendi Con Giancani Immo</strong> (FB, IG, Threads).</p>
+          </div>
+          <div style="display:flex;gap:8px;flex-wrap:wrap;">
+            <a id="pvBtnOpenSheet" href="https://docs.google.com/spreadsheets/d/1s68pw0WEUcV0ZqltiahAqCp_r5rsycSjxKNh0VZQq_g/edit" target="_blank" rel="noopener" class="btn btn-outline btn-sm" style="width:auto;text-decoration:none;">📊 Apri Sheet Login</a>
+            <button type="button" id="pvBtnRefresh" class="btn btn-gold btn-sm" style="width:auto;">🔄 Aggiorna</button>
+          </div>
+        </div>
+
+        <div id="pvStatusLabel" style="font-size:12.5px;color:#334155;font-weight:700;margin-bottom:10px;">Premi Aggiorna per caricare le pubblicazioni...</div>
+
+        <div style="margin-bottom:12px;">
+          <strong style="font-size:12.5px;color:#0f172a;display:block;margin-bottom:6px;">👥 Account Clienti &amp; Stato Pausa 4 Ore</strong>
+          <div id="pvClientiStatoGrid" style="display:grid;grid-template-columns:repeat(auto-fill,minmax(240px,1fr));gap:8px;"></div>
+        </div>
+
+        <input type="text" id="pvFilterInput" placeholder="Filtra per cliente, username, ID immobile o grafica..." style="width:100%;padding:10px 12px;border:1px solid #cbd5e1;border-radius:10px;margin-bottom:12px;font-size:13.5px;">
+
+        <div id="pvPubblicazioniGrid" style="display:grid;grid-template-columns:repeat(auto-fill,minmax(270px,1fr));gap:14px;"></div>
       </div>
     </section>
   </main>

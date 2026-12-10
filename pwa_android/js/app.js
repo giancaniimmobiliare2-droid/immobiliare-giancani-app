@@ -26,6 +26,7 @@ import {
   renderGrigliaModuliSettore, initDocViewerModal, initTutorialModal,
   initFoglioVisitaWidget, initIncaricoVenditaWidget, initSimulatoreMutuoWidget, initAgendaGiornoWidget
 } from './agenda_fogli_visita.js';
+import { caricaPubblicazioniVenditori } from './pubblicazioni_venditori_ui.js';
 
 const STEP_AREA_TITLES = {
   0: '🏠 Home • 6 Aree Rapide',
@@ -34,7 +35,8 @@ const STEP_AREA_TITLES = {
   3: '🎨 Grafiche 08:40 & Carica su Drive',
   4: '🎬 Studio Video & Timeline Touch',
   5: '📺 Visite, Agenda & Live TV 24H',
-  6: '📡 Annunci Pubblicati (Feed XML)'
+  6: '📡 Annunci Pubblicati (Feed XML)',
+  7: '🔐 Pubblicazioni Clienti Venditori'
 };
 
 function aggiornaBadgeNatAndroid(count) {
@@ -116,7 +118,9 @@ function goStep(n) {
   $$('.step-panel').forEach((el) => {
     const match = Number(el.dataset.step) === n;
     el.classList.toggle('active', match);
-    if (el.id === 'step-annunci-pubblicati') el.style.display = match ? 'block' : 'none';
+    if (el.id === 'step-annunci-pubblicati' || el.id === 'step-pubblicazioni-venditori') {
+      el.style.display = match ? 'block' : 'none';
+    }
   });
   $$('.nav-btn').forEach((el) => el.classList.toggle('active', Number(el.dataset.step) === n));
   $$('[data-drawer-step]').forEach((el) => el.classList.toggle('active', Number(el.dataset.drawerStep) === n));
@@ -139,6 +143,7 @@ function goStep(n) {
     stopTimelinePlayback();
   }
   if (n === 5) popolaSelectLiveImmobili();
+  if (n === 7) caricaPubblicazioniVenditori();
   window.scrollTo({ top: 0, behavior: 'smooth' });
 }
 

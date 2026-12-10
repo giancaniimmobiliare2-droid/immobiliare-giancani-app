@@ -210,8 +210,9 @@
           <div>
             <strong style="font-size:13.5px; color:#fbbf24;">🌍 Promemoria: Pubblicità Portali 48 Nazioni (Storie 10:00 &amp; 19:00)</strong>
             <div id="homePromoPortaliSummary" style="font-size:11.5px; color:#e2e8f0; margin-top:4px; line-height:1.45;">
-              2 volte al giorno (ore <strong>10:00</strong> e <strong>19:00</strong>) nelle Storie con le <strong>14 grafiche</strong> (incluse le 3 nuove 48 Nazioni), colori diversi ad ogni passaggio, link portali, <strong>5 lingue (IT/EN/FR/DE/ES)</strong> e immobile random dallo Sheet (Colonna F).
+              2 volte al giorno (ore <strong>10:00</strong> e <strong>19:00</strong>) nelle Storie + <strong>Meta Threads (@giancani_immobiliare)</strong> con le <strong>14 grafiche</strong> (incluse le 3 nuove 48 Nazioni), colori diversi ad ogni passaggio, link portali, <strong>5 lingue (IT/EN/FR/DE/ES)</strong> e immobile random dallo Sheet (Colonna F).
             </div>
+            <div id="homeBadgeThreadsToken" style="display:inline-block; margin-top:6px; padding:3px 9px; border-radius:999px; font-size:11px; font-weight:700; background:#7f1d1d; color:#fecaca;">🧵 Threads: verifica token in corso...</div>
             <div id="homePromoPortaliNotaPreview" style="display:none; margin-top:6px; padding:6px 9px; background:rgba(251,191,36,0.16); border-left:3px solid #fbbf24; border-radius:6px; font-size:11.5px; color:#fef08a;"></div>
           </div>
           <button type="button" id="btnHomeOpenPromoPortaliReminder" class="btn btn-gold btn-sm" style="width:auto; white-space:nowrap;">⚙️ Apri / Modifica</button>
@@ -1229,10 +1230,16 @@
                 <label for="inpPromoOrarioSera" style="margin:0; font-size:11.5px; color:#a7f3d0; white-space:nowrap;">🌙 Sera:</label>
                 <input id="inpPromoOrarioSera" type="time" value="19:00" style="background:#fff; color:#0f172a; font-weight:800; flex:1;">
               </div>
+              <label style="display:inline-flex; align-items:center; gap:6px; font-size:11.5px; font-weight:700; color:#e2e8f0; cursor:pointer; background:rgba(255,255,255,0.08); padding:6px 10px; border-radius:8px;">
+                <input id="chkPromoPortaliThreads" type="checkbox" checked style="width:15px;height:15px;accent-color:#34d399;">
+                <span>🧵 Includi Threads (@giancani_immobiliare)</span>
+              </label>
             </div>
 
+            <div id="badgeThreadsTokenStato" style="display:inline-block; margin-bottom:7px; padding:4px 10px; border-radius:999px; font-size:11.5px; font-weight:700; background:#7f1d1d; color:#fecaca;">🧵 Threads: verifica token...</div>
+
             <div style="font-size:11px; color:#a7f3d0; margin-bottom:6px; line-height:1.4;">
-              📌 <strong>Cosa fa in automatico:</strong> sceglie 1 immobile random dal tuo Sheet con descrizione Colonna F, alterna 8 colori vivaci diversi, mostra il link portale + nazione con la scritta in <strong>Italiano + Inglese + Francese + Tedesco + Spagnolo</strong> (Onora Capital, PropertyList.es, ImmoKV.de, Agentiz, Globimmo, Listanza, FreeMLS, Superimmo, Caasa, Waa2, CasaCerta, ImmobiliareGiancani.it).
+              📌 <strong>Cosa fa in automatico:</strong> sceglie 1 immobile random dal tuo Sheet con descrizione Colonna F, alterna 8 colori vivaci diversi, pubblica su <strong>Storie FB/IG/YT/TG + Meta Threads (@giancani_immobiliare)</strong>, mostra il link portale + nazione con la scritta in <strong>Italiano + Inglese + Francese + Tedesco + Spagnolo</strong> (Onora Capital, PropertyList.es, ImmoKV.de, Agentiz, Globimmo, Listanza, FreeMLS, Superimmo, Caasa, Waa2, CasaCerta, ImmobiliareGiancani.it).
             </div>
 
             <label for="txtPromoPortaliNota" style="margin:4px 0 3px; display:block; font-size:11.5px; color:#fde68a;">📝 Promemoria Personale (se vuoi ricordarti di cambiare un portale, grafica o testo):</label>

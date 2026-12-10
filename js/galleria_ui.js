@@ -4099,10 +4099,27 @@ async function caricaFeedXmlGraficheFallback() {
 const LS_BOT_ORARIO_CFG = 'GIANCANI_BOT_GRAFICHE_ORARIO_V1';
 const LS_PROMO_PORTALI_CFG = 'GIANCANI_PROMO_PORTALI_REMINDER_V1';
 
+function aggiornaBadgeThreadsApp(liveStato) {
+  const isOk = !!(liveStato && liveStato.threads_ok === true);
+  const msg = isOk
+    ? '🧵 Threads @giancani_immobiliare: ATTIVO'
+    : '🧵 Threads @giancani_immobiliare: TOKEN DA RINNOVARE (rispondi su Telegram)';
+  const bg = isOk ? '#065f46' : '#7f1d1d';
+  const fg = isOk ? '#6ee7b7' : '#fecaca';
+  ['#badgeThreadsTokenStato', '#homeBadgeThreadsToken'].forEach((sel) => {
+    const el = $(sel);
+    if (!el) return;
+    el.textContent = msg;
+    el.style.background = bg;
+    el.style.color = fg;
+  });
+}
+
 function aggiornaUiPromoPortaliReminder(cfg, liveStato = null) {
   const inpM = $('#inpPromoOrarioMattina');
   const inpS = $('#inpPromoOrarioSera');
   const chk = $('#chkPromoPortaliAttivo');
+  const chkTh = $('#chkPromoPortaliThreads');
   const txtNota = $('#txtPromoPortaliNota');
   const lbl = $('#lblPromoPortaliStato');
   const homeSum = $('#homePromoPortaliSummary');
@@ -4111,20 +4128,24 @@ function aggiornaUiPromoPortaliReminder(cfg, liveStato = null) {
   const m = cfg?.orario_mattina || '10:00';
   const s = cfg?.orario_sera || '19:00';
   const att = cfg?.attivo !== false;
+  const thAtt = cfg?.pubblica_threads !== false;
   const nota = String(cfg?.nota_modifica || '').trim();
 
   if (inpM && !inpM.matches(':focus')) inpM.value = m;
   if (inpS && !inpS.matches(':focus')) inpS.value = s;
   if (chk) chk.checked = att;
+  if (chkTh) chkTh.checked = thAtt;
   if (txtNota && !txtNota.matches(':focus')) txtNota.value = nota;
+
+  aggiornaBadgeThreadsApp(liveStato);
 
   if (lbl) {
     const extra = liveStato?.ultimo_esito ? ` • Ultimo: ${liveStato.ultimo_esito}` : '';
-    lbl.textContent = `${att ? '✅ Attivo' : '⏸️ Sospeso'} alle ${m} e ${s} nelle Storie • 14 Grafiche (3 nuove 48 Nazioni) • IT/EN/FR/DE/ES${extra}`;
+    lbl.textContent = `${att ? '✅ Attivo' : '⏸️ Sospeso'} alle ${m} e ${s} (Storie${thAtt ? ' + Threads' : ''}) • 14 Grafiche • IT/EN/FR/DE/ES${extra}`;
   }
   if (homeSum) {
     const ult = liveStato?.ultimo_esito ? `<br><span style="color:#6ee7b7;">Ultimo invio: ${escapeHtml(liveStato.ultimo_esito)}</span>` : '';
-    homeSum.innerHTML = `${att ? '✅' : '⏸️'} Pubblica 2 volte al giorno (ore <strong>${escapeHtml(m)}</strong> e <strong>${escapeHtml(s)}</strong>) nelle Storie con le <strong>14 grafiche</strong> (incluse le 3 nuove 48 Nazioni), colori diversi, link portali, <strong>5 lingue (IT/EN/FR/DE/ES)</strong> e immobile random dallo Sheet (Colonna F).${ult}`;
+    homeSum.innerHTML = `${att ? '✅' : '⏸️'} Pubblica 2 volte al giorno (ore <strong>${escapeHtml(m)}</strong> e <strong>${escapeHtml(s)}</strong>) nelle Storie${thAtt ? ' + <strong>Meta Threads (@giancani_immobiliare)</strong>' : ''} con le <strong>14 grafiche</strong> (incluse le 3 nuove 48 Nazioni), colori diversi, link portali, <strong>5 lingue (IT/EN/FR/DE/ES)</strong> e immobile random dallo Sheet (Colonna F).${ult}`;
   }
   if (homeNota) {
     if (nota) {
@@ -4137,7 +4158,7 @@ function aggiornaUiPromoPortaliReminder(cfg, liveStato = null) {
 }
 
 async function caricaPromoPortaliReminderCfg() {
-  let cfg = { attivo: true, orario_mattina: '10:00', orario_sera: '19:00', nota_modifica: '' };
+  let cfg = { attivo: true, pubblica_threads: true, orario_mattina: '10:00', orario_sera: '19:00', nota_modifica: '' };
   try {
     const saved = JSON.parse(localStorage.getItem(LS_PROMO_PORTALI_CFG) || 'null');
     if (saved && typeof saved === 'object') cfg = { ...cfg, ...saved };
@@ -4174,6 +4195,7 @@ async function caricaPromoPortaliReminderCfg() {
 async function salvaPromoPortaliReminderDaApp() {
   const cfg = {
     attivo: $('#chkPromoPortaliAttivo') ? $('#chkPromoPortaliAttivo').checked : true,
+    pubblica_threads: $('#chkPromoPortaliThreads') ? $('#chkPromoPortaliThreads').checked : true,
     orario_mattina: $('#inpPromoOrarioMattina')?.value || '10:00',
     orario_sera: $('#inpPromoOrarioSera')?.value || '19:00',
     nota_modifica: String($('#txtPromoPortaliNota')?.value || '').trim()

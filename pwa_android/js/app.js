@@ -24,7 +24,7 @@ import {
 } from './video_diretta_ui.js';
 import {
   renderGrigliaModuliSettore, initDocViewerModal, initTutorialModal,
-  initFoglioVisitaWidget, initSimulatoreMutuoWidget, initAgendaGiornoWidget
+  initFoglioVisitaWidget, initIncaricoVenditaWidget, initSimulatoreMutuoWidget, initAgendaGiornoWidget
 } from './agenda_fogli_visita.js';
 
 const STEP_AREA_TITLES = {
@@ -219,6 +219,10 @@ function bindNavigationEvents() {
         state.vndViewMode = 'lista';
         goStep(1);
         try { selezionaVndSubTab('fogli_visita'); } catch {}
+      } else if (act === 'incarico') {
+        state.vndViewMode = 'lista';
+        goStep(1);
+        try { selezionaVndSubTab('incarico'); } catch {}
       } else if (act === 'video') {
         goStep(4);
       }
@@ -261,7 +265,7 @@ async function init() {
   try { bindNavigationEvents(); } catch (e) { console.error('Nav bind error:', e); }
 
   if ('serviceWorker' in navigator) {
-    navigator.serviceWorker.register('./sw.js?v=21').catch(() => {});
+    navigator.serviceWorker.register('./sw.js?v=22').catch(() => {});
   }
 
   window.addEventListener('beforeinstallprompt', (e) => {
@@ -358,6 +362,7 @@ async function init() {
   safeRun('initDocViewerModal', () => initDocViewerModal());
   safeRun('initTutorialModal', () => initTutorialModal((step) => goStep(step)));
   safeRun('initFoglioVisitaWidget', () => initFoglioVisitaWidget());
+  safeRun('initIncaricoVenditaWidget', () => initIncaricoVenditaWidget());
   safeRun('initSimulatoreMutuoWidget', () => initSimulatoreMutuoWidget());
   safeRun('initAgendaGiornoWidget', () => initAgendaGiornoWidget());
   safeRun('sectorDocsAgenda', () => renderGrigliaModuliSettore('agenda', 'sectorDocsAgenda'));
@@ -376,8 +381,8 @@ async function init() {
         document.querySelector('[data-ins-sub="grafiche0840"]')?.click();
         window.GiancaniNative?.clearSeenNotification?.('grafiche');
       } catch {}
-    } else if (s === 1 && sub === 'fogli_visita') {
-      try { selezionaVndSubTab('fogli_visita'); } catch {}
+    } else if (s === 1 && (sub === 'fogli_visita' || sub === 'incarico')) {
+      try { selezionaVndSubTab(sub); } catch {}
     }
   };
   window.__onNativeNavigate = applyNativeRoute;

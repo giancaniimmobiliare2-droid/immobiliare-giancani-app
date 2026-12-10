@@ -376,6 +376,7 @@ function renderVenditoriAll() {
   $('#vndPanelCards').style.display = ['privati', 'senza_recapiti', 'sospetti', 'agenzie', 'visti'].includes(state.vndSub) ? 'block' : 'none';
   $('#vndPanelPortali').style.display = state.vndSub === 'portali' ? 'block' : 'none';
   if ($('#vndPanelFogliVisita')) $('#vndPanelFogliVisita').style.display = state.vndSub === 'fogli_visita' ? 'block' : 'none';
+  if ($('#vndPanelIncarico')) $('#vndPanelIncarico').style.display = state.vndSub === 'incarico' ? 'block' : 'none';
   $('#vndAgenzieToolbar').style.display = state.vndSub === 'agenzie' ? 'block' : 'none';
 
   if (state.vndSub === 'coda') {
@@ -793,6 +794,9 @@ function renderSwipeDeckVenditori(privList, agenzieList, senzaList, mem, contatt
 
 function selezionaVndSubTab(sub) {
   state.vndSub = sub;
+  if (sub === 'fogli_visita' || sub === 'incarico') {
+    state.vndViewMode = 'lista';
+  }
   $$('#vndSubNav .sub-pill').forEach((b) => b.classList.toggle('active', b.dataset.vndSub === sub));
   renderVenditoriAll();
 }

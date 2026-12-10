@@ -4097,6 +4097,114 @@ async function caricaFeedXmlGraficheFallback() {
 }
 
 const LS_BOT_ORARIO_CFG = 'GIANCANI_BOT_GRAFICHE_ORARIO_V1';
+const LS_PROMO_PORTALI_CFG = 'GIANCANI_PROMO_PORTALI_REMINDER_V1';
+
+function aggiornaUiPromoPortaliReminder(cfg, liveStato = null) {
+  const inpM = $('#inpPromoOrarioMattina');
+  const inpS = $('#inpPromoOrarioSera');
+  const chk = $('#chkPromoPortaliAttivo');
+  const txtNota = $('#txtPromoPortaliNota');
+  const lbl = $('#lblPromoPortaliStato');
+  const homeSum = $('#homePromoPortaliSummary');
+  const homeNota = $('#homePromoPortaliNotaPreview');
+
+  const m = cfg?.orario_mattina || '10:00';
+  const s = cfg?.orario_sera || '19:00';
+  const att = cfg?.attivo !== false;
+  const nota = String(cfg?.nota_modifica || '').trim();
+
+  if (inpM && !inpM.matches(':focus')) inpM.value = m;
+  if (inpS && !inpS.matches(':focus')) inpS.value = s;
+  if (chk) chk.checked = att;
+  if (txtNota && !txtNota.matches(':focus')) txtNota.value = nota;
+
+  if (lbl) {
+    const extra = liveStato?.ultimo_esito ? ` • Ultimo: ${liveStato.ultimo_esito}` : '';
+    lbl.textContent = `${att ? '✅ Attivo' : '⏸️ Sospeso'} alle ${m} e ${s} nelle Storie • 14 Grafiche (3 nuove 48 Nazioni) • IT/EN/FR/DE/ES${extra}`;
+  }
+  if (homeSum) {
+    const ult = liveStato?.ultimo_esito ? `<br><span style="color:#6ee7b7;">Ultimo invio: ${escapeHtml(liveStato.ultimo_esito)}</span>` : '';
+    homeSum.innerHTML = `${att ? '✅' : '⏸️'} Pubblica 2 volte al giorno (ore <strong>${escapeHtml(m)}</strong> e <strong>${escapeHtml(s)}</strong>) nelle Storie con le <strong>14 grafiche</strong> (incluse le 3 nuove 48 Nazioni), colori diversi, link portali, <strong>5 lingue (IT/EN/FR/DE/ES)</strong> e immobile random dallo Sheet (Colonna F).${ult}`;
+  }
+  if (homeNota) {
+    if (nota) {
+      homeNota.style.display = 'block';
+      homeNota.textContent = `📝 Tuo promemoria: ${nota}`;
+    } else {
+      homeNota.style.display = 'none';
+    }
+  }
+}
+
+async function caricaPromoPortaliReminderCfg() {
+  let cfg = { attivo: true, orario_mattina: '10:00', orario_sera: '19:00', nota_modifica: '' };
+  try {
+    const saved = JSON.parse(localStorage.getItem(LS_PROMO_PORTALI_CFG) || 'null');
+    if (saved && typeof saved === 'object') cfg = { ...cfg, ...saved };
+  } catch {}
+  aggiornaUiPromoPortaliReminder(cfg, null);
+
+  let liveStato = null;
+  try {
+    const rawSt = await nativeOrWebFetchText(
+      `https://raw.githubusercontent.com/giancaniimmobiliare2-droid/immobiliare-giancani-automazioni/main/stato_promo_portali.json?ts=${Date.now()}`,
+      false
+    );
+    if (rawSt && rawSt.trim().startsWith('{')) liveStato = JSON.parse(rawSt);
+  } catch {}
+  try {
+    const rawCfg = await nativeOrWebFetchText(
+      `https://raw.githubusercontent.com/giancaniimmobiliare2-droid/immobiliare-giancani-automazioni/main/config_promo_portali.json?ts=${Date.now()}`,
+      false
+    );
+    if (rawCfg && rawCfg.trim().startsWith('{')) {
+      const rem = JSON.parse(rawCfg);
+      cfg = {
+        ...rem,
+        ...cfg,
+        orario_mattina: cfg.orario_mattina || rem.orario_mattina || '10:00',
+        orario_sera: cfg.orario_sera || rem.orario_sera || '19:00',
+        nota_modifica: cfg.nota_modifica || rem.nota_modifica || ''
+      };
+    }
+  } catch {}
+  aggiornaUiPromoPortaliReminder(cfg, liveStato);
+}
+
+async function salvaPromoPortaliReminderDaApp() {
+  const cfg = {
+    attivo: $('#chkPromoPortaliAttivo') ? $('#chkPromoPortaliAttivo').checked : true,
+    orario_mattina: $('#inpPromoOrarioMattina')?.value || '10:00',
+    orario_sera: $('#inpPromoOrarioSera')?.value || '19:00',
+    nota_modifica: String($('#txtPromoPortaliNota')?.value || '').trim()
+  };
+  const btn = $('#btnSalvaPromoPortaliCfg');
+  if (btn) { btn.disabled = true; btn.textContent = '⏳ Salvataggio...'; }
+  try {
+    localStorage.setItem(LS_PROMO_PORTALI_CFG, JSON.stringify(cfg));
+    aggiornaUiPromoPortaliReminder(cfg, null);
+    await gasPostJson({
+      action: 'salva_config_promo_portali',
+      ...cfg
+    }).catch(() => null);
+    showToast(`💾 Promemoria Portali salvato (${cfg.orario_mattina} / ${cfg.orario_sera}) — Immobiliare Giancani`);
+  } finally {
+    if (btn) { btn.disabled = false; btn.textContent = '💾 Salva Orari & Promemoria'; }
+  }
+}
+
+async function pubblicaPromoPortaliOraDaApp() {
+  const btn = $('#btnPubblicaPromoPortaliOra');
+  if (btn) { btn.disabled = true; btn.textContent = '⏳ Invio in corso...'; }
+  try {
+    const resCloud = await gasPostJson({
+      action: 'pubblica_promo_portali_ora'
+    }).catch(() => null);
+    showToast(resCloud?.messaggio || '🚀 Richiesta pubblicazione Portali 48 Nazioni inviata! — Immobiliare Giancani');
+  } finally {
+    if (btn) { btn.disabled = false; btn.textContent = '🚀 Pubblica Portali Ora'; }
+  }
+}
 
 async function caricaConfigOrarioBotGrafiche() {
   const inpTime = $('#inpBotOrarioAvvio');
@@ -4600,7 +4708,21 @@ export function bindGalleriaEvents() {
   if ($('#btnRefreshGrafiche0840')) $('#btnRefreshGrafiche0840').onclick = () => caricaGraficheDelGiorno0840(true, false);
   if ($('#btnSalvaOrarioBot')) $('#btnSalvaOrarioBot').onclick = salvaOrarioBotGraficheDaApp;
   if ($('#btnInviaBotPubblicaOra')) $('#btnInviaBotPubblicaOra').onclick = pubblicaBotGraficheTuttoOra;
+  if ($('#btnSalvaPromoPortaliCfg')) $('#btnSalvaPromoPortaliCfg').onclick = salvaPromoPortaliReminderDaApp;
+  if ($('#btnPubblicaPromoPortaliOra')) $('#btnPubblicaPromoPortaliOra').onclick = pubblicaPromoPortaliOraDaApp;
+  if ($('#btnHomeOpenPromoPortaliReminder')) {
+    $('#btnHomeOpenPromoPortaliReminder').onclick = () => {
+      try {
+        if (uiHooks.goStep) uiHooks.goStep(3);
+        selezionaInsSubTab('grafiche0840');
+        setTimeout(() => {
+          $('#promoPortaliControlBox')?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+        }, 250);
+      } catch {}
+    };
+  }
   caricaConfigOrarioBotGrafiche();
+  caricaPromoPortaliReminderCfg();
   if ($('#selGraficheStile0840')) $('#selGraficheStile0840').onchange = () => {
     stopGraficaMusicPreview();
     (state.grafiche0840Items || []).forEach((it) => { delete it._cachedVideo; });

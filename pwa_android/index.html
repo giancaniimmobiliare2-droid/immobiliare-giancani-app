@@ -203,6 +203,20 @@
           <div class="tile-sub">Agenda &amp; Regia DarIA</div>
         </button>
       </div>
+
+      <!-- SPAZIO APPOSITO PROMEMORIA: PUBBLICITÀ PORTALI 48 NAZIONI (ORE 10:00 & 19:00) -->
+      <div id="homePromoPortaliReminderCard" style="margin-top:12px; background:linear-gradient(135deg,#0f172a,#1e3a8a); color:#fff; border:2px solid #f59e0b; border-radius:16px; padding:12px 14px; box-shadow:0 6px 18px rgba(15,23,42,0.18);">
+        <div style="display:flex; justify-content:space-between; align-items:flex-start; gap:8px; flex-wrap:wrap;">
+          <div>
+            <strong style="font-size:13.5px; color:#fbbf24;">🌍 Promemoria: Pubblicità Portali 48 Nazioni (Storie 10:00 &amp; 19:00)</strong>
+            <div id="homePromoPortaliSummary" style="font-size:11.5px; color:#e2e8f0; margin-top:4px; line-height:1.45;">
+              2 volte al giorno (ore <strong>10:00</strong> e <strong>19:00</strong>) nelle Storie con le <strong>14 grafiche</strong> (incluse le 3 nuove 48 Nazioni), colori diversi ad ogni passaggio, link portali, <strong>5 lingue (IT/EN/FR/DE/ES)</strong> e immobile random dallo Sheet (Colonna F).
+            </div>
+            <div id="homePromoPortaliNotaPreview" style="display:none; margin-top:6px; padding:6px 9px; background:rgba(251,191,36,0.16); border-left:3px solid #fbbf24; border-radius:6px; font-size:11.5px; color:#fef08a;"></div>
+          </div>
+          <button type="button" id="btnHomeOpenPromoPortaliReminder" class="btn btn-gold btn-sm" style="width:auto; white-space:nowrap;">⚙️ Apri / Modifica</button>
+        </div>
+      </div>
     </section>
 
     <!-- ════════════════════════════════════════════════════════════════════════
@@ -225,6 +239,8 @@
           <button type="button" class="annunci-top-pill" data-ann-top="senza_numero">📭 Senza Tel <span class="sub-badge" id="badgeVndSenzaSwipe">0</span></button>
           <button type="button" class="annunci-top-pill" data-ann-top="agenzie">🏢 Agenzie <span class="sub-badge" id="badgeVndAgenzieSwipe">0</span></button>
           <button type="button" class="annunci-top-pill" data-ann-top="contattati">✅ Contattati <span class="sub-badge" id="badgeVndContattatiSwipe">0</span></button>
+          <button type="button" class="annunci-top-pill" data-home-vnd-sub="fogli_visita">📝 Foglio Visita</button>
+          <button type="button" class="annunci-top-pill" data-home-vnd-sub="incarico">📄 Incarico</button>
           <button type="button" class="annunci-top-pill" onclick="window.caricaAnnunciPubblicatiXML(false); if(window.renderPortaliMonitorPublic) window.renderPortaliMonitorPublic(); document.querySelectorAll('.step-panel').forEach(e=>{e.classList.remove('active'); if(e.id==='step-annunci-pubblicati'){e.classList.add('active'); e.style.display='block';}});">📡 Miei XML</button>
         </div>
 
@@ -271,7 +287,8 @@
           <button type="button" class="sub-pill" data-vnd-sub="sospetti">🕵️ Sospetti <span class="sub-badge" id="badgeVndSospetti">0</span></button>
           <button type="button" class="sub-pill" data-vnd-sub="agenzie">🏢 Agenzie &amp; Ribassi <span class="sub-badge" id="badgeVndAgenzie">0</span></button>
           <button type="button" class="sub-pill" data-vnd-sub="visti">👁️ Visti / 15gg <span class="sub-badge" id="badgeVndVisti">0</span></button>
-          <button type="button" class="sub-pill" data-vnd-sub="fogli_visita">📝 Fogli Visita &amp; Incarichi</button>
+          <button type="button" class="sub-pill" data-vnd-sub="fogli_visita">📝 Fogli Visita</button>
+          <button type="button" class="sub-pill" data-vnd-sub="incarico">📄 Incarico di Vendita</button>
           <button type="button" class="sub-pill" data-vnd-sub="portali">🧭 Portali &amp; +Nuovo</button>
         </div>
 
@@ -620,6 +637,306 @@
           <div id="sectorDocsVenditori" class="sector-docs-grid"></div>
         </div>
       </div>
+
+      <!-- SUB 8: INCARICO DI VENDITA NATIVO IN-APP (EX INCaricoVendita.html) -->
+      <div id="vndPanelIncarico" style="display:none;">
+        <div id="incNativeRoot" class="fv-native-shell">
+          <div class="card fv-native-header-card">
+            <div class="fv-native-topbar">
+              <div>
+                <h2 style="margin:0;font-size:15.5px;color:#881337;">📄 Incarico di Vendita — Immobiliare Giancani</h2>
+                <p class="muted" style="margin:2px 0 0;font-size:11.5px;">Modulo nativo completo (Dati Immobile, Provvigione live, Multi-Venditore con OCR/OTP/Firma, Catasto, AML &amp; PDF + QR)</p>
+              </div>
+              <div class="fv-native-top-actions">
+                <button id="btnIncLoadDraft" type="button" class="btn btn-outline btn-sm" style="width:auto;">📂 Bozze</button>
+                <button id="btnIncSaveDraft" type="button" class="btn btn-cyan btn-sm" style="width:auto;">💾 Salva Bozza</button>
+                <button id="btnIncResetNew" type="button" class="btn btn-outline btn-sm" style="width:auto;">🔄 Nuovo</button>
+              </div>
+            </div>
+            <div id="incAutoSaveStatus" class="fv-sync-pill" style="background:#eef2ff;color:#3730a3;border-color:#c7d2fe;">💾 Salvataggio automatico attivo ogni 30 secondi</div>
+
+            <!-- Stepper 4 Passi -->
+            <div class="fv-stepper" id="incStepperBar">
+              <button type="button" class="fv-step-btn active" data-inc-step="1"><span>1</span> Immobile</button>
+              <button type="button" class="fv-step-btn" data-inc-step="2"><span>2</span> Venditori</button>
+              <button type="button" class="fv-step-btn" data-inc-step="3"><span>3</span> Catasto/AML</button>
+              <button type="button" class="fv-step-btn" data-inc-step="4"><span>4</span> Firma &amp; PDF</button>
+            </div>
+          </div>
+
+          <!-- STEP 1: PARAMETRI AGENZIA, IMMOBILE & PATTI ECONOMICI -->
+          <div class="card inc-step-pane active" id="incPaneStep1" data-inc-pane="1">
+            <h3 style="color:#881337;">📋 Step 1 — Parametri Agenzia, Immobile &amp; Patti Economici</h3>
+            <div class="grid-2">
+              <div>
+                <label>🏢 Agente</label>
+                <select id="incAgente">
+                  <option value="Immobiliare Giancani">Immobiliare Giancani</option>
+                  <option value="Andrea Giancani">Andrea Giancani</option>
+                  <option value="Antonio Giancani">Antonio Giancani</option>
+                </select>
+              </div>
+              <div>
+                <label>📍 Luogo Firma</label>
+                <input id="incLuogoFirma" type="text" value="Favara (AG)" placeholder="Favara (AG)">
+              </div>
+              <div>
+                <label>📅 Data Incarico</label>
+                <input id="incDataIncarico" type="date">
+              </div>
+              <div>
+                <label>📌 Tipo Incarico</label>
+                <select id="incTipoIncarico">
+                  <option value="ESCLUSIVA">Esclusiva</option>
+                  <option value="NON ESCLUSIVA">Non Esclusiva</option>
+                </select>
+              </div>
+              <div>
+                <label>🏠 Tipo Immobile</label>
+                <select id="incTipoImmobile">
+                  <option value="Appartamento">Appartamento</option>
+                  <option value="Villa">Villa</option>
+                  <option value="Villetta">Villetta a schiera</option>
+                  <option value="Attico">Attico</option>
+                  <option value="Terreno">Terreno</option>
+                  <option value="Locale Commerciale">Locale Commerciale</option>
+                  <option value="Box/Garage">Box / Garage</option>
+                </select>
+              </div>
+              <div>
+                <label>🔑 Attualmente Affittato?</label>
+                <select id="incAffittato">
+                  <option value="no" selected>NO</option>
+                  <option value="si">SÌ</option>
+                </select>
+              </div>
+            </div>
+
+            <label style="margin-top:8px;">🏗️ Situazione Urbanistica / Catastale</label>
+            <input id="incUrbanistica" type="text" placeholder="Es. Conforme, nessuna irregolarità">
+
+            <label style="margin-top:6px;">🏢 Condizioni Condominiali</label>
+            <input id="incCondominio" type="text" placeholder="Nulla da segnalare">
+
+            <div class="grid-2" style="margin-top:6px;">
+              <div id="incBoxApe">
+                <label>⚡ Classe Energetica APE</label>
+                <select id="incClasseApe">
+                  <option value="A4">A4</option><option value="A3">A3</option><option value="A2">A2</option><option value="A1">A1</option>
+                  <option value="B">B</option><option value="C">C</option><option value="D">D</option>
+                  <option value="E">E</option><option value="F">F</option><option value="G">G</option>
+                  <option value="N/D" selected>N/D — Non disponibile</option>
+                </select>
+              </div>
+              <div>
+                <label>🏦 Mutuo Residuo (€)</label>
+                <input id="incMutuoResiduo" type="text" inputmode="decimal" placeholder="0">
+              </div>
+              <div>
+                <label>📅 Da Rogitare Entro Il</label>
+                <input id="incDataRogito" type="date">
+              </div>
+              <div>
+                <label>⏳ Durata Incarico</label>
+                <select id="incDurataMesi">
+                  <option value="3">3 mesi</option>
+                  <option value="6">6 mesi</option>
+                  <option value="12">12 mesi</option>
+                  <option value="24" selected>24 mesi (2 anni)</option>
+                </select>
+              </div>
+              <div>
+                <label>💰 Prezzo Richiesto (€)</label>
+                <input id="incPrezzoVendita" type="text" inputmode="decimal" placeholder="Es. 95.000">
+              </div>
+              <div>
+                <label>📉 Prezzo Minimo (€)</label>
+                <input id="incPrezzoMinimo" type="text" inputmode="decimal" placeholder="Es. 85.000">
+              </div>
+            </div>
+
+            <!-- Box Calcolo Provvigione Live -->
+            <div id="incBoxCalcoloProvv" class="inc-provv-box" style="display:none;">
+              <strong style="font-size:12px;color:#881337;text-align:center;">💰 Provvigione Calcolata Automaticamente</strong>
+              <div class="inc-provv-row"><span>Tipo:</span><strong id="incLblTipoProvv">—</strong></div>
+              <div class="inc-provv-row"><span>Imponibile:</span><strong id="incLblImpProvv">—</strong></div>
+              <div class="inc-provv-row"><span>IVA 22%:</span><strong id="incLblIvaProvv">—</strong></div>
+              <div class="inc-provv-row" style="border-top:1px solid #fecdd3;padding-top:4px;color:#881337;"><strong>TOTALE:</strong><strong id="incLblTotProvv">—</strong></div>
+              <div class="muted" style="font-size:10.5px;text-align:center;">≤ 65.000 € → 2.000 € fisso + IVA · &gt; 65.000 € → 3% + IVA</div>
+            </div>
+
+            <div class="fv-nav-row" style="margin-top:12px;">
+              <button type="button" class="btn btn-gold" data-inc-go="2">Avanti: Venditori / Proprietari →</button>
+            </div>
+          </div>
+
+          <!-- STEP 2: VENDITORI / PROPRIETARI -->
+          <div class="card inc-step-pane" id="incPaneStep2" data-inc-pane="2" style="display:none;">
+            <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;">
+              <h3 style="margin:0;color:#881337;">👥 Step 2 — Venditori / Proprietari</h3>
+              <button id="btnIncAddVendor" type="button" class="btn btn-gold btn-sm" style="width:auto;">➕ Aggiungi Venditore</button>
+            </div>
+            <p class="muted" style="margin:4px 0 8px;font-size:11.5px;">Carica la foto del documento per autocompilare, calcola le quote di proprietà, invia/verifica OTP e acquisisci la firma sullo schermo.</p>
+            <div id="incVendorsList" class="fv-clients-list"></div>
+            <div class="fv-nav-row" style="margin-top:12px;">
+              <button type="button" class="btn btn-outline" data-inc-go="1">← Indietro</button>
+              <button type="button" class="btn btn-gold" data-inc-go="3">Avanti: Catasto &amp; AML →</button>
+            </div>
+          </div>
+
+          <!-- STEP 3: CATASTO, NOTE & VALUTAZIONE AML -->
+          <div class="card inc-step-pane" id="incPaneStep3" data-inc-pane="3" style="display:none;">
+            <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;">
+              <h3 style="margin:0;color:#881337;">🏛️ Step 3 — Dati Catastali &amp; Antiriciclaggio (AML)</h3>
+              <button id="btnIncAddCatasto" type="button" class="btn btn-cyan btn-sm" style="width:auto;">➕ Riga Catasto</button>
+            </div>
+            <label style="margin-top:6px;">📂 Tipo Catasto</label>
+            <select id="incCatastoTipo">
+              <option value="FABBRICATI">Catasto Fabbricati</option>
+              <option value="TERRENI">Catasto Terreni</option>
+            </select>
+            <div id="incCatastoList" style="display:flex;flex-direction:column;gap:8px;margin-top:8px;"></div>
+
+            <label style="margin-top:10px;">🗒️ Note &amp; Condizioni Particolari (espresse in "metri quadri")</label>
+            <textarea id="incNoteLibere" rows="3" placeholder="Inserisci eventuali condizioni, pertinenze o superfici in metri quadri..."></textarea>
+
+            <!-- Valutazione Rischio AML Solo Ufficio -->
+            <div class="inc-aml-card">
+              <strong style="font-size:13px;color:#fbbf24;">🛡️ Valutazione Rischio AML — Solo Ufficio</strong>
+              <p style="margin:2px 0 8px;font-size:11px;color:#94a3b8;">Questa sezione riservata non viene inclusa nel PDF consegnato al cliente.</p>
+              <div class="grid-2">
+                <div>
+                  <label>Natura Giuridica Cliente</label>
+                  <select id="incAmlNatura">
+                    <option value="Persona fisica/Ditta Individuale (Basso)">Persona fisica / Ditta Ind. [BASSO]</option>
+                    <option value="Società di persone (Medio)">Società di persone [MEDIO]</option>
+                    <option value="Società di capitali (Medio)">Società di capitali [MEDIO]</option>
+                    <option value="Ente no profit / Associazione (Alto)">Ente no profit [ALTO]</option>
+                    <option value="Trust / Family Office (Alto)">Trust / Family Office [ALTO]</option>
+                  </select>
+                </div>
+                <div>
+                  <label>Settore / Attività Cliente</label>
+                  <input id="incAmlSettore" type="text" placeholder="Impiegato, Libero prof., Pensionato...">
+                </div>
+                <div>
+                  <label>Persona Politicamente Esposta (PEP)?</label>
+                  <select id="incAmlPep">
+                    <option value="no" selected>NO</option>
+                    <option value="si">SÌ</option>
+                  </select>
+                </div>
+                <div>
+                  <label>Scopo dell'Operazione</label>
+                  <select id="incAmlScopo">
+                    <option value="abitazione_principale" selected>Uso abitazione principale</option>
+                    <option value="abitazione_secondaria">Uso abitazione secondaria</option>
+                    <option value="investimento">Investimento</option>
+                    <option value="altro">Altro (specificare)</option>
+                  </select>
+                </div>
+              </div>
+              <div id="incAmlScopoAltroBox" style="display:none;margin-top:6px;">
+                <label>Specifica Altro Scopo</label>
+                <input id="incAmlScopoAltro" type="text" placeholder="Descrivi scopo operazione...">
+              </div>
+              <div class="grid-2" style="margin-top:6px;">
+                <div>
+                  <label>Area Geografica</label>
+                  <select id="incAmlArea">
+                    <option value="Italia (Basso)">Italia [BASSO]</option>
+                    <option value="Paese UE (Medio)">Paese UE [MEDIO]</option>
+                    <option value="Paese Extra UE (Alto)">Paese Extra UE [ALTO]</option>
+                  </select>
+                </div>
+                <div>
+                  <label>Comportamento Cliente</label>
+                  <select id="incAmlComportamento">
+                    <option value="Nella norma / Collaborativo (Basso)">Nella norma [BASSO]</option>
+                    <option value="Anomalo / Reticente (Alto)">Anomalo / Reticente [ALTO]</option>
+                  </select>
+                </div>
+                <div>
+                  <label>Origine Fondi</label>
+                  <select id="incAmlFondi">
+                    <option value="Finanziamento/Mutuo (Basso)">Finanziamento / Mutuo [BASSO]</option>
+                    <option value="Patrimonio personale (Medio)">Patrimonio Personale [MEDIO]</option>
+                    <option value="Provenienza da terzo soggetto (Alto)">Fondi da Terzi [ALTO]</option>
+                    <option value="Eredità / Donazione (Basso)">Eredità / Donazione [BASSO]</option>
+                  </select>
+                </div>
+                <div>
+                  <label>Frequenza Operazione</label>
+                  <select id="incAmlFrequenza">
+                    <option value="Occasionale (Basso)">Occasionale [BASSO]</option>
+                    <option value="Continuativa (Medio)">Continuativa [MEDIO]</option>
+                  </select>
+                </div>
+                <div>
+                  <label>Congruità Valore</label>
+                  <select id="incAmlCongruita">
+                    <option value="Congrua rispetto al mercato (Basso)">Congrua [BASSO]</option>
+                    <option value="Incongrua rispetto al mercato (Medio)">Incongrua [MEDIO]</option>
+                  </select>
+                </div>
+                <div>
+                  <label>Profilo Rischio Finale</label>
+                  <select id="incAmlProfilo">
+                    <option value="BASSO">⬇️ BASSO</option>
+                    <option value="MEDIO" selected>➡️ MEDIO</option>
+                    <option value="ALTO">⬆️ ALTO</option>
+                  </select>
+                </div>
+              </div>
+              <label style="margin-top:6px;">Motivazione Profilazione</label>
+              <textarea id="incAmlNote" rows="2" placeholder="Indicare eventuali motivazioni del punteggio di rischio..."></textarea>
+              <div id="incAmlBadge" class="inc-aml-badge" style="background:#1e3a5f;color:#60a5fa;">Profilo Rischio: MEDIO</div>
+            </div>
+
+            <div class="fv-nav-row" style="margin-top:12px;">
+              <button type="button" class="btn btn-outline" data-inc-go="2">← Indietro</button>
+              <button type="button" class="btn btn-gold" data-inc-go="4">Avanti: Firma &amp; PDF →</button>
+            </div>
+          </div>
+
+          <!-- STEP 4: MODALITÀ FIRMA, GENERAZIONE PDF & CONDIVISIONE -->
+          <div class="card inc-step-pane" id="incPaneStep4" data-inc-pane="4" style="display:none;">
+            <h3 style="color:#881337;">✍️ Step 4 — Modalità Firma, Generazione PDF &amp; WhatsApp</h3>
+            <label>🖋️ Modalità Firma Incarico</label>
+            <select id="incTipoFirma">
+              <option value="digitale">Firma Digitale sullo Schermo (con OTP)</option>
+              <option value="remota">Firma Remota via WhatsApp (Link Proprietario)</option>
+              <option value="cartacea">Stampa e Firma su Carta (senza OTP)</option>
+            </select>
+
+            <div id="incSummaryPreview" class="info-banner" style="margin-top:10px;font-size:12px;line-height:1.5;"></div>
+
+            <div class="fv-nav-row" style="margin-top:12px;">
+              <button type="button" class="btn btn-outline" data-inc-go="3">← Indietro</button>
+              <button id="btnIncSubmitFinal" type="button" class="btn btn-gold" style="flex:2;background:#881337;color:#fff;">📄 Registra Incarico e Genera PDF</button>
+            </div>
+
+            <!-- Box Successo Incarico -->
+            <div id="incResultBox" class="fv-result-box" style="display:none;margin-top:12px;">
+              <h4 style="margin:0 0 6px;color:#065f46;">✅ Incarico di Vendita Registrato!</h4>
+              <div id="incQrWrap" style="text-align:center;margin:8px 0;display:none;">
+                <img id="incQrImg" src="" alt="QR Incarico" style="width:136px;height:136px;padding:6px;background:#fff;border-radius:12px;border:1px solid #cbd5e1;">
+              </div>
+              <div id="incRemoteLinksWrap" style="display:none;margin:8px 0;"></div>
+              <div class="row-actions" style="margin-top:8px;flex-wrap:wrap;">
+                <a id="incResPdfLink" href="#" target="_blank" class="btn btn-cyan btn-sm" style="text-decoration:none;flex:1;">📄 Apri &amp; Stampa PDF</a>
+                <button id="incResWaBtn" type="button" class="btn btn-emerald btn-sm" style="flex:1.5;">💬 Invia su WhatsApp</button>
+              </div>
+            </div>
+          </div>
+
+          <!-- Storico Incarichi Salvati sul Dispositivo -->
+          <div class="card">
+            <h3 style="margin:0 0 8px;font-size:14px;">🗂️ Ultimi Incarichi di Vendita Salvati sul Dispositivo</h3>
+            <div id="incSavedList" class="fv-saved-list"></div>
+          </div>
+        </div>
+      </div>
       </div><!-- fine #vndClassicModeWrap -->
     </section>
 
@@ -887,6 +1204,43 @@
               </div>
               <button id="btnSalvaOrarioBot" type="button" class="btn btn-gold btn-sm" style="width:auto; flex:1;">⏰ Imposta Orario</button>
               <button id="btnInviaBotPubblicaOra" type="button" class="btn btn-emerald btn-sm" style="width:auto; flex:1.4;">📤 INVIA / PUBBLICA BOT ORA</button>
+            </div>
+          </div>
+
+          <!-- SPAZIO DEDICATO PROMEMORIA & CONTROLLO PORTALI INTERNAZIONALI 10:00 & 19:00 -->
+          <div id="promoPortaliControlBox" style="background:linear-gradient(135deg,#064e3b,#0f172a); color:#fff; border:1.5px solid #34d399; border-radius:14px; padding:12px; margin-top:10px;">
+            <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; flex-wrap:wrap; margin-bottom:8px;">
+              <div>
+                <strong style="font-size:13.5px; color:#6ee7b7;">🌍 Spazio Promemoria: Pubblicità Portali 48 Nazioni (10:00 &amp; 19:00)</strong>
+                <div id="lblPromoPortaliStato" style="font-size:11.5px; color:#d1fae5; margin-top:2px;">Attivo alle 10:00 e 19:00 nelle Storie • 14 Grafiche (3 nuove 48 Nazioni) • IT/EN/FR/DE/ES • Colonna F</div>
+              </div>
+              <label style="display:inline-flex; align-items:center; gap:6px; font-size:12px; font-weight:700; cursor:pointer;">
+                <input id="chkPromoPortaliAttivo" type="checkbox" checked style="width:16px;height:16px;accent-color:#10b981;">
+                <span>Attivo 2x/giorno</span>
+              </label>
+            </div>
+
+            <div style="display:flex; gap:8px; align-items:center; flex-wrap:wrap; margin-bottom:8px;">
+              <div style="display:flex; align-items:center; gap:5px; flex:1; min-width:130px;">
+                <label for="inpPromoOrarioMattina" style="margin:0; font-size:11.5px; color:#a7f3d0; white-space:nowrap;">☀️ Mattina:</label>
+                <input id="inpPromoOrarioMattina" type="time" value="10:00" style="background:#fff; color:#0f172a; font-weight:800; flex:1;">
+              </div>
+              <div style="display:flex; align-items:center; gap:5px; flex:1; min-width:130px;">
+                <label for="inpPromoOrarioSera" style="margin:0; font-size:11.5px; color:#a7f3d0; white-space:nowrap;">🌙 Sera:</label>
+                <input id="inpPromoOrarioSera" type="time" value="19:00" style="background:#fff; color:#0f172a; font-weight:800; flex:1;">
+              </div>
+            </div>
+
+            <div style="font-size:11px; color:#a7f3d0; margin-bottom:6px; line-height:1.4;">
+              📌 <strong>Cosa fa in automatico:</strong> sceglie 1 immobile random dal tuo Sheet con descrizione Colonna F, alterna 8 colori vivaci diversi, mostra il link portale + nazione con la scritta in <strong>Italiano + Inglese + Francese + Tedesco + Spagnolo</strong> (Onora Capital, PropertyList.es, ImmoKV.de, Agentiz, Globimmo, Listanza, FreeMLS, Superimmo, Caasa, Waa2, CasaCerta, ImmobiliareGiancani.it).
+            </div>
+
+            <label for="txtPromoPortaliNota" style="margin:4px 0 3px; display:block; font-size:11.5px; color:#fde68a;">📝 Promemoria Personale (se vuoi ricordarti di cambiare un portale, grafica o testo):</label>
+            <textarea id="txtPromoPortaliNota" rows="2" placeholder="Es. Aggiungere nuovo portale francese o aggiornare link Germania..." style="width:100%; border-radius:8px; padding:7px; font-size:12px; color:#0f172a; background:#f8fafc;"></textarea>
+
+            <div style="display:flex; gap:8px; flex-wrap:wrap; margin-top:8px;">
+              <button id="btnSalvaPromoPortaliCfg" type="button" class="btn btn-gold btn-sm" style="width:auto; flex:1;">💾 Salva Orari &amp; Promemoria</button>
+              <button id="btnPubblicaPromoPortaliOra" type="button" class="btn btn-emerald btn-sm" style="width:auto; flex:1;">🚀 Pubblica Portali Ora</button>
             </div>
           </div>
 
@@ -2159,6 +2513,10 @@
           <span style="font-size:26px;">📝</span>
           <div><strong>Firma Foglio Visita sul Posto</strong><span>Compila in metri quadri e salva firma touch</span></div>
         </button>
+        <button type="button" class="quick-plus-btn" data-quick-plus="incarico">
+          <span style="font-size:26px;">📄</span>
+          <div><strong>Incarico di Vendita</strong><span>Provvigione automatica, OCR, OTP, Catasto &amp; PDF</span></div>
+        </button>
         <button type="button" class="quick-plus-btn" data-quick-plus="video">
           <span style="font-size:26px;">🎬</span>
           <div><strong>Monta Video / Reel 9:16</strong><span>Timeline touch e musica di sottofondo</span></div>
@@ -2642,6 +3000,32 @@
     </div>
   </div>
 
+  <!-- MODALE FIRMA GRANDE IN-APP INCARICO DI VENDITA -->
+  <div id="modalIncSignFull" class="doc-viewer-modal hidden">
+    <div class="doc-viewer-sheet" style="max-width:680px;height:auto;max-height:92vh;padding:14px;">
+      <div class="doc-viewer-header" style="margin-bottom:10px;">
+        <strong id="incSignModalTitle" style="font-size:14px;color:#881337;">✍️ Firma Digitale Venditore</strong>
+        <button id="btnIncSignModalClose" type="button" class="btn btn-outline btn-sm" style="width:auto;">✕ Annulla</button>
+      </div>
+      <canvas id="incSignModalCanvas" width="800" height="360" class="fv-sign-canvas" style="height:260px;"></canvas>
+      <div style="display:flex;gap:8px;margin-top:10px;">
+        <button id="btnIncSignModalClear" type="button" class="btn btn-outline" style="flex:1;">🧹 Pulisci</button>
+        <button id="btnIncSignModalSave" type="button" class="btn btn-emerald" style="flex:2;">✅ Conferma Firma</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODALE BOZZE INCARICO DI VENDITA -->
+  <div id="modalIncDrafts" class="doc-viewer-modal hidden">
+    <div class="doc-viewer-sheet" style="max-width:620px;height:auto;max-height:85vh;padding:14px;">
+      <div class="doc-viewer-header" style="margin-bottom:10px;">
+        <strong style="font-size:14px;color:#881337;">📂 Bozze Incarichi di Vendita (Cloud &amp; Dispositivo)</strong>
+        <button id="btnIncDraftsClose" type="button" class="btn btn-gold btn-sm" style="width:auto;">✕ Chiudi</button>
+      </div>
+      <div id="incDraftsModalList" style="overflow-y:auto;max-height:64vh;display:flex;flex-direction:column;gap:8px;"></div>
+    </div>
+  </div>
+
   <!-- MODALE VISUALIZZATORE DOCUMENTI HTML DI SETTORE (OFFLINE IN APP) -->
   <div id="modalDocViewer" class="doc-viewer-modal hidden">
     <div class="doc-viewer-sheet">
@@ -2657,7 +3041,7 @@
   </div>
 
   <div id="toast" class="toast"></div>
-  <script type="module" src="./js/app.js?v=21"></script>
+  <script type="module" src="./js/app.js?v=22"></script>
   <script src="./js/bot_storie_monitor.js?v=1"></script>
 </body>
 </html>

@@ -2682,5 +2682,59 @@ body.is-home-step .bottom-nav {
   font-weight: 800;
 }
 
+/* ═══════════════════════════════════════════════════════════
+   INCARICO DI VENDITA NATIVO IN-APP (EX AGENDA DEL GIORNO)
+   ═══════════════════════════════════════════════════════════ */
+.inc-provv-box {
+  background: #fdf2f4;
+  border: 1.5px solid #9f1239;
+  border-radius: 12px;
+  padding: 10px 12px;
+  margin-top: 8px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.inc-provv-row {
+  display: flex;
+  justify-content: space-between;
+  font-size: 12px;
+  color: #334155;
+}
+.inc-aml-card {
+  background: #0f172a;
+  color: #f1f5f9;
+  border: 2px solid rgba(245, 158, 11, 0.45);
+  border-radius: 14px;
+  padding: 12px;
+  margin-top: 10px;
+}
+.inc-aml-card label { color: #cbd5e1; }
+.inc-aml-card input,
+.inc-aml-card select,
+.inc-aml-card textarea {
+  background: #1e293b;
+  color: #ffffff;
+  border-color: #475569;
+}
+.inc-aml-badge {
+  margin-top: 8px;
+  padding: 8px;
+  border-radius: 10px;
+  text-align: center;
+  font-weight: 900;
+  font-size: 13px;
+}
+.inc-catasto-row {
+  background: #ffffff;
+  border: 1.5px solid #cbd5e1;
+  border-radius: 12px;
+  padding: 8px;
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 6px;
+  align-items: center;
+}
+
 
 

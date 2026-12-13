@@ -186,6 +186,7 @@
 
         <button type="button" class="home-tile-card" id="tileCaricaDrive" data-tile-step="3" data-tile-sub="upload">
           <span class="tile-red-badge tile-amber-badge" id="tileBadgeDriveQueue" style="display:none;">0</span>
+          <span class="tile-red-badge" id="tileBadgeGalleryScan" style="display:none; left:10px; right:auto; background:#0284c7;"></span>
           <div class="tile-icon-wrap">☁️</div>
           <div class="tile-title">Carica su Drive</div>
           <div class="tile-sub">Scheda &amp; Velocità Live</div>
@@ -1097,6 +1098,7 @@
           <button type="button" class="sub-pill" data-ins-sub="cartelle">📂 Cartelle Drive</button>
           <button type="button" class="sub-pill" data-ins-sub="storie">🎬 Storie &amp; Basi</button>
           <button type="button" class="sub-pill" data-ins-sub="elenco_xml">🌐 Immobili &amp; XML</button>
+          <button type="button" class="sub-pill" data-ins-sub="galleryscanner">📸 Scova Case <span class="sub-badge" id="badgeGalleryScanCount" style="display:none;">0</span></button>
         </div>
       </div>
 
@@ -1661,6 +1663,121 @@
 
           <div id="elencoXmlStatus" class="muted" style="margin-top:8px; font-weight:700;">Premi "🔄 Aggiorna &amp; Verifica XML" o apri questa scheda per controllare tutti gli immobili.</div>
           <div id="elencoXmlList" style="margin-top:10px; display:flex; flex-direction:column; gap:10px;"></div>
+        </div>
+      </div>
+
+      <!-- SUB 7: BOT SCOVA CASE IN GALLERIA (ULTIMO ANNO, >4 FOTO CONSECUTIVE) -->
+      <div id="insPanelGalleryScanner" style="display:none;">
+        <div class="card">
+          <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; flex-wrap:wrap;">
+            <div>
+              <h2 style="margin:0;">📸 Scova Case in Galleria (1 Anno)</h2>
+              <div class="muted" style="margin-top:2px;">
+                Scansione automatica ogni <strong>24 ore</strong> su tutte le cartelle (esclusi Screenshot) per sessioni con almeno <strong>5 foto consecutive</strong> — <strong>Immobiliare Giancani</strong>
+              </div>
+            </div>
+            <div style="display:flex; gap:6px; flex-wrap:wrap;">
+              <button id="btnGscanScanNow" type="button" class="btn btn-gold btn-sm">🔍 Scansiona Ora (365 gg)</button>
+              <button id="btnGscanAiFilter" type="button" class="btn btn-cyan btn-sm">🤖 Filtra Solo Case (AI)</button>
+            </div>
+          </div>
+
+          <div style="margin-top:10px; display:flex; gap:8px; flex-wrap:wrap; align-items:center;">
+            <label class="btn btn-outline btn-sm" style="margin:0; width:auto; cursor:pointer;">
+              📁 Scegli da Google Foto / Cartelle
+              <input id="inpGalleryFallbackFiles" type="file" accept="image/*" multiple style="display:none;">
+            </label>
+            <span class="muted" style="font-size:11.5px;">Utile anche per album Google Foto o selezione cartella manuale</span>
+          </div>
+
+          <div id="gscanStatusText" class="info-banner" style="margin-top:10px; font-weight:700;">
+            Premi "🔍 Scansiona Ora (365 gg)" per cercare possibili immobili salvati nell'ultimo anno sul telefono.
+          </div>
+
+          <div id="gscanEmptyState" class="card" style="margin-top:10px; background:#f8fafc; text-align:center; padding:18px;">
+            <div style="font-size:28px;">🏡✨</div>
+            <div style="font-weight:800; color:#0f172a; margin-top:4px;">Nessuna nuova sessione di foto in attesa</div>
+            <div class="muted" style="font-size:12px; margin-top:4px;">
+              Le cartelle già contrassegnate come Pubblicate, Non in vendita o Doppioni restano memorizzate e non verranno mai più riproposte.
+            </div>
+          </div>
+
+          <div id="gscanActiveCard" style="display:none; margin-top:12px; border:1.5px solid #cbd5e1; border-radius:14px; padding:12px; background:#ffffff;">
+            <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; flex-wrap:wrap;">
+              <strong id="gscanGroupProgress" style="color:#1e293b; font-size:13.5px;">Immobile 1 di 1</strong>
+              <div style="display:flex; gap:6px;">
+                <button id="btnGscanPrevGroup" type="button" class="btn btn-outline btn-sm">⬅️ Prec</button>
+                <button id="btnGscanNextGroup" type="button" class="btn btn-outline btn-sm">Succ ➡️</button>
+              </div>
+            </div>
+            <div id="gscanGroupMeta" style="margin-top:6px; font-size:12.5px; color:#334155;"></div>
+            <div id="gscanAiHint" class="muted" style="margin-top:3px; font-size:11.5px;"></div>
+
+            <div id="gscanDupBanner" style="display:none; margin-top:10px;"></div>
+
+            <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; flex-wrap:wrap; margin-top:10px;">
+              <strong id="gscanSelectedCount" style="font-size:12.5px; color:#047857;">Selezionate: 0 / 0 foto</strong>
+              <div style="display:flex; gap:6px;">
+                <button id="btnGscanSelAll" type="button" class="btn btn-outline btn-sm">☑️ Tutte</button>
+                <button id="btnGscanSelNone" type="button" class="btn btn-outline btn-sm">⬜ Nessuna</button>
+              </div>
+            </div>
+
+            <div id="gscanPhotoGrid" style="margin-top:8px; display:grid; grid-template-columns:repeat(auto-fill, minmax(84px, 1fr)); gap:6px; max-height:310px; overflow-y:auto; padding:4px; background:#f8fafc; border-radius:10px;"></div>
+
+            <div style="margin-top:12px; padding:10px; background:#f0f9ff; border:1px solid #bae6fd; border-radius:12px;">
+              <div style="font-weight:900; color:#0c4a6e; font-size:13.5px;">❓ Questa casa è in vendita?</div>
+              <div style="display:flex; gap:8px; margin-top:8px; flex-wrap:wrap;">
+                <button id="btnGscanIsForSale" type="button" class="btn btn-gold" style="flex:1; min-width:140px;">✅ SÌ, è in vendita</button>
+                <button id="btnGscanIsNotForSale" type="button" class="btn btn-red" style="flex:1; min-width:140px;">❌ NO, non riproporre più</button>
+              </div>
+            </div>
+
+            <div id="gscanSaleFormWrap" style="display:none; margin-top:12px; padding:12px; border:1.5px solid #10b981; border-radius:12px; background:#ecfdf5;">
+              <div style="font-weight:900; color:#065f46; font-size:13.5px; margin-bottom:6px;">📝 Dati Immobile (genera testi Colonna F in "metri quadri" + Upload)</div>
+              <label>🏷️ Nome Cartella / Proprietà</label>
+              <input id="gscanTitolo" type="text" placeholder="Es. Appartamento Via Roma Favara">
+
+              <div class="grid-2" style="margin-top:4px;">
+                <div>
+                  <label>🏠 Tipologia</label>
+                  <select id="gscanTipo"></select>
+                </div>
+                <div>
+                  <label>💰 Prezzo (€)</label>
+                  <input id="gscanPrezzo" type="text" placeholder="Es. 95.000 €">
+                </div>
+                <div>
+                  <label>📍 Comune / Via / Zona</label>
+                  <input id="gscanZona" type="text" value="Favara" placeholder="Es. Favara Via Garibaldi">
+                </div>
+                <div>
+                  <label>📐 Superficie (in metri quadri)</label>
+                  <input id="gscanMq" type="text" placeholder="Es. 110 metri quadri">
+                </div>
+              </div>
+
+              <div id="gscanBoxWrap" class="check-row" style="margin-top:8px; display:flex;">
+                <input id="gscanChkBox" type="checkbox">
+                <span>🚗 Aggiungi Box Auto / Garage incluso</span>
+              </div>
+
+              <label>✨ Stato Finiture</label>
+              <select id="gscanStato"></select>
+
+              <label>🗒️ Brevi note per DarIA &amp; Colonna F</label>
+              <textarea id="gscanNote" style="min-height:56px;" placeholder="Es. Piano 2 con ascensore, luminoso, doppi servizi, vista aperta..."></textarea>
+
+              <button id="btnGscanUploadGo" type="button" class="btn btn-gold" style="margin-top:10px; width:100%;">
+                🚀 Genera Testi Colonna F &amp; Carica su Drive / Pubblicità
+              </button>
+            </div>
+          </div>
+
+          <details style="margin-top:14px;">
+            <summary style="cursor:pointer; font-weight:800; color:#334155; font-size:12.5px;">📜 Storico Cartelle Già Esaminate (Non Riproposte)</summary>
+            <div id="gscanHistoryList" style="margin-top:8px; display:flex; flex-direction:column; gap:6px;"></div>
+          </details>
         </div>
       </div>
     </section>

@@ -38,6 +38,10 @@ function selezionaInsSubTab(sub) {
   if ($('#insPanelCartelle')) $('#insPanelCartelle').style.display = sub === 'cartelle' ? 'block' : 'none';
   if ($('#insPanelStorieDrive')) $('#insPanelStorieDrive').style.display = sub === 'storie' ? 'block' : 'none';
   if ($('#insPanelElencoXml')) $('#insPanelElencoXml').style.display = sub === 'elenco_xml' ? 'block' : 'none';
+  if ($('#insPanelGalleryScanner')) $('#insPanelGalleryScanner').style.display = sub === 'galleryscanner' ? 'block' : 'none';
+  if (sub === 'galleryscanner') {
+    try { window.__onOpenGalleryScannerTab?.(); } catch {}
+  }
   if (sub === 'elenco_xml') {
     caricaElencoImmobiliOnlineEXml();
   }
@@ -5230,5 +5234,6 @@ export function bindGalleriaEvents() {
 export {
   selezionaInsSubTab, initInserzioniGeneratorUI, caricaCartelleDrive,
   caricaElencoFogliSheet, caricaMediaFoglioSheet, renderGalleriaSheetCards,
-  caricaGraficheDelGiorno0840
+  caricaGraficheDelGiorno0840, leggiSchedaDrivePayload, renderUploadQueueList,
+  avviaUploadSuDriveESheet
 };

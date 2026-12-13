@@ -16,6 +16,7 @@ import {
   selezionaInsSubTab, initInserzioniGeneratorUI, caricaCartelleDrive,
   caricaElencoFogliSheet, caricaGraficheDelGiorno0840, bindGalleriaEvents
 } from './galleria_ui.js';
+import { initGalleryScannerUI } from './gallery_scanner_ui.js';
 import {
   ponteImmobileAMontaVideo, aggiornaListaMedia, aggiornaPlaylistUI,
   aggiornaWaveformTimeline, renderTimelineStudio, aggiornaInfoDurataPreview,
@@ -316,6 +317,7 @@ async function init() {
   };
 
   safeRun('InserzioniGenerator', () => initInserzioniGeneratorUI());
+  safeRun('GalleryScanner', () => initGalleryScannerUI());
   safeRun('Venditori', () => renderVenditoriAll());
   safeRun('Acquirenti', () => renderAcquirentiAll());
   safeRun('VisualTransitions', () => renderVisualTransitionsGallery());
@@ -385,6 +387,10 @@ async function init() {
       try {
         document.querySelector('[data-ins-sub="grafiche0840"]')?.click();
         window.GiancaniNative?.clearSeenNotification?.('grafiche');
+      } catch {}
+    } else if (s === 3 && sub === 'galleryscanner') {
+      try {
+        document.querySelector('[data-ins-sub="galleryscanner"]')?.click();
       } catch {}
     } else if (s === 1 && (sub === 'fogli_visita' || sub === 'incarico')) {
       try { selezionaVndSubTab(sub); } catch {}

@@ -7,15 +7,20 @@ import android.app.NotificationManager;
 import android.app.PendingIntent;
 import android.content.ClipData;
 import android.content.ClipboardManager;
+import android.content.ContentUris;
 import android.content.Context;
 import android.content.Intent;
 import android.content.pm.PackageManager;
 import android.database.Cursor;
+import android.graphics.Bitmap;
+import android.graphics.BitmapFactory;
+import android.graphics.ImageDecoder;
 import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
 import android.os.PowerManager;
 import android.provider.ContactsContract;
+import android.provider.MediaStore;
 import android.util.Base64;
 import android.webkit.JavascriptInterface;
 import android.webkit.WebView;
@@ -25,6 +30,7 @@ import androidx.core.app.NotificationCompat;
 import androidx.core.content.ContextCompat;
 import androidx.core.content.FileProvider;
 import com.getcapacitor.BridgeActivity;
+import java.io.ByteArrayOutputStream;
 import java.io.File;
 import java.io.FileOutputStream;
 import java.io.InputStream;
@@ -35,14 +41,19 @@ import java.net.URL;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.Calendar;
+import java.util.Collections;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Locale;
+import java.util.Set;
+import org.json.JSONArray;
 import org.json.JSONObject;
 
 public class MainActivity extends BridgeActivity {
     private static final String CHANNEL_BADGE = BackgroundPollReceiver.CHANNEL_BADGE_V2;
     private static final int NOTIF_ID_BADGE = BackgroundPollReceiver.NOTIF_ID_BADGE;
     private static final int REQ_PERMISSIONS = 1001;
+    private static final int REQ_GALLERY_PERMS = 1002;
     private static WeakReference<MainActivity> activeInstance = new WeakReference<>(null);
     private PowerManager.WakeLock prepWakeLock;
     private volatile int pendingNavStep = -1;
@@ -87,6 +98,161 @@ public class MainActivity extends BridgeActivity {
             pendingNavStep = step;
             pendingNavSub = sub != null ? sub : "";
         }
+    }
+
+    @Override
+    public void onRequestPermissionsResult(int requestCode, String[] permissions, int[] grantResults) {
+        super.onRequestPermissionsResult(requestCode, permissions, grantResults);
+        if (requestCode == REQ_GALLERY_PERMS) {
+            boolean granted = hasGalleryAccess(this);
+            evalJsOnUi("window.__onGalleryPermissionResult && window.__onGalleryPermissionResult(" + granted + ");");
+        }
+    }
+
+    public static boolean hasGalleryAccess(Context ctx) {
+        if (ctx == null) return false;
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            return ContextCompat.checkSelfPermission(ctx, Manifest.permission.READ_MEDIA_IMAGES)
+                == PackageManager.PERMISSION_GRANTED;
+        }
+        return ContextCompat.checkSelfPermission(ctx, Manifest.permission.READ_EXTERNAL_STORAGE)
+            == PackageManager.PERMISSION_GRANTED;
+    }
+
+    public static JSONArray scanGallerySessionsSync(Context ctx, int maxDays, int minPhotosPerGroup, Set<String> seenIds) {
+        JSONArray outGroups = new JSONArray();
+        if (ctx == null || !hasGalleryAccess(ctx)) return outGroups;
+        try {
+            long cutoffMs = System.currentTimeMillis() - (Math.max(1, maxDays) * 24L * 60L * 60L * 1000L);
+            long cutoffSec = cutoffMs / 1000L;
+            List<String> projList = new ArrayList<>();
+            projList.add(MediaStore.Images.Media._ID);
+            projList.add(MediaStore.Images.Media.DISPLAY_NAME);
+            projList.add(MediaStore.Images.Media.BUCKET_DISPLAY_NAME);
+            projList.add(MediaStore.Images.Media.DATE_TAKEN);
+            projList.add(MediaStore.Images.Media.DATE_MODIFIED);
+            projList.add(MediaStore.Images.Media.SIZE);
+            projList.add(MediaStore.Images.Media.WIDTH);
+            projList.add(MediaStore.Images.Media.HEIGHT);
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                projList.add(MediaStore.Images.Media.RELATIVE_PATH);
+            }
+            String selection = MediaStore.Images.Media.DATE_TAKEN + " >= ? OR " + MediaStore.Images.Media.DATE_MODIFIED + " >= ?";
+            String[] selArgs = new String[]{ String.valueOf(cutoffMs), String.valueOf(cutoffSec) };
+
+            class PhotoRec {
+                long id, ts, size;
+                int w, h;
+                String name, bucket, uri;
+            }
+            List<PhotoRec> allPhotos = new ArrayList<>();
+            try (Cursor cur = ctx.getContentResolver().query(
+                    MediaStore.Images.Media.EXTERNAL_CONTENT_URI,
+                    projList.toArray(new String[0]),
+                    selection,
+                    selArgs,
+                    MediaStore.Images.Media.DATE_TAKEN + " ASC, " + MediaStore.Images.Media.DATE_MODIFIED + " ASC")) {
+                if (cur != null) {
+                    int cId = cur.getColumnIndex(MediaStore.Images.Media._ID);
+                    int cName = cur.getColumnIndex(MediaStore.Images.Media.DISPLAY_NAME);
+                    int cBucket = cur.getColumnIndex(MediaStore.Images.Media.BUCKET_DISPLAY_NAME);
+                    int cTaken = cur.getColumnIndex(MediaStore.Images.Media.DATE_TAKEN);
+                    int cMod = cur.getColumnIndex(MediaStore.Images.Media.DATE_MODIFIED);
+                    int cSize = cur.getColumnIndex(MediaStore.Images.Media.SIZE);
+                    int cW = cur.getColumnIndex(MediaStore.Images.Media.WIDTH);
+                    int cH = cur.getColumnIndex(MediaStore.Images.Media.HEIGHT);
+                    int cRel = (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) ? cur.getColumnIndex(MediaStore.Images.Media.RELATIVE_PATH) : -1;
+
+                    while (cur.moveToNext()) {
+                        long id = (cId >= 0) ? cur.getLong(cId) : 0L;
+                        String name = (cName >= 0 && cur.getString(cName) != null) ? cur.getString(cName) : ("foto_" + id + ".jpg");
+                        String bucket = (cBucket >= 0 && cur.getString(cBucket) != null) ? cur.getString(cBucket) : "Galleria";
+                        String relPath = (cRel >= 0 && cur.getString(cRel) != null) ? cur.getString(cRel) : "";
+                        String lowCheck = (bucket + " " + relPath + " " + name).toLowerCase(Locale.ROOT);
+                        if (lowCheck.contains("screenshot") || lowCheck.contains("schermate") || lowCheck.contains("trashed")) {
+                            continue;
+                        }
+                        long sz = (cSize >= 0) ? cur.getLong(cSize) : 0L;
+                        int w = (cW >= 0) ? cur.getInt(cW) : 0;
+                        int h = (cH >= 0) ? cur.getInt(cH) : 0;
+                        if (sz > 0 && sz < 12000) continue;
+                        if (w > 0 && h > 0 && w < 240 && h < 240) continue;
+
+                        long dtTaken = (cTaken >= 0) ? cur.getLong(cTaken) : 0L;
+                        long dtMod = (cMod >= 0) ? cur.getLong(cMod) * 1000L : 0L;
+                        long ts = (dtTaken > 1000000000000L) ? dtTaken : dtMod;
+                        if (ts < cutoffMs) continue;
+
+                        PhotoRec pr = new PhotoRec();
+                        pr.id = id;
+                        pr.ts = ts;
+                        pr.size = sz;
+                        pr.w = w;
+                        pr.h = h;
+                        pr.name = name;
+                        pr.bucket = bucket;
+                        pr.uri = ContentUris.withAppendedId(MediaStore.Images.Media.EXTERNAL_CONTENT_URI, id).toString();
+                        allPhotos.add(pr);
+                    }
+                }
+            }
+
+            List<List<PhotoRec>> groups = new ArrayList<>();
+            List<PhotoRec> current = new ArrayList<>();
+            long gapMaxMs = 30L * 60L * 1000L; // max 30 min tra scatti consecutivi nella stessa cartella/immobile
+            for (PhotoRec pr : allPhotos) {
+                if (current.isEmpty()) {
+                    current.add(pr);
+                } else {
+                    PhotoRec prev = current.get(current.size() - 1);
+                    boolean sameBucket = pr.bucket.equalsIgnoreCase(prev.bucket);
+                    long delta = Math.abs(pr.ts - prev.ts);
+                    if (sameBucket && delta <= gapMaxMs) {
+                        current.add(pr);
+                    } else {
+                        if (current.size() >= minPhotosPerGroup) groups.add(current);
+                        current = new ArrayList<>();
+                        current.add(pr);
+                    }
+                }
+            }
+            if (current.size() >= minPhotosPerGroup) groups.add(current);
+
+            Collections.reverse(groups); // Dal più recente al più vecchio (fino a 1 anno fa)
+            for (List<PhotoRec> grp : groups) {
+                int unseenCount = 0;
+                JSONArray photosArr = new JSONArray();
+                for (PhotoRec pr : grp) {
+                    String pid = String.valueOf(pr.id);
+                    if (seenIds == null || !seenIds.contains(pid)) {
+                        unseenCount++;
+                    }
+                    JSONObject po = new JSONObject();
+                    po.put("id", pid);
+                    po.put("uri", pr.uri);
+                    po.put("name", pr.name);
+                    po.put("ts", pr.ts);
+                    po.put("size", pr.size);
+                    po.put("w", pr.w);
+                    po.put("h", pr.h);
+                    photosArr.put(po);
+                }
+                if (unseenCount == 0) continue; // Gruppo già esaminato in passato: non ripresentarlo più
+                PhotoRec first = grp.get(0);
+                PhotoRec last = grp.get(grp.size() - 1);
+                JSONObject go = new JSONObject();
+                go.put("groupId", "GRP_" + first.id + "_" + last.id + "_" + grp.size());
+                go.put("bucket", first.bucket);
+                go.put("startTs", first.ts);
+                go.put("endTs", last.ts);
+                go.put("count", grp.size());
+                go.put("unseenCount", unseenCount);
+                go.put("photos", photosArr);
+                outGroups.put(go);
+                if (outGroups.length() >= 80) break;
+            }
+        } catch (Exception ignored) {}
+        return outGroups;
     }
 
     private void requestAppPermissionsIfNeeded() {
@@ -295,6 +461,127 @@ public class MainActivity extends BridgeActivity {
                 return getPackageManager().getPackageInfo(getPackageName(), 0).versionName;
             } catch (Exception e) {
                 return "2026.12.01";
+            }
+        }
+
+        @JavascriptInterface
+        public boolean hasGalleryPermission() {
+            return hasGalleryAccess(MainActivity.this);
+        }
+
+        @JavascriptInterface
+        public void askGalleryPermission() {
+            runOnUiThread(() -> {
+                String perm = (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU)
+                    ? Manifest.permission.READ_MEDIA_IMAGES
+                    : Manifest.permission.READ_EXTERNAL_STORAGE;
+                ActivityCompat.requestPermissions(MainActivity.this, new String[]{perm}, REQ_GALLERY_PERMS);
+            });
+        }
+
+        @JavascriptInterface
+        public void syncGallerySeenIds(String seenIdsJson) {
+            try {
+                getSharedPreferences(BackgroundPollReceiver.PREFS_MONITOR, Context.MODE_PRIVATE)
+                    .edit()
+                    .putString("gallery_seen_ids_json", seenIdsJson != null ? seenIdsJson : "[]")
+                    .apply();
+            } catch (Exception ignored) {}
+        }
+
+        @JavascriptInterface
+        public void scanGalleryLastYearAsync(final int maxDays, final int minPhotos, final String seenIdsJson) {
+            new Thread(() -> {
+                try {
+                    Set<String> seenSet = new HashSet<>();
+                    if (seenIdsJson != null && !seenIdsJson.trim().isEmpty()) {
+                        JSONArray arr = new JSONArray(seenIdsJson);
+                        for (int i = 0; i < arr.length(); i++) {
+                            seenSet.add(String.valueOf(arr.get(i)));
+                        }
+                    }
+                    syncGallerySeenIds(seenIdsJson);
+                    JSONArray groups = scanGallerySessionsSync(
+                        MainActivity.this,
+                        maxDays > 0 ? maxDays : 365,
+                        minPhotos > 0 ? minPhotos : 5,
+                        seenSet
+                    );
+                    JSONObject payload = new JSONObject();
+                    payload.put("ok", true);
+                    payload.put("permissionGranted", hasGalleryAccess(MainActivity.this));
+                    payload.put("groups", groups);
+                    final String outStr = payload.toString();
+                    evalJsOnUi("window.__onGalleryScanSessions && window.__onGalleryScanSessions(" + JSONObject.quote(outStr) + ");");
+                } catch (Exception ex) {
+                    try {
+                        JSONObject errObj = new JSONObject();
+                        errObj.put("ok", false);
+                        errObj.put("error", ex.getMessage() != null ? ex.getMessage() : ex.toString());
+                        final String errStr = errObj.toString();
+                        evalJsOnUi("window.__onGalleryScanSessions && window.__onGalleryScanSessions(" + JSONObject.quote(errStr) + ");");
+                    } catch (Exception ignored) {}
+                }
+            }).start();
+        }
+
+        @JavascriptInterface
+        public String getGalleryPhotoBase64(String contentUriStr, int maxDim, int quality) {
+            if (contentUriStr == null || contentUriStr.trim().isEmpty() || !hasGalleryAccess(MainActivity.this)) {
+                return "";
+            }
+            try {
+                Uri uri = Uri.parse(contentUriStr);
+                int targetDim = Math.max(120, Math.min(2000, maxDim > 0 ? maxDim : 320));
+                int q = Math.max(40, Math.min(95, quality > 0 ? quality : 78));
+                Bitmap bmp = null;
+
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+                    ImageDecoder.Source src = ImageDecoder.createSource(getContentResolver(), uri);
+                    bmp = ImageDecoder.decodeBitmap(src, (decoder, info, source) -> {
+                        int w = info.getSize().getWidth();
+                        int h = info.getSize().getHeight();
+                        int longest = Math.max(w, h);
+                        if (longest > targetDim && longest > 0) {
+                            float ratio = (float) targetDim / (float) longest;
+                            decoder.setTargetSize(Math.max(1, Math.round(w * ratio)), Math.max(1, Math.round(h * ratio)));
+                        }
+                        decoder.setAllocator(ImageDecoder.ALLOCATOR_SOFTWARE);
+                    });
+                } else {
+                    BitmapFactory.Options bounds = new BitmapFactory.Options();
+                    bounds.inJustDecodeBounds = true;
+                    try (InputStream is1 = getContentResolver().openInputStream(uri)) {
+                        BitmapFactory.decodeStream(is1, null, bounds);
+                    }
+                    int sample = 1;
+                    int longest = Math.max(bounds.outWidth, bounds.outHeight);
+                    while (longest / sample > targetDim * 2) sample *= 2;
+                    BitmapFactory.Options opts = new BitmapFactory.Options();
+                    opts.inSampleSize = sample;
+                    try (InputStream is2 = getContentResolver().openInputStream(uri)) {
+                        bmp = BitmapFactory.decodeStream(is2, null, opts);
+                    }
+                    if (bmp != null) {
+                        int bw = bmp.getWidth();
+                        int bh = bmp.getHeight();
+                        int bl = Math.max(bw, bh);
+                        if (bl > targetDim && bl > 0) {
+                            float r = (float) targetDim / (float) bl;
+                            Bitmap scaled = Bitmap.createScaledBitmap(bmp, Math.max(1, Math.round(bw * r)), Math.max(1, Math.round(bh * r)), true);
+                            if (scaled != bmp) bmp.recycle();
+                            bmp = scaled;
+                        }
+                    }
+                }
+                if (bmp == null) return "";
+                ByteArrayOutputStream baos = new ByteArrayOutputStream();
+                bmp.compress(Bitmap.CompressFormat.JPEG, q, baos);
+                bmp.recycle();
+                String b64 = Base64.encodeToString(baos.toByteArray(), Base64.NO_WRAP);
+                return "data:image/jpeg;base64," + b64;
+            } catch (Exception ex) {
+                return "";
             }
         }
 

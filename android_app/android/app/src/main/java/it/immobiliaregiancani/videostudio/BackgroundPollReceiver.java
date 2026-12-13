@@ -46,6 +46,8 @@ public class BackgroundPollReceiver extends BroadcastReceiver {
     public static final String CHANNEL_GRAFICHE = "grafiche_0800_channel";
     public static final int NOTIF_ID_BADGE = 9001;
     public static final int NOTIF_ID_GRAFICHE = 8001;
+    public static final int NOTIF_ID_GALLERY = 9102;
+    private static final long MS_24_ORE = 24L * 60L * 60L * 1000L;
 
     private static final String URL_CACCIATORE_DB = "https://giancaniimmobiliare2-droid.github.io/cacciatori-immobili-live/cacciatore_db.json";
     private static final String URL_STORIE_OGGI_RAW = "https://raw.githubusercontent.com/giancaniimmobiliare2-droid/tv-immobiliare-giancani/main/storie_oggi.json";
@@ -124,6 +126,7 @@ public class BackgroundPollReceiver extends BroadcastReceiver {
                 ensureChannels(ctx);
                 checkCacciatoriFeed(ctx);
                 checkGrafiche0800Status(ctx);
+                checkGallery24hScan(ctx);
             } catch (Exception ignored) {
             } finally {
                 if (wl != null && wl.isHeld()) {
@@ -397,6 +400,47 @@ public class BackgroundPollReceiver extends BroadcastReceiver {
             .setContentIntent(pi);
 
         nm.notify(NOTIF_ID_GRAFICHE, builder.build());
+    }
+
+    private static void checkGallery24hScan(Context ctx) {
+        try {
+            if (!MainActivity.hasGalleryAccess(ctx)) return;
+            SharedPreferences prefs = ctx.getSharedPreferences(PREFS_MONITOR, Context.MODE_PRIVATE);
+            long lastScanTs = prefs.getLong("gallery_last_24h_notif_ts", 0L);
+            long nowMs = System.currentTimeMillis();
+            if (lastScanTs > 0 && (nowMs - lastScanTs) < MS_24_ORE) {
+                return;
+            }
+            Set<String> seenSet = parseStringSet(prefs.getString("gallery_seen_ids_json", "[]"));
+            JSONArray groups = MainActivity.scanGallerySessionsSync(ctx, 365, 5, seenSet);
+            if (groups.length() <= 0) return;
+
+            prefs.edit().putLong("gallery_last_24h_notif_ts", nowMs).apply();
+            NotificationManager nm = (NotificationManager) ctx.getSystemService(Context.NOTIFICATION_SERVICE);
+            if (nm == null) return;
+
+            Intent openIntent = new Intent(ctx, MainActivity.class);
+            openIntent.putExtra("openStep", 3);
+            openIntent.putExtra("openSub", "galleryscanner");
+            openIntent.setFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_SINGLE_TOP | Intent.FLAG_ACTIVITY_CLEAR_TOP);
+            PendingIntent pi = PendingIntent.getActivity(
+                ctx,
+                9102,
+                openIntent,
+                PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE
+            );
+            String title = "📸 " + groups.length() + (groups.length() == 1 ? " Nuova Sessione Foto Case" : " Nuove Sessioni Foto Case");
+            String body = "Trovati scatti di possibili immobili in galleria. Tocca per selezionare e caricare — Immobiliare Giancani";
+            NotificationCompat.Builder builder = new NotificationCompat.Builder(ctx, CHANNEL_GRAFICHE)
+                .setSmallIcon(android.R.drawable.ic_menu_gallery)
+                .setColor(0xFF059669)
+                .setContentTitle(title)
+                .setContentText(body)
+                .setPriority(NotificationCompat.PRIORITY_DEFAULT)
+                .setAutoCancel(true)
+                .setContentIntent(pi);
+            nm.notify(NOTIF_ID_GALLERY, builder.build());
+        } catch (Exception ignored) {}
     }
 
     private static Set<String> parseStringSet(String jsonStr) {

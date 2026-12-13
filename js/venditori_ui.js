@@ -339,7 +339,7 @@ function renderVenditoriAll() {
         <h3 style="margin:0 0 4px;">👤 ${escapeHtml(cur.nome_privato)} ${cur.telefono ? `• <span style="color:var(--emerald);">📞 ${escapeHtml(cur.telefono)}</span>` : `• ✉️ ${escapeHtml(cur.email_contatto)}`}</h3>
         <div style="font-size:13px; font-weight:700; margin-bottom:8px;">🏠 ${escapeHtml(cur.titolo)} (${escapeHtml(cur.via_zona)})</div>
         ${hlBadgeMqHtml}
-        <div class="crm-colf-box" style="max-height:110px; white-space:pre-line;">${escapeHtml(msgPrev)}</div>
+        <div class="crm-colf-box" style="max-height:none; overflow:visible; white-space:pre-line; word-break:break-word;">${escapeHtml(msgPrev)}</div>
         <div class="row-actions">
           ${cur.telefono ? `<button type="button" class="btn btn-emerald" style="flex:2;" id="btnCurWa1Click">📲 INVIA SU WHATSAPP (1-CLICK • Mem 30gg)</button>` : ''}
           ${cur.email_contatto ? `<button type="button" class="btn btn-cyan" style="flex:1;" id="btnCurEm1Click">✉️ Email 1-Click</button>` : ''}

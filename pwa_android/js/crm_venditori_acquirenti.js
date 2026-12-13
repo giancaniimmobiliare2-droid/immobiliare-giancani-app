@@ -107,10 +107,33 @@ export function pulisciDescrizioneAnnuncioInApp(str) {
   let out = safeMq(str);
   out = out
     .replace(/\s*[—\-–•|]*\s*immobiliare\s+giancani\.?\s*/gi, ' ')
-    .replace(/\s{2,}/g, ' ')
+    .replace(/[^\S\n]{2,}/g, ' ')
+    .replace(/\n{3,}/g, '\n\n')
     .replace(/[\s—\-–]+$/g, '')
     .trim();
   return out;
+}
+
+const REGEX_NO_AGENZIA_APP = /\b(?:no(?:\s+ad?)?|senza|astenersi|non\s+(?:si\s+)?(?:accettano|voglio|desidero)|escluse)\s+(?:telemarketing|intermediari|agenzi[ae])\b/gi;
+const REGEX_NON_AG_IMMOBILIARE_APP = /\b(?:unit[aà]|compless[oi]|ben[ei]|mercat[oi]|valor[ei]|settor[ei]|patrimoni[oi]|credit[oi]|asset)\s+immobiliare\b/gi;
+const REGEX_CRM_O_AGENZIA_APP = /\b(?:agenzia\s+immobiliare|studio\s+di\s+consulenza|studio\s+immobiliare|consulenza\s+immobiliare|consulente\s+immobiliare|mediazione\s+immobiliare|intermediazione\s+immobiliare|incarico\s+di\s+(?:vendita|mediazione)|trattativa\s+riservata\s+in\s+agenzia|nostra\s+esclusiva|proponiamo\s+in\s+vendita|per\s+info\s+e\s+visite\s+in\s+ufficio|provvigione|id(?:\s+(?:annuncio|crm|immobile|pratica))?\s*[:#]?\s*[a-z]*\d{3,}|cod(?:ice)?\.?\s*(?:annuncio|crm|agenzia|rif)\s*[:#]?\s*[a-z0-9\-]{2,}|rif\.?\s*(?:annuncio|crm|agenzia|immobile)?\s*[:#]?\s*[a-z0-9\-]{2,}|immobiliare\s+[a-z0-9]{2,}|gruppo\s+immobiliare|rete\s+immobiliare|tecnocasa|remax|re\/max|gabetti|tempocasa|frimm|toscano|engel|grimaldi|professionecasa|fondocasa|capitalhouse|kiron|affiliato)\b/i;
+
+function classificaCategoriaClientSide(raw, currentCat, descClean) {
+  const txtBase = `${raw.titolo || ''} ${descClean || ''}`.replace(REGEX_NON_AG_IMMOBILIARE_APP, ' ');
+  const hasNoAgenzia = REGEX_NO_AGENZIA_APP.test(txtBase);
+  REGEX_NO_AGENZIA_APP.lastIndex = 0;
+  const txtSenzaNegazioni = txtBase.replace(REGEX_NO_AGENZIA_APP, ' ');
+  const advLow = String(raw.nome_agenzia || raw.nome_inserzionista || '').toLowerCase();
+  const matchAg = txtSenzaNegazioni.match(REGEX_CRM_O_AGENZIA_APP)
+    || (advLow && advLow !== 'privato' ? advLow.match(/\b(?:agenzia|immobiliare|studio|srl|srls|remax|tecnocasa|gabetti|tempocasa|frimm)\b/i) : null);
+
+  if (hasNoAgenzia && !matchAg && raw.is_privato !== false) {
+    return { cat: 'privato', nomeAgenzia: 'Privato' };
+  }
+  if (matchAg) {
+    return { cat: 'agenzia', nomeAgenzia: (raw.nome_agenzia && raw.nome_agenzia !== 'Privato') ? raw.nome_agenzia : `Agenzia (${matchAg[0].trim().slice(0, 24)})` };
+  }
+  return { cat: currentCat, nomeAgenzia: raw.nome_agenzia || (currentCat === 'privato' ? 'Privato' : 'Agenzia') };
 }
 
 export function estraiTelefonoDaTesto(testo) {
@@ -608,6 +631,8 @@ function normalizzaItemCacciatoreLive(raw, keyId = '') {
   else if (catRaw === 'privato' || raw.is_privato) cat = 'privato';
 
   const desc = pulisciDescrizioneAnnuncioInApp(raw.descrizione || raw.titolo || '');
+  const clsFix = classificaCategoriaClientSide(raw, cat, desc);
+  cat = clsFix.cat;
   let telFinal = String(raw.telefono || '').trim();
   if (normalizzaTelefonoChiave(telFinal).length < 8) {
     const extracted = estraiTelefonoDaTesto(`${raw.descrizione || ''} ${raw.titolo || ''}`);
@@ -628,7 +653,7 @@ function normalizzaItemCacciatoreLive(raw, keyId = '') {
     ribasso_percentuale: Number(raw.ribasso_percentuale || 0),
     ha_ribasso: Boolean(raw.ha_ribasso),
     nome_privato: raw.nome_privato || raw.nome_inserzionista || 'Proprietario Privato',
-    nome_agenzia: raw.nome_agenzia || (cat === 'privato' ? 'Privato' : 'Agenzia'),
+    nome_agenzia: clsFix.nomeAgenzia,
     telefono: telFinal,
     email_contatto: String(raw.email_contatto || (String(raw.email || '').includes('@') ? raw.email : '') || '').trim(),
     motivo_sospetto: raw.motivo_sospetto || '',
@@ -675,7 +700,13 @@ export async function loadCacciatoriDataset() {
     if (!base.dataset.length) {
       try {
         const res = await fetch('./data/cacciatori_dataset.json');
-        if (res.ok) base = await res.json();
+        if (res.ok) {
+          const rawPkg = await res.json();
+          if (rawPkg && Array.isArray(rawPkg.dataset)) {
+            rawPkg.dataset = rawPkg.dataset.map((x) => normalizzaItemCacciatoreLive(x, x.id)).filter(Boolean);
+          }
+          base = rawPkg || base;
+        }
       } catch {}
     }
   }

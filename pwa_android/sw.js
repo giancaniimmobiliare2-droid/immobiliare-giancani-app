@@ -1,4 +1,4 @@
-const CACHE_NAME = 'giancani-studio-pwa-v31';
+const CACHE_NAME = 'giancani-studio-pwa-v33';
 const ASSETS = [
   './',
   './index.html',
@@ -18,6 +18,7 @@ const ASSETS = [
   './js/gallery_scanner_ui.js',
   './js/pubblicazioni_venditori_ui.js',
   './js/video_diretta_ui.js',
+  './js/xml_portali_viewer.js',
   './js/app.js',
   './assets/icon-192.png',
   './assets/icon-512.png',
@@ -29,7 +30,14 @@ const ASSETS = [
   './assets/musica/ambient_calma.mp3',
   './assets/musica/electronic_modern.mp3',
   './data/archivio_colonna_f.json',
-  './data/cacciatori_dataset.json'
+  './data/cacciatori_dataset.json',
+  './data/feed-trovit.xml',
+  './data/feed-kyero.xml',
+  './data/feed-openimmo.xml',
+  './data/sitemap-caasa.xml',
+  './data/annunci_portali_sheet.json',
+  './data/portali_mondiali_config.json',
+  './data/SHEET_ANNUNCI_PORTALI.html'
 ];
 
 self.addEventListener('install', (event) => {

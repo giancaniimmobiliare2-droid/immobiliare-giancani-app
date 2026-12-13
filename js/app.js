@@ -27,7 +27,7 @@ import {
   renderGrigliaModuliSettore, initDocViewerModal, initTutorialModal,
   initFoglioVisitaWidget, initIncaricoVenditaWidget, initSimulatoreMutuoWidget, initAgendaGiornoWidget
 } from './agenda_fogli_visita.js';
-import { caricaPubblicazioniVenditori } from './pubblicazioni_venditori_ui.js';
+import { caricaPubblicazioniVenditori, selezionaPvSubTab } from './pubblicazioni_venditori_ui.js';
 
 const STEP_AREA_TITLES = {
   0: '🏠 Home • 6 Aree Rapide',
@@ -318,6 +318,12 @@ async function init() {
 
   safeRun('InserzioniGenerator', () => initInserzioniGeneratorUI());
   safeRun('GalleryScanner', () => initGalleryScannerUI());
+  if ($('#btnHomeOpenInvito')) {
+    $('#btnHomeOpenInvito').onclick = () => {
+      goStep(7);
+      selezionaPvSubTab('invito');
+    };
+  }
   safeRun('Venditori', () => renderVenditoriAll());
   safeRun('Acquirenti', () => renderAcquirentiAll());
   safeRun('VisualTransitions', () => renderVisualTransitionsGallery());

@@ -230,10 +230,13 @@
 
       <div style="margin-top:10px; background:#ffffff; border:2px solid #dc2626; border-radius:16px; padding:12px 14px; display:flex; justify-content:space-between; align-items:center; gap:10px; flex-wrap:wrap;">
         <div>
-          <strong style="font-size:13.5px; color:#dc2626;">🔐 Monitor Pubblicazioni App Venditori</strong>
-          <div style="font-size:11.5px; color:#475569; margin-top:2px;">Vedi in tempo reale le storie pubblicate dai proprietari su Facebook, Instagram e Threads (pausa 4 ore).</div>
+          <strong style="font-size:13.5px; color:#dc2626;">🔐 App Venditori: Invito &amp; Monitor Pubblicazioni</strong>
+          <div style="font-size:11.5px; color:#475569; margin-top:2px;">Incrocia gli immobili sullo Sheet per invitare il venditore (con link download app) e gestisci le storie pubblicate.</div>
         </div>
-        <button type="button" class="btn btn-primary btn-sm" data-tile-step="7" style="width:auto; background:#dc2626; border-color:#dc2626;">📊 Apri Monitor</button>
+        <div style="display:flex; gap:6px; flex-wrap:wrap;">
+          <button type="button" id="btnHomeOpenInvito" class="btn btn-gold btn-sm" style="width:auto;">💌 Invito</button>
+          <button type="button" class="btn btn-primary btn-sm" data-tile-step="7" style="width:auto; background:#dc2626; border-color:#dc2626;">📊 Apri Monitor</button>
+        </div>
       </div>
     </section>
 
@@ -2322,6 +2325,9 @@
           <span style="background:#fffbeb;color:#b45309;border:1px solid #fcd34d;padding:4px 10px;border-radius:999px;font-weight:700;">📡 Thribee / Trovit / Mitula</span>
         </div>
 
+        <!-- FILE XML & SHEET PORTALI LOCALI/LIVE -->
+        <div id="xmlPortaliAppBox"></div>
+
         <!-- CENTRO NOTIFICHE LIVE: PORTALI ITALIANI & NUOVI PRIVATI -->
         <div style="background:#fffbeb;border:1px solid #fde68a;border-radius:14px;padding:12px 14px;margin-bottom:14px;">
           <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;margin-bottom:10px;">
@@ -2386,6 +2392,85 @@
           </div>
         </div>
 
+        <div class="sub-nav-pills" id="pvSubNav" style="margin-bottom:12px;">
+          <button type="button" class="sub-pill active" data-pv-sub="invito">💌 Invito</button>
+          <button type="button" class="sub-pill" data-pv-sub="monitor">📊 Pubblicazioni &amp; Modifica Login</button>
+        </div>
+
+        <!-- SEZIONE INVITO VENDITORE (INCROCIO IMMOBILI SHEET + LINK DOWNLOAD APP) -->
+        <div id="pvInvitoSection" style="background:#fffbeb;border:2px solid #f59e0b;border-radius:14px;padding:14px;margin-bottom:14px;">
+          <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;">
+            <div>
+              <strong style="font-size:14.5px;color:#92400e;">💌 Invito — Incrocia Immobile dello Sheet &amp; Iscrivi Venditore</strong>
+              <div style="font-size:12px;color:#78350f;margin-top:2px;">
+                Seleziona un immobile già caricato in Sheet: incrocia automaticamente i dati, attiva il login e genera l'invito con il link del sito per scaricare l'app <strong>Vendi Con Giancani Immo</strong>.
+              </div>
+            </div>
+            <button type="button" id="btnInvitoRefreshSheet" class="btn btn-outline btn-sm" style="width:auto;">🔄 Aggiorna Immobili Sheet</button>
+          </div>
+
+          <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:8px;margin-top:10px;">
+            <div>
+              <label style="font-size:11px;font-weight:800;color:#78350f;">🏠 1. Immobile caricato sullo Sheet</label>
+              <select id="invitoSelectImmobile" style="padding:9px;border:1.5px solid #fbbf24;border-radius:8px;background:#fff;">
+                <option value="">Caricamento immobili dallo Sheet...</option>
+              </select>
+            </div>
+            <div>
+              <label style="font-size:11px;font-weight:800;color:#78350f;">📂 Cartella Drive foto/video (opzionale)</label>
+              <select id="invitoSelectDriveFolder" style="padding:9px;border:1px solid #fcd34d;border-radius:8px;background:#fff;">
+                <option value="">(Opzionale) Abbina cartella Drive</option>
+              </select>
+            </div>
+          </div>
+
+          <div id="invitoMatchStatus" style="margin-top:8px;font-size:12px;font-weight:800;color:#0369a1;background:#e0f2fe;border:1px solid #bae6fd;border-radius:8px;padding:7px 10px;display:none;"></div>
+
+          <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(175px,1fr));gap:8px;margin-top:10px;">
+            <div>
+              <label style="font-size:11px;font-weight:800;color:#1e293b;">👤 Nome Venditore / Proprietario</label>
+              <input type="text" id="invitoNome" placeholder="Es. Mario Rossi" style="padding:8px;border:1px solid #cbd5e1;border-radius:8px;background:#fff;">
+            </div>
+            <div>
+              <label style="font-size:11px;font-weight:800;color:#1e293b;">📱 WhatsApp Venditore</label>
+              <input type="tel" id="invitoTel" placeholder="Es. 3201234567" style="padding:8px;border:1px solid #cbd5e1;border-radius:8px;background:#fff;">
+            </div>
+            <div>
+              <label style="font-size:11px;font-weight:800;color:#1e293b;">📧 Email Venditore</label>
+              <input type="email" id="invitoEmail" placeholder="Es. cliente@email.it" style="padding:8px;border:1px solid #cbd5e1;border-radius:8px;background:#fff;">
+            </div>
+            <div>
+              <label style="font-size:11px;font-weight:800;color:#1e293b;">🪪 Username App Venditori</label>
+              <input type="text" id="invitoUser" placeholder="Es. mario_rossi" style="padding:8px;border:1px solid #cbd5e1;border-radius:8px;background:#fff;">
+            </div>
+            <div>
+              <label style="font-size:11px;font-weight:800;color:#1e293b;">🔑 Password App Venditori</label>
+              <input type="text" id="invitoPass" placeholder="Es. giancani4829" style="padding:8px;border:1px solid #cbd5e1;border-radius:8px;background:#fff;">
+            </div>
+            <div>
+              <label style="font-size:11px;font-weight:800;color:#1e293b;">🌐 Link Sito Internet Download App</label>
+              <input type="url" id="invitoSiteLink" value="https://www.immobiliaregiancani.it/app-venditori/" style="padding:8px;border:1px solid #cbd5e1;border-radius:8px;background:#fff;">
+            </div>
+          </div>
+
+          <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-top:10px;">
+            <button type="button" id="btnInvitoSuggest" class="btn btn-outline btn-sm" style="width:auto;">🎲 Suggerisci Username/Pass</button>
+            <button type="button" id="btnInvitoGenera" class="btn btn-gold btn-sm" style="width:auto;">✨ Incrocia su Sheet &amp; Crea Invito</button>
+            <span id="invitoMsg" style="font-size:12px;font-weight:800;"></span>
+          </div>
+
+          <div id="invitoResultBox" style="display:none;margin-top:12px;background:#ffffff;border:1.5px solid #10b981;border-radius:12px;padding:12px;">
+            <label style="font-size:12px;font-weight:900;color:#065f46;display:block;margin-bottom:6px;">📜 Messaggio di Invito Pronto (puoi modificarlo prima di inviare):</label>
+            <textarea id="invitoPreviewText" rows="8" style="width:100%;padding:9px;border:1px solid #cbd5e1;border-radius:8px;font-size:12.5px;line-height:1.45;"></textarea>
+            <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:8px;">
+              <button type="button" id="btnInvitoWhatsApp" class="btn btn-primary btn-sm" style="width:auto;background:#16a34a;border-color:#16a34a;">💬 Invia su WhatsApp</button>
+              <button type="button" id="btnInvitoEmail" class="btn btn-cyan btn-sm" style="width:auto;">📧 Invia per Email</button>
+              <button type="button" id="btnInvitoCopia" class="btn btn-outline btn-sm" style="width:auto;">📋 Copia Testo</button>
+            </div>
+          </div>
+        </div>
+
+        <div id="pvMonitorSection" style="display:none;">
         <div id="pvStatusLabel" style="font-size:12.5px;color:#334155;font-weight:700;margin-bottom:10px;">Premi Aggiorna per caricare le pubblicazioni...</div>
 
         <!-- INCROCIA VENDITORE CON IMMOBILE REALE (1-CLICK) -->
@@ -2467,6 +2552,7 @@
         <input type="text" id="pvFilterInput" placeholder="Filtra per cliente, username, ID immobile o grafica..." style="width:100%;padding:10px 12px;border:1px solid #cbd5e1;border-radius:10px;margin-bottom:12px;font-size:13.5px;">
 
         <div id="pvPubblicazioniGrid" style="display:grid;grid-template-columns:repeat(auto-fill,minmax(270px,1fr));gap:14px;"></div>
+        </div>
       </div>
     </section>
   </main>
@@ -2475,6 +2561,7 @@
     (function() {
       var annunciCaricati = false;
       window.caricaAnnunciPubblicatiXML = function(force) {
+        if (window.initXmlPortaliViewer) window.initXmlPortaliViewer('xmlPortaliAppBox');
         var grid = document.getElementById('annunciPubblicatiGrid');
         var status = document.getElementById('annunciPubblicatiStatus');
         if (!grid || !status) return;
@@ -3285,5 +3372,6 @@
   <div id="toast" class="toast"></div>
   <script type="module" src="./js/app.js?v=22"></script>
   <script src="./js/bot_storie_monitor.js?v=1"></script>
+  <script src="./js/xml_portali_viewer.js?v=1"></script>
 </body>
 </html>

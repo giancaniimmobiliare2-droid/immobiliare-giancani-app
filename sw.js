@@ -1,4 +1,4 @@
-const CACHE_NAME = 'giancani-studio-pwa-v29';
+const CACHE_NAME = 'giancani-studio-pwa-v30';
 const ASSETS = [
   './',
   './index.html',

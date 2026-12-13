@@ -302,6 +302,137 @@ function hasNativeBridge() {
   return Boolean(window.GiancaniNative && typeof window.GiancaniNative.scanGalleryLastYearAsync === 'function');
 }
 
+function normalizeScannedGroup(g) {
+  if (!g) return null;
+  const folderName = g.folderName || g.bucket || 'Galleria';
+  return {
+    ...g,
+    folderName,
+    bucket: folderName,
+    photos: Array.isArray(g.photos) ? g.photos : []
+  };
+}
+
+function ensureLensProgressCss() {
+  if (document.getElementById('gscanLensCss')) return;
+  const st = document.createElement('style');
+  st.id = 'gscanLensCss';
+  st.textContent = `
+    @keyframes gscanLensOrbit {
+      0%   { transform: translate(0px, 0px) rotate(-6deg) scale(1); }
+      25%  { transform: translate(10px, -6px) rotate(6deg) scale(1.08); }
+      50%  { transform: translate(18px, 2px) rotate(0deg) scale(1.02); }
+      75%  { transform: translate(6px, 7px) rotate(-8deg) scale(1.08); }
+      100% { transform: translate(0px, 0px) rotate(-6deg) scale(1); }
+    }
+    @keyframes gscanBarShimmer {
+      0% { background-position: 0% 50%; }
+      100% { background-position: 200% 50%; }
+    }
+    .gscan-lens-stage {
+      position: relative; width: 52px; height: 42px; flex-shrink: 0;
+      display: flex; align-items: center; justify-content: center;
+      background: #e0f2fe; border-radius: 12px; border: 1.5px solid #7dd3fc;
+    }
+    .gscan-lens-house { font-size: 22px; opacity: 0.85; }
+    .gscan-lens-icon {
+      position: absolute; left: 6px; top: 4px; font-size: 22px;
+      animation: gscanLensOrbit 1.55s ease-in-out infinite;
+      filter: drop-shadow(0 2px 4px rgba(2,132,199,0.35));
+      pointer-events: none;
+    }
+    .gscan-progress-track {
+      width: 100%; height: 14px; background: #e2e8f0; border-radius: 999px; overflow: hidden; margin-top: 8px;
+      box-shadow: inset 0 1px 2px rgba(15,23,42,0.12);
+    }
+    .gscan-progress-fill {
+      height: 100%; border-radius: 999px; transition: width .22s ease;
+      background: linear-gradient(90deg, #0284c7, #10b981, #0284c7);
+      background-size: 200% 100%;
+      animation: gscanBarShimmer 1.6s linear infinite;
+    }
+  `;
+  document.head.appendChild(st);
+}
+
+function playScanDoneChime() {
+  try {
+    const AudioCtx = window.AudioContext || window.webkitAudioContext;
+    if (!AudioCtx) return;
+    const ctx = new AudioCtx();
+    const now = ctx.currentTime;
+    [523.25, 659.25].forEach((freq, idx) => {
+      const osc = ctx.createOscillator();
+      const gain = ctx.createGain();
+      osc.type = 'sine';
+      osc.frequency.value = freq;
+      gain.gain.setValueAtTime(0.06, now + idx * 0.11);
+      gain.gain.exponentialRampToValueAtTime(0.0001, now + idx * 0.11 + 0.28);
+      osc.connect(gain);
+      gain.connect(ctx.destination);
+      osc.start(now + idx * 0.11);
+      osc.stop(now + idx * 0.11 + 0.3);
+    });
+  } catch {}
+}
+
+function updateLensProgressBox(boxEl, opts = {}) {
+  if (!boxEl) return;
+  ensureLensProgressCss();
+  const { active = false, pct = 0, title = '', subtitle = '', doneSummary = '', foundCount = 0 } = opts;
+  if (active) {
+    const p = Math.max(4, Math.min(100, Math.round(Number(pct) || 0)));
+    boxEl.style.display = 'block';
+    boxEl.innerHTML = `
+      <div style="background:#f0f9ff; border:1.5px solid #38bdf8; border-radius:14px; padding:12px;">
+        <div style="display:flex; align-items:center; gap:12px;">
+          <div class="gscan-lens-stage">
+            <span class="gscan-lens-house">🏠</span>
+            <span class="gscan-lens-icon">🔍</span>
+          </div>
+          <div style="flex:1; min-width:0;">
+            <div style="display:flex; justify-content:space-between; align-items:center; gap:6px;">
+              <strong style="color:#0c4a6e; font-size:13px;">${escapeHtml(title || 'Controllo galleria in corso...')}</strong>
+              <span style="background:#0284c7; color:#fff; font-weight:900; font-size:11.5px; padding:2px 8px; border-radius:999px;">${p}%</span>
+            </div>
+            <div style="font-size:11.5px; color:#0369a1; margin-top:2px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;">
+              ${escapeHtml(subtitle || 'Analisi cartelle e foto dell\'ultimo anno...')}
+            </div>
+          </div>
+        </div>
+        <div class="gscan-progress-track">
+          <div class="gscan-progress-fill" style="width:${p}%;"></div>
+        </div>
+      </div>
+    `;
+    return;
+  }
+
+  if (doneSummary) {
+    const okFound = Number(foundCount) > 0;
+    boxEl.style.display = 'block';
+    boxEl.innerHTML = `
+      <div style="background:${okFound ? '#ecfdf5' : '#eff6ff'}; border:2px solid ${okFound ? '#10b981' : '#3b82f6'}; border-radius:14px; padding:12px;">
+        <div style="display:flex; align-items:center; justify-content:space-between; gap:8px; flex-wrap:wrap;">
+          <span style="background:${okFound ? '#10b981' : '#2563eb'}; color:#fff; font-size:11px; font-weight:900; padding:3px 9px; border-radius:999px;">
+            🏁 CONTROLLO TERMINATO
+          </span>
+          <span style="font-size:12px; font-weight:800; color:${okFound ? '#065f46' : '#1e40af'};">
+            ${okFound ? `🏡 ${foundCount} possibili case trovate` : '✅ Nessun nuovo immobile trovato'}
+          </span>
+        </div>
+        <div style="font-size:12.5px; color:#0f172a; margin-top:6px; line-height:1.45;">
+          ${doneSummary}
+        </div>
+      </div>
+    `;
+    return;
+  }
+
+  boxEl.style.display = 'none';
+  boxEl.innerHTML = '';
+}
+
 function getGalleryPermissionSafe() {
   try {
     if (window.GiancaniNative && typeof window.GiancaniNative.hasGalleryPermission === 'function') {
@@ -311,15 +442,24 @@ function getGalleryPermissionSafe() {
   return false;
 }
 
+function getGalleryAccessModeSafe() {
+  try {
+    if (window.GiancaniNative && typeof window.GiancaniNative.getGalleryAccessMode === 'function') {
+      return String(window.GiancaniNative.getGalleryAccessMode() || 'none');
+    }
+  } catch {}
+  return getGalleryPermissionSafe() ? 'full' : 'none';
+}
+
 function requestGalleryPermissionAsync() {
   return new Promise((resolve) => {
-    if (getGalleryPermissionSafe()) { resolve(true); return; }
+    if (getGalleryPermissionSafe() && getGalleryAccessModeSafe() === 'full') { resolve(true); return; }
     if (!window.GiancaniNative?.askGalleryPermission) { resolve(false); return; }
     const prevHandler = window.__onGalleryPermissionResult;
     const timer = setTimeout(() => {
       window.__onGalleryPermissionResult = prevHandler;
       resolve(getGalleryPermissionSafe());
-    }, 20000);
+    }, 25000);
     window.__onGalleryPermissionResult = (granted) => {
       clearTimeout(timer);
       window.__onGalleryPermissionResult = prevHandler;
@@ -329,23 +469,64 @@ function requestGalleryPermissionAsync() {
   });
 }
 
+function installNativeScanListeners() {
+  if (window.__gscanListenersInstalled) return;
+  window.__gscanListenersInstalled = true;
+
+  window.__onGalleryScanProgress = (prog) => {
+    const box = $('#gscanProgressBox');
+    if (!box) return;
+    if (prog && prog.cancelled) {
+      scannerState.scanning = false;
+      updateLensProgressBox(box, {
+        active: false,
+        foundCount: scannerState.groups.length,
+        doneSummary: 'Selezione Google Foto annullata.'
+      });
+      return;
+    }
+    const phase = prog?.phase || 'scan';
+    const pct = Number(prog?.pct || 10);
+    const folder = prog?.folder || 'Galleria';
+    const scanned = Number(prog?.scanned || 0);
+    const total = Number(prog?.total || 0);
+    const title = phase === 'gphoto'
+      ? `☁️ Lettura foto Google Foto (${scanned}/${total || '?'})...`
+      : (phase === 'group'
+        ? '📊 Analisi sequenze di oltre 4 foto consecutive...'
+        : '🔍 Controllo Galleria Telefono (365 giorni)...');
+    const sub = total > 0
+      ? `${scanned} / ${total} foto controllate • Cartella: ${folder}`
+      : folder;
+    updateLensProgressBox(box, { active: true, pct, title, subtitle: sub });
+  };
+}
+
 function runNativeGalleryScanAsync(maxDays = 365, minPhotos = 5) {
   return new Promise((resolve, reject) => {
     if (!hasNativeBridge()) {
       reject(new Error('Bridge galleria nativo non disponibile su browser'));
       return;
     }
+    installNativeScanListeners();
     const store = loadSeenStore();
     const seenJson = JSON.stringify(store.photoIds || []);
-    const prevCallback = window.__onGalleryScanResult;
-    const timer = setTimeout(() => {
-      window.__onGalleryScanResult = prevCallback;
-      reject(new Error('Timeout scansione galleria'));
-    }, 60000);
+    const prevSessions = window.__onGalleryScanSessions;
+    const prevLegacy = window.__onGalleryScanResult;
 
-    window.__onGalleryScanResult = (jsonStr) => {
+    const cleanup = () => {
       clearTimeout(timer);
-      window.__onGalleryScanResult = prevCallback;
+      window.__onGalleryScanSessions = prevSessions;
+      window.__onGalleryScanResult = prevLegacy;
+    };
+
+    const timer = setTimeout(() => {
+      cleanup();
+      reject(new Error('Timeout scansione galleria (oltre 90s)'));
+    }, 90000);
+
+    const handleResult = (jsonStr) => {
+      cleanup();
       try {
         const res = typeof jsonStr === 'string' ? JSON.parse(jsonStr) : jsonStr;
         resolve(res || {});
@@ -353,6 +534,9 @@ function runNativeGalleryScanAsync(maxDays = 365, minPhotos = 5) {
         reject(err);
       }
     };
+
+    window.__onGalleryScanSessions = handleResult;
+    window.__onGalleryScanResult = handleResult;
     window.GiancaniNative.scanGalleryLastYearAsync(maxDays, minPhotos, seenJson);
   });
 }
@@ -435,7 +619,7 @@ function getThumbnailDataUrlAsync(photo, maxDim = 240, quality = 72) {
       reader.readAsDataURL(webFile);
       return;
     }
-    if (window.GiancaniNative?.getGalleryPhotoBase64 && photo.uri) {
+    if (window.GiancaniNative?.getGalleryPhotoBase64 && photo.uri && !String(photo.uri).startsWith('http')) {
       setTimeout(() => {
         try {
           const dataUrl = window.GiancaniNative.getGalleryPhotoBase64(photo.uri, maxDim, quality) || '';
@@ -445,6 +629,26 @@ function getThumbnailDataUrlAsync(photo, maxDim = 240, quality = 72) {
           resolve('');
         }
       }, 0);
+      return;
+    }
+    if (photo.thumbUrl && maxDim <= 260) {
+      resolve(photo.thumbUrl);
+      return;
+    }
+    if (photo.url && String(photo.url).startsWith('http')) {
+      fetch(photo.url)
+        .then((r) => r.blob())
+        .then((b) => new Promise((res2) => {
+          const rd = new FileReader();
+          rd.onload = () => res2(rd.result || '');
+          rd.onerror = () => res2('');
+          rd.readAsDataURL(b);
+        }))
+        .then((d) => {
+          if (maxDim <= 260 && d) scannerState.thumbCache.set(pid, d);
+          resolve(d || photo.thumbUrl || '');
+        })
+        .catch(() => resolve(photo.thumbUrl || ''));
       return;
     }
     resolve('');
@@ -763,69 +967,273 @@ function rimuoviGruppoCorrenteEAvanza() {
 }
 
 // ============================================================================
-// 6. SCANSIONE COMPLETA (ANDROID MEDIASTORE 1 ANNO + OPZIONE AI FILTER)
+// 6. SCANSIONE COMPLETA (TELEFONO 365 GG + GOOGLE DRIVE + GOOGLE FOTO CLOUD)
 // ============================================================================
+async function scansionaCartelleDriveNonPubblicate(progressBox, seenStore) {
+  const driveGroups = [];
+  try {
+    updateLensProgressBox(progressBox, {
+      active: true,
+      pct: 92,
+      title: '☁️ Controllo Cartelle Google Drive / Foto Backup...',
+      subtitle: 'Verifica cartelle online non ancora pubblicate su Sheet...'
+    });
+    const res = await fetch(`${GAS_WEBAPP_URL}?action=get_drive_folders`);
+    if (!res.ok) return driveGroups;
+    const data = await res.json();
+    const folders = Array.isArray(data) ? data : (data.folders || []);
+    if (!state.sheetImmobili || !state.sheetImmobili.length) {
+      await caricaElencoFogliSheet().catch(() => {});
+    }
+    const sheetNames = new Set((state.sheetImmobili || []).map((im) =>
+      String(im.nome || im.label || im.tabName || '').toLowerCase().trim()
+    ).filter(Boolean));
+
+    const candidati = folders.filter((f) => {
+      const fName = String(f.cleanName || f.name || '').trim();
+      const fLow = fName.toLowerCase();
+      if (!fName || fLow.includes('screenshot') || fLow.includes('schermate')) return false;
+      const gid = `DRV_${f.id || fName}`;
+      if (seenStore.groups[gid]) return false;
+      if (typeof f.fileCount === 'number' && f.fileCount > 0 && f.fileCount < 5) return false;
+      for (const sn of sheetNames) {
+        if (sn === fLow || (sn.length >= 6 && (fLow.includes(sn) || sn.includes(fLow)))) return false;
+      }
+      return true;
+    }).slice(0, 6);
+
+    for (let i = 0; i < candidati.length; i++) {
+      const f = candidati[i];
+      const fName = String(f.cleanName || f.name || 'Drive').trim();
+      updateLensProgressBox(progressBox, {
+        active: true,
+        pct: Math.min(98, 93 + Math.round(((i + 1) / Math.max(1, candidati.length)) * 5)),
+        title: `☁️ Analisi Cartella Drive (${i + 1}/${candidati.length})...`,
+        subtitle: fName
+      });
+      const pr = await fetch(`${GAS_WEBAPP_URL}?action=get_drive_folder_preview&id=${encodeURIComponent(f.id)}`).catch(() => null);
+      if (!pr || !pr.ok) continue;
+      const pData = await pr.json().catch(() => ({}));
+      const files = (Array.isArray(pData) ? pData : (pData.files || [])).filter((x) =>
+        x && (x.tipo || 'foto').toLowerCase() !== 'video'
+      );
+      if (files.length < 5) continue;
+      const gid = `DRV_${f.id || fName}`;
+      const photos = files.map((x, idx) => ({
+        id: `drv_${f.id}_${x.id || idx}`,
+        uri: x.url || (x.id ? `https://lh3.googleusercontent.com/d/${x.id}` : ''),
+        url: x.url || (x.id ? `https://lh3.googleusercontent.com/d/${x.id}` : ''),
+        thumbUrl: x.thumbUrl || (x.id ? `https://lh3.googleusercontent.com/d/${x.id}=w320` : ''),
+        name: x.name || `foto_${idx + 1}.jpg`,
+        ts: Date.now(),
+        size: Number(x.size || 0)
+      })).filter((x) => x.url);
+      if (photos.length >= 5) {
+        driveGroups.push({
+          groupId: gid,
+          folderName: `☁️ Drive: ${fName}`,
+          bucket: `Drive/${fName}`,
+          startTs: Date.now(),
+          endTs: Date.now(),
+          count: photos.length,
+          photos
+        });
+      }
+    }
+  } catch {}
+  return driveGroups;
+}
+
+function aggiornaBottoneUpgradePermessi() {
+  const upBtn = $('#btnGscanUpgradePerm');
+  if (!upBtn) return;
+  const mode = getGalleryAccessModeSafe();
+  upBtn.style.display = (hasNativeBridge() && mode === 'limited') ? 'inline-block' : 'none';
+}
+
 async function avviaScansioneGalleria({ silentAuto = false, askPermissionIfNeeded = true } = {}) {
   if (scannerState.scanning) return;
   const statusEl = $('#gscanStatusText');
+  const progBox = $('#gscanProgressBox');
   scannerState.scanning = true;
+  installNativeScanListeners();
 
   try {
     if (hasNativeBridge()) {
+      aggiornaBottoneUpgradePermessi();
       if (!getGalleryPermissionSafe()) {
         if (!askPermissionIfNeeded || silentAuto) {
           if (statusEl) statusEl.textContent = '🔒 Concedi il permesso Foto/Galleria per scansionare l\'ultimo anno.';
+          updateLensProgressBox(progBox, { active: false });
           return;
         }
+        updateLensProgressBox(progBox, {
+          active: true,
+          pct: 5,
+          title: '🔐 Attesa permesso Galleria Android...',
+          subtitle: 'Consenti accesso completo alle foto per controllare tutte le cartelle (esclusi Screenshot).'
+        });
         if (statusEl) statusEl.textContent = '🔐 Richiesta permesso accesso Foto in corso...';
         const granted = await requestGalleryPermissionAsync();
+        aggiornaBottoneUpgradePermessi();
         if (!granted) {
-          showToast('⚠️ Permesso Foto non concesso. Puoi anche usare il tasto Google Foto / Scegli Cartella.');
-          if (statusEl) statusEl.textContent = '⚠️ Permesso Foto non concesso. Usa "📁 Scegli da Google Foto / Cartelle" oppure consenti nelle Impostazioni.';
+          updateLensProgressBox(progBox, {
+            active: false,
+            foundCount: 0,
+            doneSummary: '⚠️ Permesso Foto non concesso. Puoi usare comunque <strong>☁️ Apri Google Foto Cloud</strong> oppure concedere il permesso dalle Impostazioni Android.'
+          });
+          if (statusEl) statusEl.textContent = '⚠️ Permesso Foto non concesso. Usa "☁️ Apri Google Foto Cloud".';
           return;
         }
       }
 
-      if (statusEl) statusEl.textContent = '🔎 Scansione ultimi 365 giorni (tutte le cartelle, esclusi Screenshot)...';
+      updateLensProgressBox(progBox, {
+        active: true,
+        pct: 10,
+        title: '🔍 Scansione Telefono (365 giorni) in corso...',
+        subtitle: 'Controllo tutte le cartelle foto (esclusi Screenshot)...'
+      });
+      if (statusEl) statusEl.textContent = '🔎 Scansione ultimi 365 giorni in corso...';
+
       const res = await runNativeGalleryScanAsync(365, 5);
       if (res.error) {
+        updateLensProgressBox(progBox, { active: false, foundCount: 0, doneSummary: `❌ Errore scansione: ${escapeHtml(res.error)}` });
         if (statusEl) statusEl.textContent = `⚠️ ${res.error}`;
         if (!silentAuto) showToast(`⚠️ ${res.error}`);
         return;
       }
 
-      const rawGroups = Array.isArray(res.groups) ? res.groups : [];
+      const rawGroups = (Array.isArray(res.groups) ? res.groups : []).map(normalizeScannedGroup).filter(Boolean);
+      const stats = res.stats || {};
       localStorage.setItem(STORAGE_LAST_AUTO_KEY, String(Date.now()));
       const seenStore = loadSeenStore();
-      const filtered = rawGroups.filter((g) => !seenStore.groups[g.groupId]);
-      scannerState.groups = filtered;
+      const filteredLocal = rawGroups.filter((g) => !seenStore.groups[g.groupId]);
+
+      // Controllo automatico anche delle cartelle Google Drive non ancora su Sheet
+      const driveGroups = await scansionaCartelleDriveNonPubblicate(progBox, seenStore);
+      const combined = [...filteredLocal, ...driveGroups];
+
+      scannerState.groups = combined;
       scannerState.activeIdx = 0;
 
-      // Assicuriamoci di avere anche l'elenco immobili dello Sheet per controllo doppioni
       if (!state.sheetImmobili || !state.sheetImmobili.length) {
         caricaElencoFogliSheet().catch(() => {});
       }
 
+      const modeNote = stats.accessMode === 'limited'
+        ? ' <br><span style="color:#b45309;font-weight:700;">⚠️ Hai selezionato "Accesso limitato" su Android: tocca "🔓 Consenti Tutte le Foto" o usa "☁️ Apri Google Foto Cloud".</span>'
+        : '';
+
+      const totalViste = Number(stats.validPhotos ?? stats.totalCursor ?? 0);
+      const cartelleViste = Number(stats.bucketsCount || 0);
+      const giaVisti = Number(stats.alreadySeenGroups || 0);
+      const riepilogoHtml = combined.length
+        ? `Ho controllato <strong>${totalViste} foto</strong> su <strong>${cartelleViste} cartelle</strong> (+ Drive): trovate <strong>${combined.length} possibili sessioni immobiliari</strong> (&ge; 5 foto).${modeNote}`
+        : `Ho controllato <strong>${totalViste} foto</strong> su <strong>${cartelleViste} cartelle</strong> (+ Google Drive)${giaVisti ? ` (${giaVisti} gruppi già esaminati in passato)` : ''}: <strong>nessun nuovo immobile</strong> con più di 4 foto consecutive trovato in locale.<br>💡 Se le tue foto sono solo su <strong>Google Foto Cloud</strong> (liberate dal telefono), tocca <strong>☁️ Apri Google Foto Cloud</strong> qui sopra per importarle al volo!${modeNote}`;
+
+      updateLensProgressBox(progBox, {
+        active: false,
+        foundCount: combined.length,
+        doneSummary: riepilogoHtml
+      });
+
       if (statusEl) {
-        statusEl.textContent = filtered.length
-          ? `✅ Trovate ${filtered.length} possibili sessioni immobiliari (minimo 5 foto consecutive, ultimo anno, Screenshot esclusi).`
-          : `✅ Tutto controllato! (${res.totalPhotosScanned || 0} foto dell'ultimo anno già esaminate o nessun nuovo immobile con >4 foto).`;
+        statusEl.textContent = combined.length
+          ? `✅ Controllo completato: ${combined.length} possibili immobili pronti da verificare.`
+          : `✅ Controllo terminato (${totalViste} foto esaminate, nessun nuovo gruppo locale da 5+ foto).`;
+      }
+
+      if (!silentAuto) {
+        playScanDoneChime();
+        showToast(combined.length
+          ? `🏁 Controllo finito: trovate ${combined.length} possibili case!`
+          : '🏁 Controllo terminato: 0 nuovi immobili in memoria locale (prova ☁️ Google Foto Cloud)');
       }
       renderActiveGroupCard();
     } else {
-      // Ambiente Browser / WebView senza bridge
-      if (!silentAuto) {
-        showToast('💡 Su Browser usa "📁 Scegli da Google Foto / Cartelle" per caricare e raggruppare le cartelle foto.');
-      }
-      if (statusEl) statusEl.textContent = '💻 In versione Web/Desktop usa "📁 Scegli da Google Foto / Cartelle" per analizzare le foto degli ultimi 365 giorni.';
+      const seenStore = loadSeenStore();
+      updateLensProgressBox(progBox, {
+        active: true,
+        pct: 40,
+        title: '☁️ Controllo Cartelle Google Drive...',
+        subtitle: 'Ricerca immobili su Drive (su Browser scegli anche cartelle locali)...'
+      });
+      const driveGroups = await scansionaCartelleDriveNonPubblicate(progBox, seenStore);
+      scannerState.groups = driveGroups;
+      scannerState.activeIdx = 0;
+      const doneTxt = driveGroups.length
+        ? `Trovate <strong>${driveGroups.length} cartelle Google Drive</strong> con 5+ foto non ancora pubblicate su Sheet!`
+        : 'Su Web usa <strong>📁 Scegli Cartella Locale</strong> per analizzare le foto dal PC o da Google Foto.';
+      updateLensProgressBox(progBox, { active: false, foundCount: driveGroups.length, doneSummary: doneTxt });
+      if (statusEl) statusEl.textContent = driveGroups.length ? `✅ Trovate ${driveGroups.length} cartelle Drive!` : '💻 Usa "📁 Scegli Cartella Locale" per selezionare le foto.';
+      if (!silentAuto) playScanDoneChime();
       renderActiveGroupCard();
     }
   } catch (err) {
+    updateLensProgressBox(progBox, {
+      active: false,
+      foundCount: 0,
+      doneSummary: `❌ Errore durante il controllo: ${escapeHtml(err.message)}`
+    });
     if (statusEl) statusEl.textContent = `❌ Errore scansione: ${err.message}`;
     if (!silentAuto) showToast(`❌ Errore scansione: ${err.message}`);
   } finally {
     scannerState.scanning = false;
   }
+}
+
+function apriGoogleFotoCloudPicker() {
+  const progBox = $('#gscanProgressBox');
+  const statusEl = $('#gscanStatusText');
+  installNativeScanListeners();
+
+  if (window.GiancaniNative && typeof window.GiancaniNative.openGooglePhotosPickerAsync === 'function') {
+    scannerState.scanning = true;
+    updateLensProgressBox(progBox, {
+      active: true,
+      pct: 15,
+      title: '☁️ Apertura Google Foto in corso...',
+      subtitle: 'Seleziona una o più foto/case (anche anni passati su Cloud Google Foto)...'
+    });
+    if (statusEl) statusEl.textContent = '☁️ Seleziona le foto degli immobili dentro Google Foto...';
+
+    window.__onGalleryScanSessions = (jsonStr) => {
+      scannerState.scanning = false;
+      try {
+        const res = typeof jsonStr === 'string' ? JSON.parse(jsonStr) : jsonStr;
+        if (res.error) {
+          updateLensProgressBox(progBox, { active: false, foundCount: 0, doneSummary: `❌ ${escapeHtml(res.error)}` });
+          showToast(`❌ ${res.error}`);
+          return;
+        }
+        const incoming = (Array.isArray(res.groups) ? res.groups : []).map(normalizeScannedGroup).filter(Boolean);
+        const seenStore = loadSeenStore();
+        const fresh = incoming.filter((g) => !seenStore.groups[g.groupId]);
+        scannerState.groups = [...fresh, ...scannerState.groups];
+        scannerState.activeIdx = 0;
+
+        const stats = res.stats || {};
+        updateLensProgressBox(progBox, {
+          active: false,
+          foundCount: fresh.length,
+          doneSummary: fresh.length
+            ? `Importate <strong>${stats.validPhotos || 0} foto</strong> da Google Foto Cloud in <strong>${fresh.length} gruppi immobile</strong> pronti da pubblicare!`
+            : 'Tutte le foto selezionate erano già state esaminate in passato (puoi sbloccarle dallo Storico sotto).'
+        });
+        if (statusEl) statusEl.textContent = `✅ Google Foto Cloud: ${fresh.length} gruppi pronti (${stats.validPhotos || 0} foto importate).`;
+        playScanDoneChime();
+        showToast(`🏁 Google Foto completato: ${fresh.length} gruppi importati!`);
+        renderActiveGroupCard();
+      } catch (e) {
+        updateLensProgressBox(progBox, { active: false, foundCount: 0, doneSummary: `❌ ${escapeHtml(e.message)}` });
+      }
+    };
+    window.GiancaniNative.openGooglePhotosPickerAsync();
+    return;
+  }
+
+  // Fallback Browser Desktop -> apre comunque selettore file multiplo
+  $('#inpGalleryFallbackFiles')?.click();
 }
 
 async function filtraGruppiConGeminiAI() {
@@ -841,12 +1249,20 @@ async function filtraGruppiConGeminiAI() {
   if (scannerState.aiFiltering) return;
   scannerState.aiFiltering = true;
   const statusEl = $('#gscanStatusText');
+  const progBox = $('#gscanProgressBox');
   const kept = [];
   let discarded = 0;
 
   try {
     for (let i = 0; i < scannerState.groups.length; i++) {
       const g = scannerState.groups[i];
+      const pct = Math.max(8, Math.round(((i + 1) / scannerState.groups.length) * 100));
+      updateLensProgressBox(progBox, {
+        active: true,
+        pct,
+        title: `🤖 Analisi AI Case (${i + 1}/${scannerState.groups.length})...`,
+        subtitle: `Verifica visiva cartella: ${g.folderName}`
+      });
       if (statusEl) statusEl.textContent = `🤖 Verifica Gemini Vision ${i + 1}/${scannerState.groups.length}: ${g.folderName}...`;
       const verdict = await classificaGruppoCasaConGemini(g);
       if (!verdict.skipped && verdict.isRealEstate === false) {
@@ -860,9 +1276,15 @@ async function filtraGruppiConGeminiAI() {
     }
     scannerState.groups = kept;
     scannerState.activeIdx = 0;
+    updateLensProgressBox(progBox, {
+      active: false,
+      foundCount: kept.length,
+      doneSummary: `Filtro AI completato: <strong>${kept.length} immobili</strong> da confermare • <strong>${discarded} non-immobili</strong> scartati per sempre.`
+    });
     if (statusEl) {
       statusEl.textContent = `🤖 Filtro AI completato: ${kept.length} immobili da confermare, ${discarded} non-immobili archiviati per sempre.`;
     }
+    playScanDoneChime();
     showToast(`🤖 ${kept.length} possibili case pronte • ${discarded} scartati per sempre`);
     renderActiveGroupCard();
   } finally {
@@ -905,6 +1327,7 @@ async function confermaEAvviaUploadImmobile() {
 
   const btnGo = $('#btnGscanUploadGo');
   const statusEl = $('#gscanStatusText');
+  const progBox = $('#gscanProgressBox');
   if (btnGo) btnGo.disabled = true;
 
   try {
@@ -931,6 +1354,13 @@ async function confermaEAvviaUploadImmobile() {
 
     for (let i = 0; i < totalSel; i++) {
       const p = selectedPhotos[i];
+      const pct = Math.max(5, Math.round(((i + 1) / totalSel) * 100));
+      updateLensProgressBox(progBox, {
+        active: true,
+        pct,
+        title: `📦 Preparazione foto ${i + 1} di ${totalSel}...`,
+        subtitle: p.name || `foto_${i + 1}.jpg`
+      });
       if (statusEl) statusEl.textContent = `📦 Preparazione foto ${i + 1} di ${totalSel} (${p.name || 'foto'})...`;
 
       let fileObj = scannerState.webFileMap.get(String(p.id)) || null;
@@ -948,6 +1378,8 @@ async function confermaEAvviaUploadImmobile() {
       }
       filesReady.push({ file: fileObj, stanza: deduciStanzaOImmobile(fileObj.name, tipoSel) });
     }
+
+    updateLensProgressBox(progBox, { active: false });
 
     if (!filesReady.length) {
       showToast('❌ Impossibile leggere le foto selezionate dal dispositivo.');
@@ -1013,8 +1445,11 @@ function popolaSelectGalleryScanner() {
 }
 
 export function initGalleryScannerUI() {
+  ensureLensProgressCss();
+  installNativeScanListeners();
   popolaSelectGalleryScanner();
   renderStoricoEsaminate();
+  aggiornaBottoneUpgradePermessi();
 
   // Sincronizza ID già esaminati verso Android BackgroundPollReceiver (per evitare notifiche su foto già viste)
   const seenStore = loadSeenStore();
@@ -1022,6 +1457,7 @@ export function initGalleryScannerUI() {
 
   window.__onOpenGalleryScannerTab = () => {
     popolaSelectGalleryScanner();
+    aggiornaBottoneUpgradePermessi();
     renderActiveGroupCard();
     if (!scannerState.groups.length && hasNativeBridge() && getGalleryPermissionSafe()) {
       avviaScansioneGalleria({ silentAuto: false, askPermissionIfNeeded: false });
@@ -1031,6 +1467,16 @@ export function initGalleryScannerUI() {
   if ($('#btnGscanScanNow')) {
     $('#btnGscanScanNow').onclick = () => avviaScansioneGalleria({ silentAuto: false, askPermissionIfNeeded: true });
   }
+  if ($('#btnGscanGooglePhotos')) {
+    $('#btnGscanGooglePhotos').onclick = () => apriGoogleFotoCloudPicker();
+  }
+  if ($('#btnGscanUpgradePerm')) {
+    $('#btnGscanUpgradePerm').onclick = async () => {
+      await requestGalleryPermissionAsync();
+      aggiornaBottoneUpgradePermessi();
+      avviaScansioneGalleria({ silentAuto: false, askPermissionIfNeeded: false });
+    };
+  }
   if ($('#btnGscanAiFilter')) {
     $('#btnGscanAiFilter').onclick = () => filtraGruppiConGeminiAI();
   }
@@ -1039,14 +1485,22 @@ export function initGalleryScannerUI() {
       const files = e.target.files;
       if (!files || !files.length) return;
       const webGroups = raggruppaFileWebFallback(files, 365, 5);
-      scannerState.groups = webGroups;
+      scannerState.groups = [...webGroups, ...scannerState.groups];
       scannerState.activeIdx = 0;
+      updateLensProgressBox($('#gscanProgressBox'), {
+        active: false,
+        foundCount: webGroups.length,
+        doneSummary: webGroups.length
+          ? `Trovati <strong>${webGroups.length} gruppi immobile</strong> con almeno 5 foto (esclusi Screenshot).`
+          : 'Nessun nuovo gruppo con più di 4 foto trovato nella cartella scelta.'
+      });
       const st = $('#gscanStatusText');
       if (st) {
         st.textContent = webGroups.length
           ? `✅ Trovate ${webGroups.length} cartelle/sessioni con almeno 5 foto (esclusi Screenshot).`
           : 'ℹ️ Nessun gruppo da almeno 5 foto nuove trovato nella selezione.';
       }
+      playScanDoneChime();
       renderActiveGroupCard();
       e.target.value = '';
     };

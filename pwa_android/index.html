@@ -1671,27 +1671,31 @@
         <div class="card">
           <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; flex-wrap:wrap;">
             <div>
-              <h2 style="margin:0;">📸 Scova Case in Galleria (1 Anno)</h2>
+              <h2 style="margin:0;">📸 Scova Case in Galleria &amp; Google Foto (1 Anno)</h2>
               <div class="muted" style="margin-top:2px;">
-                Scansione automatica ogni <strong>24 ore</strong> su tutte le cartelle (esclusi Screenshot) per sessioni con almeno <strong>5 foto consecutive</strong> — <strong>Immobiliare Giancani</strong>
+                Scansione automatica ogni <strong>24 ore</strong> su tutte le cartelle del telefono + Drive (esclusi Screenshot) per sessioni con almeno <strong>5 foto consecutive</strong> — <strong>Immobiliare Giancani</strong>
               </div>
             </div>
             <div style="display:flex; gap:6px; flex-wrap:wrap;">
-              <button id="btnGscanScanNow" type="button" class="btn btn-gold btn-sm">🔍 Scansiona Ora (365 gg)</button>
-              <button id="btnGscanAiFilter" type="button" class="btn btn-cyan btn-sm">🤖 Filtra Solo Case (AI)</button>
+              <button id="btnGscanScanNow" type="button" class="btn btn-gold btn-sm">🔍 Scansiona Telefono + Drive</button>
+              <button id="btnGscanGooglePhotos" type="button" class="btn btn-cyan btn-sm">☁️ Apri Google Foto Cloud</button>
+              <button id="btnGscanAiFilter" type="button" class="btn btn-outline btn-sm">🤖 Filtra Solo Case (AI)</button>
             </div>
           </div>
 
           <div style="margin-top:10px; display:flex; gap:8px; flex-wrap:wrap; align-items:center;">
             <label class="btn btn-outline btn-sm" style="margin:0; width:auto; cursor:pointer;">
-              📁 Scegli da Google Foto / Cartelle
+              📁 Scegli Cartella Locale (Web)
               <input id="inpGalleryFallbackFiles" type="file" accept="image/*" multiple style="display:none;">
             </label>
-            <span class="muted" style="font-size:11.5px;">Utile anche per album Google Foto o selezione cartella manuale</span>
+            <button id="btnGscanUpgradePerm" type="button" class="btn btn-outline btn-sm" style="display:none;">🔓 Consenti Tutte le Foto</button>
+            <span class="muted" style="font-size:11.5px;">Usa "☁️ Apri Google Foto Cloud" per pescare anche le foto vecchie salvate solo su Google Foto.</span>
           </div>
 
+          <div id="gscanProgressBox" style="display:none; margin-top:10px;"></div>
+
           <div id="gscanStatusText" class="info-banner" style="margin-top:10px; font-weight:700;">
-            Premi "🔍 Scansiona Ora (365 gg)" per cercare possibili immobili salvati nell'ultimo anno sul telefono.
+            Premi "🔍 Scansiona Telefono + Drive" oppure "☁️ Apri Google Foto Cloud" per cercare gli immobili degli ultimi 365 giorni.
           </div>
 
           <div id="gscanEmptyState" class="card" style="margin-top:10px; background:#f8fafc; text-align:center; padding:18px;">

@@ -15,12 +15,14 @@ import android.database.Cursor;
 import android.graphics.Bitmap;
 import android.graphics.BitmapFactory;
 import android.graphics.ImageDecoder;
+import android.media.ExifInterface;
 import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
 import android.os.PowerManager;
 import android.provider.ContactsContract;
 import android.provider.MediaStore;
+import android.provider.OpenableColumns;
 import android.util.Base64;
 import android.webkit.JavascriptInterface;
 import android.webkit.WebView;
@@ -39,9 +41,12 @@ import java.lang.ref.WeakReference;
 import java.net.HttpURLConnection;
 import java.net.URL;
 import java.nio.charset.StandardCharsets;
+import java.text.SimpleDateFormat;
 import java.util.ArrayList;
 import java.util.Calendar;
 import java.util.Collections;
+import java.util.Comparator;
+import java.util.Date;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Locale;
@@ -54,6 +59,7 @@ public class MainActivity extends BridgeActivity {
     private static final int NOTIF_ID_BADGE = BackgroundPollReceiver.NOTIF_ID_BADGE;
     private static final int REQ_PERMISSIONS = 1001;
     private static final int REQ_GALLERY_PERMS = 1002;
+    private static final int REQ_PICK_GPHOTOS = 1003;
     private static WeakReference<MainActivity> activeInstance = new WeakReference<>(null);
     private PowerManager.WakeLock prepWakeLock;
     private volatile int pendingNavStep = -1;
@@ -105,24 +111,221 @@ public class MainActivity extends BridgeActivity {
         super.onRequestPermissionsResult(requestCode, permissions, grantResults);
         if (requestCode == REQ_GALLERY_PERMS) {
             boolean granted = hasGalleryAccess(this);
-            evalJsOnUi("window.__onGalleryPermissionResult && window.__onGalleryPermissionResult(" + granted + ");");
+            String mode = getGalleryAccessModeStatic(this);
+            evalJsOnUi("window.__onGalleryPermissionResult && window.__onGalleryPermissionResult(" + granted + "," + JSONObject.quote(mode) + ");");
         }
+    }
+
+    @Override
+    protected void onActivityResult(int requestCode, int resultCode, Intent data) {
+        super.onActivityResult(requestCode, resultCode, data);
+        if (requestCode == REQ_PICK_GPHOTOS) {
+            if (resultCode != RESULT_OK || data == null) {
+                evalJsOnUi("window.__onGalleryScanProgress && window.__onGalleryScanProgress({\"phase\":\"done\",\"pct\":100,\"cancelled\":true});");
+                return;
+            }
+            final List<Uri> pickedUris = new ArrayList<>();
+            try {
+                ClipData clip = data.getClipData();
+                if (clip != null) {
+                    for (int i = 0; i < clip.getItemCount(); i++) {
+                        Uri u = clip.getItemAt(i).getUri();
+                        if (u != null) pickedUris.add(u);
+                    }
+                } else if (data.getData() != null) {
+                    pickedUris.add(data.getData());
+                }
+            } catch (Exception ignored) {}
+
+            new Thread(() -> processGooglePhotosPickedUris(pickedUris)).start();
+        }
+    }
+
+    private void processGooglePhotosPickedUris(List<Uri> pickedUris) {
+        try {
+            int total = pickedUris != null ? pickedUris.size() : 0;
+            if (total == 0) {
+                evalJsOnUi("window.__onGalleryScanProgress && window.__onGalleryScanProgress({\"phase\":\"done\",\"pct\":100,\"cancelled\":true});");
+                return;
+            }
+            class GPic {
+                String id, uri, name;
+                long ts, size;
+            }
+            List<GPic> items = new ArrayList<>();
+            SimpleDateFormat exifFmt = new SimpleDateFormat("yyyy:MM:dd HH:mm:ss", Locale.US);
+            for (int i = 0; i < total; i++) {
+                Uri u = pickedUris.get(i);
+                try {
+                    getContentResolver().takePersistableUriPermission(u, Intent.FLAG_GRANT_READ_URI_PERMISSION);
+                } catch (Exception ignored) {}
+
+                String name = "google_foto_" + (i + 1) + ".jpg";
+                long sz = 0L;
+                long ts = 0L;
+                try (Cursor c = getContentResolver().query(u, null, null, null, null)) {
+                    if (c != null && c.moveToFirst()) {
+                        int iName = c.getColumnIndex(OpenableColumns.DISPLAY_NAME);
+                        int iSize = c.getColumnIndex(OpenableColumns.SIZE);
+                        int iMod = c.getColumnIndex("last_modified");
+                        int iTaken = c.getColumnIndex(MediaStore.Images.Media.DATE_TAKEN);
+                        if (iName >= 0 && c.getString(iName) != null) name = c.getString(iName);
+                        if (iSize >= 0) sz = c.getLong(iSize);
+                        if (iTaken >= 0 && c.getLong(iTaken) > 1000000000000L) ts = c.getLong(iTaken);
+                        else if (iMod >= 0 && c.getLong(iMod) > 0) ts = c.getLong(iMod);
+                    }
+                } catch (Exception ignored) {}
+
+                if (ts <= 0L) {
+                    try (InputStream is = getContentResolver().openInputStream(u)) {
+                        if (is != null) {
+                            ExifInterface exif = new ExifInterface(is);
+                            String dt = exif.getAttribute(ExifInterface.TAG_DATETIME_ORIGINAL);
+                            if (dt == null) dt = exif.getAttribute(ExifInterface.TAG_DATETIME);
+                            if (dt != null) {
+                                Date d = exifFmt.parse(dt.trim());
+                                if (d != null) ts = d.getTime();
+                            }
+                        }
+                    } catch (Exception ignored) {}
+                }
+                if (ts <= 0L) ts = System.currentTimeMillis() - ((long) (total - i) * 1000L);
+
+                GPic gp = new GPic();
+                gp.id = "gphoto_" + Math.abs((u.toString() + "_" + sz).hashCode());
+                gp.uri = u.toString();
+                gp.name = name;
+                gp.size = sz;
+                gp.ts = ts;
+                items.add(gp);
+
+                int pct = Math.min(95, Math.max(5, Math.round(((i + 1) * 90f) / total)));
+                evalJsOnUi("window.__onGalleryScanProgress && window.__onGalleryScanProgress("
+                    + "{\"phase\":\"gphoto\",\"pct\":" + pct + ",\"scanned\":" + (i + 1) + ",\"total\":" + total + ",\"folder\":\"Google Foto Cloud\"});");
+            }
+
+            Collections.sort(items, (a, b) -> Long.compare(a.ts, b.ts));
+            List<List<GPic>> sessions = new ArrayList<>();
+            List<GPic> cur = new ArrayList<>();
+            long gapMs = 45L * 60L * 1000L;
+            for (GPic g : items) {
+                if (cur.isEmpty()) {
+                    cur.add(g);
+                } else {
+                    GPic prev = cur.get(cur.size() - 1);
+                    if (Math.abs(g.ts - prev.ts) <= gapMs) cur.add(g);
+                    else {
+                        sessions.add(cur);
+                        cur = new ArrayList<>();
+                        cur.add(g);
+                    }
+                }
+            }
+            if (!cur.isEmpty()) sessions.add(cur);
+            Collections.reverse(sessions);
+
+            JSONArray outGroups = new JSONArray();
+            for (List<GPic> grp : sessions) {
+                JSONArray arr = new JSONArray();
+                for (GPic p : grp) {
+                    JSONObject po = new JSONObject();
+                    po.put("id", p.id);
+                    po.put("uri", p.uri);
+                    po.put("name", p.name);
+                    po.put("ts", p.ts);
+                    po.put("size", p.size);
+                    arr.put(po);
+                }
+                GPic first = grp.get(0);
+                GPic last = grp.get(grp.size() - 1);
+                JSONObject go = new JSONObject();
+                go.put("groupId", "GP_" + first.id + "_" + grp.size());
+                go.put("bucket", "Google Foto Cloud");
+                go.put("folderName", "Google Foto Cloud");
+                go.put("startTs", first.ts);
+                go.put("endTs", last.ts);
+                go.put("count", grp.size());
+                go.put("unseenCount", grp.size());
+                go.put("photos", arr);
+                outGroups.put(go);
+            }
+
+            JSONObject stats = new JSONObject();
+            stats.put("totalCursor", total);
+            stats.put("validPhotos", items.size());
+            stats.put("rawGroupsFound", outGroups.length());
+            stats.put("alreadySeenGroups", 0);
+            stats.put("accessMode", "google_photos");
+
+            JSONObject payload = new JSONObject();
+            payload.put("ok", true);
+            payload.put("source", "google_photos");
+            payload.put("permissionGranted", true);
+            payload.put("groups", outGroups);
+            payload.put("stats", stats);
+            evalJsOnUi("window.__onGalleryScanSessions && window.__onGalleryScanSessions(" + JSONObject.quote(payload.toString()) + ");");
+        } catch (Exception ex) {
+            try {
+                JSONObject errObj = new JSONObject();
+                errObj.put("ok", false);
+                errObj.put("error", ex.getMessage() != null ? ex.getMessage() : ex.toString());
+                evalJsOnUi("window.__onGalleryScanSessions && window.__onGalleryScanSessions(" + JSONObject.quote(errObj.toString()) + ");");
+            } catch (Exception ignored) {}
+        }
+    }
+
+    public static String getGalleryAccessModeStatic(Context ctx) {
+        if (ctx == null) return "none";
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            if (ContextCompat.checkSelfPermission(ctx, Manifest.permission.READ_MEDIA_IMAGES) == PackageManager.PERMISSION_GRANTED) {
+                return "full";
+            }
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE
+                    && ContextCompat.checkSelfPermission(ctx, Manifest.permission.READ_MEDIA_VISUAL_USER_SELECTED) == PackageManager.PERMISSION_GRANTED) {
+                return "limited";
+            }
+            return "none";
+        }
+        return ContextCompat.checkSelfPermission(ctx, Manifest.permission.READ_EXTERNAL_STORAGE) == PackageManager.PERMISSION_GRANTED
+            ? "full" : "none";
     }
 
     public static boolean hasGalleryAccess(Context ctx) {
-        if (ctx == null) return false;
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-            return ContextCompat.checkSelfPermission(ctx, Manifest.permission.READ_MEDIA_IMAGES)
-                == PackageManager.PERMISSION_GRANTED;
-        }
-        return ContextCompat.checkSelfPermission(ctx, Manifest.permission.READ_EXTERNAL_STORAGE)
-            == PackageManager.PERMISSION_GRANTED;
+        return !"none".equals(getGalleryAccessModeStatic(ctx));
     }
 
     public static JSONArray scanGallerySessionsSync(Context ctx, int maxDays, int minPhotosPerGroup, Set<String> seenIds) {
+        return scanGallerySessionsWithStats(ctx, maxDays, minPhotosPerGroup, seenIds, null, false);
+    }
+
+    private static void emitNativeScanProgress(String phase, int pct, int scanned, int total, int valid, String folder, int groupsCount) {
+        MainActivity act = activeInstance != null ? activeInstance.get() : null;
+        if (act == null) return;
+        try {
+            JSONObject p = new JSONObject();
+            p.put("phase", phase);
+            p.put("pct", Math.max(0, Math.min(100, pct)));
+            p.put("scanned", scanned);
+            p.put("total", total);
+            p.put("valid", valid);
+            p.put("folder", folder != null ? folder : "");
+            p.put("groups", groupsCount);
+            act.evalJsOnUi("window.__onGalleryScanProgress && window.__onGalleryScanProgress(" + p.toString() + ");");
+        } catch (Exception ignored) {}
+    }
+
+    public static JSONArray scanGallerySessionsWithStats(Context ctx, int maxDays, int minPhotosPerGroup, Set<String> seenIds, JSONObject outStats, boolean emitProgress) {
         JSONArray outGroups = new JSONArray();
         if (ctx == null || !hasGalleryAccess(ctx)) return outGroups;
+        int totalCursor = 0;
+        int skippedScreenshot = 0;
+        int skippedSmall = 0;
+        int skippedOld = 0;
+        int rawGroupsFound = 0;
+        int alreadySeenGroups = 0;
+        Set<String> bucketsVisited = new HashSet<>();
         try {
+            if (emitProgress) emitNativeScanProgress("init", 4, 0, 0, 0, "Ricerca in Galleria...", 0);
             long cutoffMs = System.currentTimeMillis() - (Math.max(1, maxDays) * 24L * 60L * 60L * 1000L);
             long cutoffSec = cutoffMs / 1000L;
             List<String> projList = new ArrayList<>();
@@ -131,14 +334,17 @@ public class MainActivity extends BridgeActivity {
             projList.add(MediaStore.Images.Media.BUCKET_DISPLAY_NAME);
             projList.add(MediaStore.Images.Media.DATE_TAKEN);
             projList.add(MediaStore.Images.Media.DATE_MODIFIED);
+            projList.add(MediaStore.Images.Media.DATE_ADDED);
             projList.add(MediaStore.Images.Media.SIZE);
             projList.add(MediaStore.Images.Media.WIDTH);
             projList.add(MediaStore.Images.Media.HEIGHT);
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
                 projList.add(MediaStore.Images.Media.RELATIVE_PATH);
             }
-            String selection = MediaStore.Images.Media.DATE_TAKEN + " >= ? OR " + MediaStore.Images.Media.DATE_MODIFIED + " >= ?";
-            String[] selArgs = new String[]{ String.valueOf(cutoffMs), String.valueOf(cutoffSec) };
+            String selection = MediaStore.Images.Media.DATE_TAKEN + " >= ? OR "
+                + MediaStore.Images.Media.DATE_MODIFIED + " >= ? OR "
+                + MediaStore.Images.Media.DATE_ADDED + " >= ?";
+            String[] selArgs = new String[]{ String.valueOf(cutoffMs), String.valueOf(cutoffSec), String.valueOf(cutoffSec) };
 
             class PhotoRec {
                 long id, ts, size;
@@ -151,38 +357,47 @@ public class MainActivity extends BridgeActivity {
                     projList.toArray(new String[0]),
                     selection,
                     selArgs,
-                    MediaStore.Images.Media.DATE_TAKEN + " ASC, " + MediaStore.Images.Media.DATE_MODIFIED + " ASC")) {
+                    MediaStore.Images.Media.DATE_MODIFIED + " ASC")) {
                 if (cur != null) {
+                    totalCursor = cur.getCount();
                     int cId = cur.getColumnIndex(MediaStore.Images.Media._ID);
                     int cName = cur.getColumnIndex(MediaStore.Images.Media.DISPLAY_NAME);
                     int cBucket = cur.getColumnIndex(MediaStore.Images.Media.BUCKET_DISPLAY_NAME);
                     int cTaken = cur.getColumnIndex(MediaStore.Images.Media.DATE_TAKEN);
                     int cMod = cur.getColumnIndex(MediaStore.Images.Media.DATE_MODIFIED);
+                    int cAdd = cur.getColumnIndex(MediaStore.Images.Media.DATE_ADDED);
                     int cSize = cur.getColumnIndex(MediaStore.Images.Media.SIZE);
                     int cW = cur.getColumnIndex(MediaStore.Images.Media.WIDTH);
                     int cH = cur.getColumnIndex(MediaStore.Images.Media.HEIGHT);
                     int cRel = (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) ? cur.getColumnIndex(MediaStore.Images.Media.RELATIVE_PATH) : -1;
 
+                    int rowIdx = 0;
                     while (cur.moveToNext()) {
+                        rowIdx++;
                         long id = (cId >= 0) ? cur.getLong(cId) : 0L;
                         String name = (cName >= 0 && cur.getString(cName) != null) ? cur.getString(cName) : ("foto_" + id + ".jpg");
                         String bucket = (cBucket >= 0 && cur.getString(cBucket) != null) ? cur.getString(cBucket) : "Galleria";
                         String relPath = (cRel >= 0 && cur.getString(cRel) != null) ? cur.getString(cRel) : "";
                         String lowCheck = (bucket + " " + relPath + " " + name).toLowerCase(Locale.ROOT);
                         if (lowCheck.contains("screenshot") || lowCheck.contains("schermate") || lowCheck.contains("trashed")) {
+                            skippedScreenshot++;
                             continue;
                         }
                         long sz = (cSize >= 0) ? cur.getLong(cSize) : 0L;
                         int w = (cW >= 0) ? cur.getInt(cW) : 0;
                         int h = (cH >= 0) ? cur.getInt(cH) : 0;
-                        if (sz > 0 && sz < 12000) continue;
-                        if (w > 0 && h > 0 && w < 240 && h < 240) continue;
+                        if (sz > 0 && sz < 10000) { skippedSmall++; continue; }
+                        if (w > 0 && h > 0 && w < 200 && h < 200) { skippedSmall++; continue; }
 
                         long dtTaken = (cTaken >= 0) ? cur.getLong(cTaken) : 0L;
+                        if (dtTaken > 1000000000L && dtTaken < 1000000000000L) dtTaken *= 1000L;
                         long dtMod = (cMod >= 0) ? cur.getLong(cMod) * 1000L : 0L;
-                        long ts = (dtTaken > 1000000000000L) ? dtTaken : dtMod;
-                        if (ts < cutoffMs) continue;
+                        long dtAdd = (cAdd >= 0) ? cur.getLong(cAdd) * 1000L : 0L;
+                        long ts = (dtTaken > 1000000000000L) ? dtTaken : (dtMod > 1000000000000L ? dtMod : dtAdd);
+                        if (ts > 0 && ts < cutoffMs) { skippedOld++; continue; }
+                        if (ts <= 0) ts = System.currentTimeMillis();
 
+                        bucketsVisited.add(bucket);
                         PhotoRec pr = new PhotoRec();
                         pr.id = id;
                         pr.ts = ts;
@@ -193,13 +408,27 @@ public class MainActivity extends BridgeActivity {
                         pr.bucket = bucket;
                         pr.uri = ContentUris.withAppendedId(MediaStore.Images.Media.EXTERNAL_CONTENT_URI, id).toString();
                         allPhotos.add(pr);
+
+                        if (emitProgress && (rowIdx == 1 || rowIdx % 30 == 0 || rowIdx == totalCursor)) {
+                            int pct = totalCursor > 0 ? Math.min(82, 8 + Math.round((rowIdx * 74f) / totalCursor)) : 45;
+                            emitNativeScanProgress("scan", pct, rowIdx, totalCursor, allPhotos.size(), bucket, 0);
+                        }
                     }
                 }
             }
 
+            // Riordina sempre in Java per (Cartella, Timestamp reale) così le foto senza EXIF DATE_TAKEN non rompono le sequenze
+            Collections.sort(allPhotos, (a, b) -> {
+                int bc = a.bucket.compareToIgnoreCase(b.bucket);
+                if (bc != 0) return bc;
+                return Long.compare(a.ts, b.ts);
+            });
+
+            if (emitProgress) emitNativeScanProgress("group", 88, totalCursor, totalCursor, allPhotos.size(), "Analisi sequenze >4 foto...", 0);
+
             List<List<PhotoRec>> groups = new ArrayList<>();
             List<PhotoRec> current = new ArrayList<>();
-            long gapMaxMs = 30L * 60L * 1000L; // max 30 min tra scatti consecutivi nella stessa cartella/immobile
+            long gapMaxMs = 45L * 60L * 1000L; // max 45 min tra scatti consecutivi nella stessa cartella/immobile
             for (PhotoRec pr : allPhotos) {
                 if (current.isEmpty()) {
                     current.add(pr);
@@ -217,8 +446,11 @@ public class MainActivity extends BridgeActivity {
                 }
             }
             if (current.size() >= minPhotosPerGroup) groups.add(current);
+            rawGroupsFound = groups.size();
 
-            Collections.reverse(groups); // Dal più recente al più vecchio (fino a 1 anno fa)
+            // Ordina i gruppi dal più recente al più vecchio (fino a 1 anno fa)
+            Collections.sort(groups, (g1, g2) -> Long.compare(g2.get(g2.size() - 1).ts, g1.get(g1.size() - 1).ts));
+
             for (List<PhotoRec> grp : groups) {
                 int unseenCount = 0;
                 JSONArray photosArr = new JSONArray();
@@ -237,12 +469,16 @@ public class MainActivity extends BridgeActivity {
                     po.put("h", pr.h);
                     photosArr.put(po);
                 }
-                if (unseenCount == 0) continue; // Gruppo già esaminato in passato: non ripresentarlo più
+                if (unseenCount == 0) {
+                    alreadySeenGroups++;
+                    continue; // Gruppo già esaminato in passato: non ripresentarlo più
+                }
                 PhotoRec first = grp.get(0);
                 PhotoRec last = grp.get(grp.size() - 1);
                 JSONObject go = new JSONObject();
                 go.put("groupId", "GRP_" + first.id + "_" + last.id + "_" + grp.size());
                 go.put("bucket", first.bucket);
+                go.put("folderName", first.bucket);
                 go.put("startTs", first.ts);
                 go.put("endTs", last.ts);
                 go.put("count", grp.size());
@@ -251,6 +487,18 @@ public class MainActivity extends BridgeActivity {
                 outGroups.put(go);
                 if (outGroups.length() >= 80) break;
             }
+            if (outStats != null) {
+                outStats.put("totalCursor", totalCursor);
+                outStats.put("validPhotos", allPhotos.size());
+                outStats.put("skippedScreenshot", skippedScreenshot);
+                outStats.put("skippedSmall", skippedSmall);
+                outStats.put("skippedOld", skippedOld);
+                outStats.put("rawGroupsFound", rawGroupsFound);
+                outStats.put("alreadySeenGroups", alreadySeenGroups);
+                outStats.put("bucketsCount", bucketsVisited.size());
+                outStats.put("accessMode", getGalleryAccessModeStatic(ctx));
+            }
+            if (emitProgress) emitNativeScanProgress("done", 100, totalCursor, totalCursor, allPhotos.size(), "Controllo completato", outGroups.length());
         } catch (Exception ignored) {}
         return outGroups;
     }
@@ -470,12 +718,58 @@ public class MainActivity extends BridgeActivity {
         }
 
         @JavascriptInterface
+        public String getGalleryAccessMode() {
+            return getGalleryAccessModeStatic(MainActivity.this);
+        }
+
+        @JavascriptInterface
         public void askGalleryPermission() {
             runOnUiThread(() -> {
-                String perm = (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU)
-                    ? Manifest.permission.READ_MEDIA_IMAGES
-                    : Manifest.permission.READ_EXTERNAL_STORAGE;
-                ActivityCompat.requestPermissions(MainActivity.this, new String[]{perm}, REQ_GALLERY_PERMS);
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
+                    ActivityCompat.requestPermissions(
+                        MainActivity.this,
+                        new String[]{
+                            Manifest.permission.READ_MEDIA_IMAGES,
+                            Manifest.permission.READ_MEDIA_VISUAL_USER_SELECTED
+                        },
+                        REQ_GALLERY_PERMS
+                    );
+                } else {
+                    String perm = (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU)
+                        ? Manifest.permission.READ_MEDIA_IMAGES
+                        : Manifest.permission.READ_EXTERNAL_STORAGE;
+                    ActivityCompat.requestPermissions(MainActivity.this, new String[]{perm}, REQ_GALLERY_PERMS);
+                }
+            });
+        }
+
+        @JavascriptInterface
+        public void openGooglePhotosPickerAsync() {
+            runOnUiThread(() -> {
+                try {
+                    Intent intent;
+                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                        intent = new Intent(MediaStore.ACTION_PICK_IMAGES);
+                        intent.setType("image/*");
+                        intent.putExtra(MediaStore.EXTRA_PICK_IMAGES_MAX, 100);
+                    } else {
+                        intent = new Intent(Intent.ACTION_GET_CONTENT);
+                        intent.setType("image/*");
+                        intent.addCategory(Intent.CATEGORY_OPENABLE);
+                        intent.putExtra(Intent.EXTRA_ALLOW_MULTIPLE, true);
+                        intent.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION | Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION);
+                    }
+                    startActivityForResult(intent, REQ_PICK_GPHOTOS);
+                } catch (Exception ex) {
+                    try {
+                        Intent fallback = new Intent(Intent.ACTION_GET_CONTENT);
+                        fallback.setType("image/*");
+                        fallback.putExtra(Intent.EXTRA_ALLOW_MULTIPLE, true);
+                        startActivityForResult(Intent.createChooser(fallback, "Scegli foto da Google Foto"), REQ_PICK_GPHOTOS);
+                    } catch (Exception ex2) {
+                        Toast.makeText(MainActivity.this, "Impossibile aprire Google Foto: " + ex2.getMessage(), Toast.LENGTH_SHORT).show();
+                    }
+                }
             });
         }
 
@@ -501,16 +795,21 @@ public class MainActivity extends BridgeActivity {
                         }
                     }
                     syncGallerySeenIds(seenIdsJson);
-                    JSONArray groups = scanGallerySessionsSync(
+                    JSONObject stats = new JSONObject();
+                    JSONArray groups = scanGallerySessionsWithStats(
                         MainActivity.this,
                         maxDays > 0 ? maxDays : 365,
                         minPhotos > 0 ? minPhotos : 5,
-                        seenSet
+                        seenSet,
+                        stats,
+                        true
                     );
                     JSONObject payload = new JSONObject();
                     payload.put("ok", true);
+                    payload.put("source", "mediastore");
                     payload.put("permissionGranted", hasGalleryAccess(MainActivity.this));
                     payload.put("groups", groups);
+                    payload.put("stats", stats);
                     final String outStr = payload.toString();
                     evalJsOnUi("window.__onGalleryScanSessions && window.__onGalleryScanSessions(" + JSONObject.quote(outStr) + ");");
                 } catch (Exception ex) {

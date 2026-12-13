@@ -2395,6 +2395,7 @@
             <input type="text" id="pvNewUser" placeholder="Username (es. mario_rossi)" style="padding:9px;border:1px solid #cbd5e1;border-radius:8px;">
             <input type="text" id="pvNewPass" placeholder="Password (es. giancani2026)" style="padding:9px;border:1px solid #cbd5e1;border-radius:8px;">
             <input type="text" id="pvNewNome" placeholder="Nome Proprietario" style="padding:9px;border:1px solid #cbd5e1;border-radius:8px;">
+            <input type="email" id="pvNewEmail" placeholder="Email Cliente (opzionale)" style="padding:9px;border:1px solid #cbd5e1;border-radius:8px;">
             <select id="pvSelectImmobile" style="padding:9px;border:1px solid #cbd5e1;border-radius:8px;">
               <option value="">Caricamento immobili...</option>
             </select>
@@ -2402,9 +2403,59 @@
               <option value="">(Opzionale) Cartella Drive foto/video</option>
             </select>
           </div>
+          <label style="display:flex;align-items:center;gap:6px;font-size:12px;font-weight:700;color:#334155;margin-top:8px;cursor:pointer;">
+            <input type="checkbox" id="pvNewSendMail" checked style="width:auto;margin:0;">
+            <span>📧 Invia subito le credenziali all'email del cliente</span>
+          </label>
           <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-top:8px;">
             <button type="button" id="pvBtnIncrocia" class="btn btn-primary btn-sm" style="width:auto;background:#dc2626;border-color:#dc2626;">🔗 Incrocia &amp; Salva Account</button>
             <span id="pvIncrociaMsg" style="font-size:12px;font-weight:700;color:#059669;"></span>
+          </div>
+        </div>
+
+        <!-- PANNELLO MODIFICA CREDENZIALI CLIENTE + INVIO EMAIL -->
+        <div id="pvEditLoginPanel" style="display:none;background:#eff6ff;border:2px solid #2563eb;border-radius:14px;padding:14px;margin-bottom:14px;">
+          <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;">
+            <div>
+              <strong style="font-size:14px;color:#1e3a8a;">✏️ Modifica Credenziali Accesso Cliente</strong>
+              <div id="pvEditSubTitle" style="font-size:12px;color:#3b82f6;font-weight:700;margin-top:2px;"></div>
+            </div>
+            <button type="button" id="btnPvCancelCreds" class="btn btn-outline btn-sm" style="width:auto;">✖ Chiudi</button>
+          </div>
+          <input type="hidden" id="pvEditOldUser">
+          <input type="hidden" id="pvEditIdImmobile">
+          <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(175px,1fr));gap:8px;margin-top:10px;">
+            <div>
+              <label style="font-size:11px;font-weight:800;color:#1e293b;">👤 Nome Cliente / Proprietario</label>
+              <input type="text" id="pvEditNome" placeholder="Nome e Cognome" style="padding:8px;border:1px solid #93c5fd;border-radius:8px;">
+            </div>
+            <div>
+              <label style="font-size:11px;font-weight:800;color:#1e293b;">🪪 Nuovo Username / Login</label>
+              <input type="text" id="pvEditUser" placeholder="Username login" style="padding:8px;border:1px solid #93c5fd;border-radius:8px;">
+            </div>
+            <div>
+              <label style="font-size:11px;font-weight:800;color:#1e293b;">🔑 Nuova Password</label>
+              <input type="text" id="pvEditPass" placeholder="Nuova password" style="padding:8px;border:1px solid #93c5fd;border-radius:8px;">
+            </div>
+            <div>
+              <label style="font-size:11px;font-weight:800;color:#1e293b;">📧 Email Cliente (per invio credenziali)</label>
+              <input type="email" id="pvEditEmail" placeholder="cliente@email.it" style="padding:8px;border:1px solid #93c5fd;border-radius:8px;">
+            </div>
+            <div>
+              <label style="font-size:11px;font-weight:800;color:#1e293b;">⚡ Stato Accesso</label>
+              <select id="pvEditAttivo" style="padding:8px;border:1px solid #93c5fd;border-radius:8px;">
+                <option value="SI">✅ Attivo (SI)</option>
+                <option value="NO">⛔ Sospeso (NO)</option>
+              </select>
+            </div>
+          </div>
+          <label style="display:flex;align-items:center;gap:6px;font-size:12px;font-weight:800;color:#1e3a8a;margin-top:10px;cursor:pointer;">
+            <input type="checkbox" id="pvEditSendEmail" checked style="width:auto;margin:0;">
+            <span>📧 Invia subito email automatica al cliente con Nome, Username e Password aggiornati</span>
+          </label>
+          <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-top:10px;">
+            <button type="button" id="btnPvSaveCreds" class="btn btn-gold btn-sm" style="width:auto;">💾 Salva Modifiche &amp; Invia Email</button>
+            <span id="pvEditMsg" style="font-size:12px;font-weight:800;"></span>
           </div>
         </div>
 

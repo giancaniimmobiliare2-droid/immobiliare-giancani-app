@@ -618,6 +618,8 @@ export function compilaMessaggioPresentazione(item) {
   return msg;
 }
 
+export const CACCIATORI_SHEET_ID = '1YJkAPMHQYIsRSGwy0aZfhXx2hPOL1GaSSdt2gTHyY60';
+export const CACCIATORI_SHEET_WEBAPP_URL = 'https://script.google.com/macros/s/AKfycbyN-G1ZaFCSqTqJGPBosK1VWachl-dW-MT-k_lbJ5lSeME8Ado2TLnRtYWF3nQNGUz-/exec';
 export const CACCIATORI_LIVE_DB_URL = 'https://giancaniimmobiliare2-droid.github.io/cacciatori-immobili-live/cacciatore_db.json';
 
 function normalizzaItemCacciatoreLive(raw, keyId = '') {
@@ -665,17 +667,36 @@ function normalizzaItemCacciatoreLive(raw, keyId = '') {
 }
 
 export async function loadCacciatoriDataset() {
-  let base = { dataset: [], memoria_invii_30gg: {}, ultimo_aggiornamento: '' };
+  let base = { dataset: [], memoria_invii_30gg: {}, ultimo_aggiornamento: '', fonte_attiva: '' };
 
-  // 1. Tenta prima il feed live orario da GitHub Pages (cacciatori-immobili-live)
+  // 1. Tenta prima la lettura diretta dal Google Sheet dedicato Cacciatori (via Web App collegata)
   let liveRaw = null;
   try {
-    const liveUrl = `${CACCIATORI_LIVE_DB_URL}?ts=${Date.now()}`;
-    const resLive = await fetch(liveUrl, { cache: 'no-store' });
-    if (resLive.ok) {
-      liveRaw = await resLive.json();
+    const sheetUrl = `${CACCIATORI_SHEET_WEBAPP_URL}?action=get_cacciatori_da_sheet&ts=${Date.now()}`;
+    const resSheet = await fetch(sheetUrl, { cache: 'no-store' });
+    if (resSheet.ok) {
+      const txtSheet = await resSheet.text();
+      if (txtSheet && txtSheet.trim().startsWith('{')) {
+        const parsedSheet = JSON.parse(txtSheet);
+        if (parsedSheet && parsedSheet.immobili && Object.keys(parsedSheet.immobili).length > 0) {
+          liveRaw = parsedSheet;
+          base.fonte_attiva = 'google_sheet';
+        }
+      }
     }
   } catch {}
+
+  // 2. Fallback sul feed live GitHub Pages se la Web App dello Sheet non è ancora autorizzata o offline
+  if (!liveRaw) {
+    try {
+      const liveUrl = `${CACCIATORI_LIVE_DB_URL}?ts=${Date.now()}`;
+      const resLive = await fetch(liveUrl, { cache: 'no-store' });
+      if (resLive.ok) {
+        liveRaw = await resLive.json();
+        base.fonte_attiva = 'github_live_json';
+      }
+    } catch {}
+  }
 
   if (liveRaw && liveRaw.immobili && typeof liveRaw.immobili === 'object') {
     const mapped = Object.entries(liveRaw.immobili)
@@ -685,7 +706,8 @@ export async function loadCacciatoriDataset() {
     base = {
       dataset: mapped,
       memoria_invii_30gg: liveRaw.memoria_invii_30gg || {},
-      ultimo_aggiornamento: liveRaw.ultimo_aggiornamento || ''
+      ultimo_aggiornamento: liveRaw.ultimo_aggiornamento || '',
+      fonte_attiva: base.fonte_attiva || 'google_sheet'
     };
     try {
       localStorage.setItem('GIANCANI_CACCIATORI_LIVE_CACHE', JSON.stringify(base));

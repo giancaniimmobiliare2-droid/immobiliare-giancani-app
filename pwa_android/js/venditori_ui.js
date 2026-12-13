@@ -12,6 +12,34 @@ import {
 } from './crm_venditori_acquirenti.js';
 
 const contactNameCache = new Map();
+const LS_VND_DEFERRED_KEY = 'GIANCANI_VND_DEFERRED_V1';
+
+function caricaRimandiFineCodaMap() {
+  if (state.vndDeferredMap && typeof state.vndDeferredMap === 'object') return state.vndDeferredMap;
+  let loaded = {};
+  try { loaded = JSON.parse(localStorage.getItem(LS_VND_DEFERRED_KEY) || '{}') || {}; } catch {}
+  state.vndDeferredMap = (loaded && typeof loaded === 'object') ? loaded : {};
+  const vals = Object.values(state.vndDeferredMap).map(Number).filter(Number.isFinite);
+  state.vndDeferredSeq = vals.length ? Math.max(...vals) : 0;
+  return state.vndDeferredMap;
+}
+
+function registraRimandoFineCoda(stateObj, itemId) {
+  if (!itemId) return false;
+  caricaRimandiFineCodaMap();
+  stateObj.vndDeferredSeq = (stateObj.vndDeferredSeq || 0) + 1;
+  stateObj.vndDeferredMap[itemId] = stateObj.vndDeferredSeq;
+  try { localStorage.setItem(LS_VND_DEFERRED_KEY, JSON.stringify(stateObj.vndDeferredMap)); } catch {}
+  return true;
+}
+
+function ordinaConRimandatiInFondo(lista, deferredMap = {}) {
+  if (!Array.isArray(lista)) return [];
+  const map = deferredMap || {};
+  const normali = lista.filter((item) => !map[item.id]);
+  const rimandati = lista.filter((item) => Boolean(map[item.id])).sort((a, b) => map[a.id] - map[b.id]);
+  return [...normali, ...rimandati];
+}
 
 function getNomeRubricaTelefono(tel) {
   const key = normalizzaTelefonoChiave(tel || '');
@@ -167,6 +195,7 @@ function renderCardVenditoreHtml(it, mode, mem) {
           ${(it.ha_ribasso || it.ribasso_importo < 0) ? `<div class="info-banner" style="border-color:#fb7185; margin:4px 0;">📉 Ribasso: ${it.ribasso_importo} € (${it.ribasso_percentuale}%)</div>` : ''}
           ${isSospetto && it.motivo_sospetto ? `<div class="info-banner gold-banner" style="margin:4px 0;">⚠️ ${escapeHtml(it.motivo_sospetto)}</div>` : ''}
           ${badgeMqHtml}
+          ${caricaRimandiFineCodaMap()[it.id] ? `<div class="info-banner gold-banner" style="margin:4px 0;">🔁 Rimandato a fine coda • Valuta ora</div>` : ''}
           <div class="crm-colf-box">📄 ${escapeHtml(descClean)}</div>
           ${statoMem ? `<div class="info-banner gold-banner" style="margin-top:6px;">✅ Contattato (${escapeHtml(statoMem.canale)}) • Nascosto per ${statoMem.giorni_rimanenti} gg</div>` : ''}
           ${statoScaduto ? `<div class="info-banner" style="margin-top:6px; background:#fef3c7; border-color:#d97706; color:#92400e;">⏰ <strong>Riaffiorato dopo 15 giorni</strong> (contattato il ${escapeHtml(statoScaduto.data_ora || '')} via ${escapeHtml(statoScaduto.canale || '')}) • Pronto per ricontatto — Immobiliare Giancani</div>` : ''}
@@ -182,6 +211,7 @@ function renderCardVenditoreHtml(it, mode, mem) {
           ` : ''}
           ${isSospetto ? `<button type="button" class="btn btn-emerald btn-sm" data-act="promuovi">✅ È Vero Privato</button>` : ''}
           ${!isAgenzia ? `<button type="button" class="btn btn-danger btn-sm" data-act="agenzia">🏢 Agenzia</button>` : ''}
+          <button type="button" class="btn btn-gold btn-sm" data-act="later">🤔 Fine Coda</button>
           ${statoMem ? `<button type="button" class="btn btn-outline btn-sm" data-act="unvisto">↩️ Ripristina</button>` : `<button type="button" class="btn btn-outline btn-sm" data-act="visto">👁️ Visto (15gg)</button>`}
           <button type="button" class="btn btn-outline btn-sm" data-act="link15">🌐 Link (15gg)</button>
         </div>
@@ -235,6 +265,10 @@ function bindCardVenditoreEvents(containerEl, list) {
           segnaComeVistoStorage(item, 'LINK', state.cacciatoriMemCloud);
           showToast('🌐 Link aperto: riaffiorerà tra 15 giorni!');
           renderVenditoriAll();
+        } else if (act === 'later') {
+          registraRimandoFineCoda(state, item.id);
+          showToast('🤔 Rimandato a fine coda! Lo rivedrai alla fine degli annunci.');
+          renderVenditoriAll();
         } else if (act === 'unvisto') {
           rimuoviDaVistiStorage(item.id, item.telefono, item.email_contatto, state.cacciatoriMemCloud);
           showToast('↩️ Ripristinato tra i Nuovi!');
@@ -266,13 +300,17 @@ function renderVenditoriAll() {
   });
 
   const hasRecapitoFn = (x) => Boolean((x.telefono && String(x.telefono).replace(/\D/g, '').length >= 8) || (x.email_contatto && String(x.email_contatto).includes('@')));
-  const prontiConRecapito = privatiAll.filter((x) => hasRecapitoFn(x) && !getStatoMemoriaItem(x, mem));
-  const senzaRecapitiList = filtraListaVenditori(
-    state.cacciatoriList.filter((x) => (x.cat === 'privato' || x.cat === 'sospetto_agenzia') && !visti.includes(x.id) && !getStatoMemoriaItem(x, mem) && !hasRecapitoFn(x))
+  const defMap = caricaRimandiFineCodaMap();
+  const prontiConRecapito = ordinaConRimandatiInFondo(privatiAll.filter((x) => hasRecapitoFn(x) && !getStatoMemoriaItem(x, mem)), defMap);
+  const senzaRecapitiList = ordinaConRimandatiInFondo(
+    filtraListaVenditori(
+      state.cacciatoriList.filter((x) => (x.cat === 'privato' || x.cat === 'sospetto_agenzia') && !visti.includes(x.id) && !getStatoMemoriaItem(x, mem) && !hasRecapitoFn(x))
+    ),
+    defMap
   );
   const inMemoriaList = privatiAll.filter((x) => Boolean(getStatoMemoriaItem(x, mem)));
-  const privVisibili = privatiAll.filter((x) => hasRecapitoFn(x) && !getStatoMemoriaItem(x, mem));
-  const sospettiVisibili = filtraListaVenditori(state.cacciatoriList.filter((x) => x.cat === 'sospetto_agenzia' && hasRecapitoFn(x) && !visti.includes(x.id) && !getStatoMemoriaItem(x, mem)));
+  const privVisibili = ordinaConRimandatiInFondo(privatiAll.filter((x) => hasRecapitoFn(x) && !getStatoMemoriaItem(x, mem)), defMap);
+  const sospettiVisibili = ordinaConRimandatiInFondo(filtraListaVenditori(state.cacciatoriList.filter((x) => x.cat === 'sospetto_agenzia' && hasRecapitoFn(x) && !visti.includes(x.id) && !getStatoMemoriaItem(x, mem))), defMap);
 
   let agenzieVisibili = filtraListaVenditori(state.cacciatoriList.filter((x) => x.cat === 'agenzia'));
   const selAg = $('#selVndAgenziaNome');
@@ -285,6 +323,7 @@ function renderVenditoriAll() {
   }
   if (selAg && selAg.value !== 'TUTTE') agenzieVisibili = agenzieVisibili.filter((x) => x.nome_agenzia === selAg.value);
   if (state.vndSoloRibassi) agenzieVisibili = agenzieVisibili.filter((x) => x.ha_ribasso || x.ribasso_importo < 0);
+  agenzieVisibili = ordinaConRimandatiInFondo(agenzieVisibili, defMap);
 
   const vistiList = filtraListaVenditori(state.cacciatoriList.filter((x) => visti.includes(x.id) || Boolean(getStatoMemoriaItem(x, mem))));
   const contattatiRecords = collectContattatiRecords(mem);
@@ -346,6 +385,7 @@ function renderVenditoriAll() {
         </div>
         <div class="row-actions">
           <button type="button" class="btn btn-gold btn-sm" style="flex:2;" id="btnCurDone30">✅ Già Contattato (Qualsiasi Canale • 30gg)</button>
+          <button type="button" class="btn btn-cyan btn-sm" id="btnCurLater">🤔 Forse (Fine Coda)</button>
           <button type="button" class="btn btn-outline btn-sm" id="btnCurVisto">👁️ Visto</button>
           <button type="button" class="btn btn-outline btn-sm" id="btnCurSkip">⏭️ Salta</button>
           <button type="button" class="btn btn-outline btn-sm" id="btnCurSkipCom">⏭️ Paese</button>
@@ -359,6 +399,7 @@ function renderVenditoriAll() {
       if ($('#btnCurWa1Click')) $('#btnCurWa1Click').onclick = () => avviaWhatsAppVenditore(cur);
       if ($('#btnCurEm1Click')) $('#btnCurEm1Click').onclick = () => avviaEmailVenditore(cur, true);
       if ($('#btnCurDone30')) $('#btnCurDone30').onclick = () => segnaContattatoEBlocca30gg(cur, 'CONTATTO_DIRETTO');
+      if ($('#btnCurLater')) $('#btnCurLater').onclick = () => { registraRimandoFineCoda(state, cur.id); showToast('🤔 Rimandato a fine coda!'); renderVenditoriAll(); };
       if ($('#btnCurVisto')) $('#btnCurVisto').onclick = () => { segnaComeVistoStorage(cur, 'VISTO', state.cacciatoriMemCloud); renderVenditoriAll(); };
       if ($('#btnCurSkip')) $('#btnCurSkip').onclick = () => { state.vndSaltatiIds.push(cur.id); renderVenditoriAll(); };
       if ($('#btnCurSkipCom')) $('#btnCurSkipCom').onclick = () => { state.vndSaltatiComuni.push((cur.comune || '').toLowerCase()); renderVenditoriAll(); };
@@ -380,7 +421,7 @@ function renderVenditoriAll() {
   $('#vndAgenzieToolbar').style.display = state.vndSub === 'agenzie' ? 'block' : 'none';
 
   if (state.vndSub === 'coda') {
-    let listCoda = privatiAll;
+    let listCoda = ordinaConRimandatiInFondo(privatiAll, defMap);
     if (state.vndCodaFilter === 'DA_CONTATTARE') listCoda = privatiAll.filter((x) => !getStatoMemoriaItem(x, mem));
     else if (state.vndCodaFilter === 'IN_MEMORIA_30GG') listCoda = inMemoriaList;
     const shown = listCoda.slice(0, 60);
@@ -651,6 +692,7 @@ function renderSwipeDeckVenditori(privList, agenzieList, senzaList, mem, contatt
           <div class="swipe-deck-title">${escapeHtml(titleMain)}</div>
           <div class="swipe-deck-price">${escapeHtml(cur.prezzo || 'Trattativa Riservata')}</div>
           ${swipeBadgeMqHtml}
+          ${caricaRimandiFineCodaMap()[cur.id] ? `<div class="info-banner gold-banner" style="margin:6px 0;">🔁 Annuncio rimandato a fine coda — riconsideralo adesso</div>` : ''}
           ${nomeRubrica ? `<div style="margin-top:6px; display:inline-flex; align-items:center; gap:6px; background:#fef3c7; color:#92400e; border:1.5px solid #f59e0b; padding:5px 12px; border-radius:999px; font-size:12.5px; font-weight:900;">📒 Già in Rubrica: ${escapeHtml(nomeRubrica)}</div>` : ''}
           <div class="swipe-deck-meta">
             ${cur.via_zona ? `<span class="crm-tag">📍 ${escapeHtml(cur.via_zona)}</span>` : ''}
@@ -674,6 +716,7 @@ function renderSwipeDeckVenditori(privList, agenzieList, senzaList, mem, contatt
 
       <div class="swipe-deck-actions">
         <button type="button" id="btnSwipePrimary" class="swipe-btn-big swipe-btn-wa">${primaryLabel}</button>
+        <button type="button" id="btnSwipeLater" class="swipe-btn-big" style="background:linear-gradient(135deg,#f59e0b,#d97706); color:#fff;">🤔 Forse (A Fine Coda)</button>
         <button type="button" id="btnSwipeSkip" class="swipe-btn-big swipe-btn-skip">⏭️ Salta / Già Visto (15gg)</button>
         <button type="button" id="btnSwipeMatch" class="swipe-btn-big swipe-btn-match">🤝 Incrocia Acquirenti</button>
       </div>
@@ -769,6 +812,14 @@ function renderSwipeDeckVenditori(privList, agenzieList, senzaList, mem, contatt
       segnaComeVistoStorage(cur, 'VISTO', state.cacciatoriMemCloud);
       state.vndLastVistoUndoId = cur.id;
       showToast('👁️ Segnato come visto: tornerà tra 15 giorni!');
+      renderVenditoriAll();
+    };
+  }
+  if ($('#btnSwipeLater')) {
+    $('#btnSwipeLater').onclick = () => {
+      registraRimandoFineCoda(state, cur.id);
+      if (state.vndSwipeIdx >= list.length - 1) state.vndSwipeIdx = 0;
+      showToast('🤔 Annuncio spostato a fine coda! Passo al successivo.');
       renderVenditoriAll();
     };
   }

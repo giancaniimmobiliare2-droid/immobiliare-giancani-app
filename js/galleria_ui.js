@@ -3571,6 +3571,15 @@ function disegnaGraficaSocialCanvas(canvas, item, styleKey, palette, imgObjOverr
     const heroH = 348;
     drawCoverPhoto(ctx, f0, padX, heroY, w - padX * 2, heroH, 3, zoomFactor);
 
+    // Badge SI VENDE ad alto contrasto in alto a sinistra sulla foto Hero
+    ctx.save();
+    drawCardShadow(padX + 14, heroY + 14, 150, 40, 20, '#dc2626', '#ffffff', 2.5);
+    ctx.fillStyle = '#ffffff';
+    ctx.font = '900 18px "Segoe UI", Roboto, Arial, sans-serif';
+    ctx.textAlign = 'center';
+    ctx.fillText('SI VENDE', padX + 14 + 75, heroY + 40);
+    ctx.restore();
+
     const cellW = Math.floor((w - padX * 2 - gap) / 2);
     const cellH = 186;
     const r1Y = heroY + heroH + gap;

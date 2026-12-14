@@ -2019,6 +2019,7 @@ const MUSICA_BOT_LIST = [
 ];
 
 const STILI_BOT_10 = [
+  { id: 'collage_5foto_editorial', label: '🏡 Collage 5 Foto Editorial (Logo Alto Destra)' },
   { id: 'investimento_navy_gold', label: '💼 Investimento Navy & Gold' },
   { id: 'esigenze_emerald_clean', label: '🌿 Cornice Smeraldo & Panna' },
   { id: 'scheda_diagonale', label: '📐 Scheda Diagonale Multi-Foto' },
@@ -2665,7 +2666,7 @@ async function caricaFotoExtraPerSchedaDiagonale(item, idx) {
         const t = String(x.tipo || 'foto').toLowerCase();
         return t !== 'video' && x.url && x.url !== item.pic && !String(x.url).includes('unsplash.com') && !String(x.url).match(/\.(mp4|mov|avi|mkv|webm)(\?|$)/i);
       })
-      .slice(0, 2);
+      .slice(0, 4);
     if (!extras.length) return;
     const loadedImgs = [];
     for (const ex of extras) {
@@ -2677,8 +2678,9 @@ async function caricaFotoExtraPerSchedaDiagonale(item, idx) {
     if (loadedImgs.length) {
       item.extraImgs = loadedImgs;
       const liveCvs = $(`#grafica-cvs-${idx}`);
-      if (liveCvs && getResolvedStyleKey(idx) === 'scheda_diagonale') {
-        disegnaGraficaSocialCanvas(liveCvs, item, 'scheda_diagonale', getPaletteGiornoCorrente(idx), item.imgObj || null, 1.0);
+      const curStyle = getResolvedStyleKey(idx);
+      if (liveCvs && ['scheda_diagonale', 'investimento_navy_gold', 'tempocasa_multiphoto', 'collage_5foto_editorial'].includes(curStyle)) {
+        disegnaGraficaSocialCanvas(liveCvs, item, curStyle, getPaletteGiornoCorrente(idx), item.imgObj || null, 1.0);
       }
     }
   } catch {}
@@ -3533,6 +3535,94 @@ function disegnaGraficaSocialCanvas(canvas, item, styleKey, palette, imgObjOverr
     ctx.font = '20.5px sans-serif';
     drawWrappedText(ctx, colF, 48, cardY + 132, w - 96, 29, 7);
     drawAgencyFooterLine(ctx, 48, w - 48, cardY + 404, pal.primary, '#475569');
+  } else if (styleKey === 'collage_5foto_editorial') {
+    // Layout Collage 5 Foto Editorial: Header Località a sinistra, Logo Agenzia in alto a destra, 1 Hero + Griglia 2x2, Fascia Verde Foresta 3 KPI, Footer Colonna F
+    const bgCream = '#f4f2ed';
+    const forest = '#1c352d';
+    const forestSoft = '#2f483f';
+    ctx.fillStyle = bgCream;
+    ctx.fillRect(0, 0, w, h);
+
+    // 1. Header in alto: Località + Sottotitolo a sinistra, LOGO UFFICIALE AGENZIA in alto a destra
+    ctx.textAlign = 'left';
+    ctx.fillStyle = forest;
+    ctx.font = '900 36px "Segoe UI", Roboto, Arial, sans-serif';
+    const headlineTop = (zonaStr || titoloClean || 'IMMOBILE ESCLUSIVO').toUpperCase().slice(0, 17);
+    ctx.fillText(headlineTop, 26, 54);
+    ctx.fillStyle = forestSoft;
+    ctx.font = '600 18.5px "Segoe UI", Roboto, Arial, sans-serif';
+    const subTop = `${(titoloClean || 'Proposta selezionata').slice(0, 26)} · Spazio, luce e panorama`;
+    ctx.fillText(subTop, 26, 84);
+
+    // Logo Immobiliare Giancani posizionato esattamente in alto a destra
+    drawLogoProporzionatoClean(ctx, w - 216, 16, 192, 66);
+
+    // 2. Collage 5 Foto Reali dell'Immobile (1 Hero larga sopra + Griglia 2x2 sotto con bordo netto)
+    const ex = Array.isArray(item.extraImgs) ? item.extraImgs : [];
+    const f0 = imgObj;
+    const f1 = ex[0] || imgObj;
+    const f2 = ex[1] || ex[0] || imgObj;
+    const f3 = ex[2] || ex[1] || imgObj;
+    const f4 = ex[3] || ex[0] || imgObj;
+
+    const padX = 20;
+    const gap = 8;
+    const heroY = 104;
+    const heroH = 348;
+    drawCoverPhoto(ctx, f0, padX, heroY, w - padX * 2, heroH, 3, zoomFactor);
+
+    const cellW = Math.floor((w - padX * 2 - gap) / 2);
+    const cellH = 186;
+    const r1Y = heroY + heroH + gap;
+    const r2Y = r1Y + cellH + gap;
+    drawCoverPhoto(ctx, f1, padX, r1Y, cellW, cellH, 3, f1 === imgObj ? Math.max(1.12, zoomFactor * 1.12) : zoomFactor);
+    drawCoverPhoto(ctx, f2, padX + cellW + gap, r1Y, cellW, cellH, 3, f2 === imgObj ? Math.max(1.22, zoomFactor * 1.22) : zoomFactor);
+    drawCoverPhoto(ctx, f3, padX, r2Y, cellW, cellH, 3, f3 === imgObj ? Math.max(1.16, zoomFactor * 1.16) : zoomFactor);
+    drawCoverPhoto(ctx, f4, padX + cellW + gap, r2Y, cellW, cellH, 3, f4 === imgObj ? Math.max(1.28, zoomFactor * 1.28) : zoomFactor);
+
+    // 3. Fascia Verde Foresta Scuro con 3 KPI ben leggibili (sempre "metri quadri" per esteso!)
+    const barY = r2Y + cellH + 14; // ~854
+    const barH = 102;
+    ctx.fillStyle = forest;
+    ctx.fillRect(0, barY, w, barH);
+
+    const colSpecs = [
+      { val: mqStr, lbl: 'SUPERFICIE' },
+      { val: prezzoStr, lbl: 'PREZZO' },
+      { val: (stanzaStr || item.tipo || 'Esclusiva').slice(0, 18), lbl: 'TIPOLOGIA' }
+    ];
+    const kpiW = (w - 52) / 3;
+    colSpecs.forEach((sp, kIdx) => {
+      const kx = 26 + kIdx * kpiW;
+      ctx.textAlign = 'left';
+      ctx.fillStyle = '#ffffff';
+      const valStr = String(sp.val || '').trim();
+      ctx.font = valStr.length > 14 ? '900 21px "Segoe UI", Roboto, Arial, sans-serif' : '900 28px "Segoe UI", Roboto, Arial, sans-serif';
+      ctx.fillText(valStr.slice(0, 20), kx, barY + 46);
+      ctx.fillStyle = '#d1fae5';
+      ctx.font = '700 13px "Segoe UI", Roboto, Arial, sans-serif';
+      ctx.fillText(sp.lbl, kx, barY + 76);
+    });
+
+    // 4. Footer Editoriale in basso con Titolo + Colonna F + Branding Immobiliare Giancani
+    const footY = barY + barH + 38;
+    ctx.textAlign = 'left';
+    ctx.fillStyle = forest;
+    ctx.font = '900 25px "Segoe UI", Roboto, Arial, sans-serif';
+    ctx.fillText(`${titoloClean.slice(0, 34)}`, 26, footY);
+
+    ctx.fillStyle = '#1f2937';
+    ctx.font = '500 20px "Segoe UI", Roboto, Arial, sans-serif';
+    drawWrappedText(ctx, colF, 26, footY + 34, w - 52, 27, 5);
+
+    ctx.fillStyle = forest;
+    ctx.font = '900 20px "Segoe UI", Roboto, Arial, sans-serif';
+    ctx.fillText('— Immobiliare Giancani', 26, h - 30);
+    ctx.textAlign = 'right';
+    ctx.fillStyle = forestSoft;
+    ctx.font = '700 15.5px "Segoe UI", Roboto, Arial, sans-serif';
+    ctx.fillText('www.immobiliaregiancani.it  •  320 166 7156', w - 26, h - 30);
+    ctx.textAlign = 'left';
   }
 }
 
@@ -3879,7 +3969,7 @@ async function rerollSingolaFotoCard(idx) {
       item.pic = loaded.url || item.pic;
     }
     renderGrafiche0840Cards(items);
-    if (getResolvedStyleKey(idx) === 'scheda_diagonale') {
+    if (['scheda_diagonale', 'investimento_navy_gold', 'tempocasa_multiphoto', 'collage_5foto_editorial'].includes(getResolvedStyleKey(idx))) {
       caricaFotoExtraPerSchedaDiagonale(item, idx);
     }
     salvaUltimeFotoMostrateGrafiche(items);
@@ -3948,7 +4038,7 @@ function renderGrafiche0840Cards(items) {
     const stKey = getResolvedStyleKey(idx);
     const pal = getPaletteGiornoCorrente(idx);
     disegnaGraficaSocialCanvas(cvs, it, stKey, pal, it.imgObj || null, 1.0);
-    if ((stKey === 'scheda_diagonale' || stKey === 'investimento_navy_gold' || stKey === 'tempocasa_multiphoto') && it.tabName && !it._extraImgsLoaded) {
+    if (['scheda_diagonale', 'investimento_navy_gold', 'tempocasa_multiphoto', 'collage_5foto_editorial'].includes(stKey) && it.tabName && !it._extraImgsLoaded) {
       caricaFotoExtraPerSchedaDiagonale(it, idx);
     }
   });

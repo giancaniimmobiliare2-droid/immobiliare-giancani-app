@@ -3497,44 +3497,6 @@ function disegnaGraficaSocialCanvas(canvas, item, styleKey, palette, imgObjOverr
     ctx.font = '20px sans-serif';
     drawWrappedText(ctx, colF, cardLeft + 22, cardY + 122, cardW - 44, 28, 7);
     drawAgencyFooterLine(ctx, cardLeft + 22, cardLeft + cardW - 22, cardY + 394, isSage ? '#3f6212' : accHex, bodyInk);
-  } else {
-    // split_screen & marketing_banner
-    const isBanner = styleKey === 'marketing_banner';
-    ctx.fillStyle = pal.primary;
-    ctx.fillRect(0, 0, w, 112);
-    drawLogoProtetto(ctx, 22, 28, 175, true);
-    ctx.fillStyle = '#ffffff';
-    ctx.font = 'bold 24px sans-serif';
-    ctx.textAlign = 'right';
-    ctx.fillText('IMMOBILIARE GIANCANI', w - 28, 65);
-
-    const imgTop = isBanner ? 132 : 112;
-    const imgH = isBanner ? 672 : 684;
-    const padX = isBanner ? 24 : 0;
-    drawCoverPhoto(ctx, imgObj, padX, imgTop, w - padX * 2, imgH, isBanner ? 24 : 0, zoomFactor);
-
-    if (stanzaStr) drawRoomPill(ctx, stanzaStr, padX + 22, imgTop + 20, 'rgba(15,23,42,0.85)', '#fde68a');
-
-    drawCardShadow(w - 266, imgTop + 18, 238, 54, 27, pal.accent);
-    ctx.fillStyle = '#0f172a';
-    ctx.font = 'bold 24px sans-serif';
-    ctx.textAlign = 'center';
-    ctx.fillText(prezzoStr, w - 147, imgTop + 53);
-
-    const cardY = 816;
-    drawCardShadow(24, cardY, w - 48, 434, 26, pal.card, isBanner ? pal.accent : pal.primary, 4);
-
-    ctx.fillStyle = '#0f172a';
-    ctx.font = 'bold 30px sans-serif';
-    ctx.textAlign = 'left';
-    ctx.fillText(titoloClean.slice(0, 34), 48, cardY + 50);
-    ctx.fillStyle = pal.primary;
-    ctx.font = 'bold 22px sans-serif';
-    ctx.fillText(`📍 ${zonaStr} • 📐 ${mqStr}`, 48, cardY + 88);
-    ctx.fillStyle = '#334155';
-    ctx.font = '20.5px sans-serif';
-    drawWrappedText(ctx, colF, 48, cardY + 132, w - 96, 29, 7);
-    drawAgencyFooterLine(ctx, 48, w - 48, cardY + 404, pal.primary, '#475569');
   } else if (styleKey === 'collage_5foto_editorial') {
     // Layout Collage 5 Foto Editorial: Header Località a sinistra, Logo Agenzia in alto a destra, 1 Hero + Griglia 2x2, Fascia Verde Foresta 3 KPI, Footer Colonna F
     const bgCream = '#f4f2ed';
@@ -3632,6 +3594,44 @@ function disegnaGraficaSocialCanvas(canvas, item, styleKey, palette, imgObjOverr
     ctx.font = '700 15.5px "Segoe UI", Roboto, Arial, sans-serif';
     ctx.fillText('www.immobiliaregiancani.it  •  320 166 7156', w - 26, h - 30);
     ctx.textAlign = 'left';
+  } else {
+    // split_screen & marketing_banner
+    const isBanner = styleKey === 'marketing_banner';
+    ctx.fillStyle = pal.primary;
+    ctx.fillRect(0, 0, w, 112);
+    drawLogoProtetto(ctx, 22, 28, 175, true);
+    ctx.fillStyle = '#ffffff';
+    ctx.font = 'bold 24px sans-serif';
+    ctx.textAlign = 'right';
+    ctx.fillText('IMMOBILIARE GIANCANI', w - 28, 65);
+
+    const imgTop = isBanner ? 132 : 112;
+    const imgH = isBanner ? 672 : 684;
+    const padX = isBanner ? 24 : 0;
+    drawCoverPhoto(ctx, imgObj, padX, imgTop, w - padX * 2, imgH, isBanner ? 24 : 0, zoomFactor);
+
+    if (stanzaStr) drawRoomPill(ctx, stanzaStr, padX + 22, imgTop + 20, 'rgba(15,23,42,0.85)', '#fde68a');
+
+    drawCardShadow(w - 266, imgTop + 18, 238, 54, 27, pal.accent);
+    ctx.fillStyle = '#0f172a';
+    ctx.font = 'bold 24px sans-serif';
+    ctx.textAlign = 'center';
+    ctx.fillText(prezzoStr, w - 147, imgTop + 53);
+
+    const cardY = 816;
+    drawCardShadow(24, cardY, w - 48, 434, 26, pal.card, isBanner ? pal.accent : pal.primary, 4);
+
+    ctx.fillStyle = '#0f172a';
+    ctx.font = 'bold 30px sans-serif';
+    ctx.textAlign = 'left';
+    ctx.fillText(titoloClean.slice(0, 34), 48, cardY + 50);
+    ctx.fillStyle = pal.primary;
+    ctx.font = 'bold 22px sans-serif';
+    ctx.fillText(`📍 ${zonaStr} • 📐 ${mqStr}`, 48, cardY + 88);
+    ctx.fillStyle = '#334155';
+    ctx.font = '20.5px sans-serif';
+    drawWrappedText(ctx, colF, 48, cardY + 132, w - 96, 29, 7);
+    drawAgencyFooterLine(ctx, 48, w - 48, cardY + 404, pal.primary, '#475569');
   }
 }
 

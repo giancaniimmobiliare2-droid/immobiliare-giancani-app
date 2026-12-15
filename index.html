@@ -109,6 +109,22 @@
         </div>
       </button>
 
+      <div class="drawer-section-label" style="margin-top:14px;">DOCUMENTI DA COMPILARE</div>
+      <button type="button" class="drawer-item" id="btnDrawerIncaricoDoc">
+        <div class="drawer-icon" style="background:#ffe4e6; color:#881337;">📄</div>
+        <div class="drawer-item-text">
+          <strong>Incarico di Vendita (6 Settori)</strong>
+          <span>Prefill Sheet, Provvigioni, Catasto, AML, OTP, Firma &amp; PDF</span>
+        </div>
+      </button>
+      <button type="button" class="drawer-item" id="btnDrawerFoglioDoc">
+        <div class="drawer-icon" style="background:#d1fae5; color:#065f46;">📝</div>
+        <div class="drawer-item-text">
+          <strong>Foglio Visita &amp; Clausole OTP</strong>
+          <span>Acquisto/Visita immobile con OCR, CF, Firma &amp; PDF</span>
+        </div>
+      </button>
+
       <div class="drawer-section-label" style="margin-top:14px;">STRUMENTI RAPIDI</div>
       <button type="button" class="drawer-item" id="btnDrawerOpenTutorial">
         <div class="drawer-icon" style="background:#fef3c7; color:#b45309;">📖</div>
@@ -211,6 +227,17 @@
           <div class="tile-title">Visite &amp; Live TV</div>
           <div class="tile-sub">Agenda &amp; Regia DarIA</div>
         </button>
+      </div>
+
+      <div style="margin-top:10px; background:#ffffff; border:2px solid #881337; border-radius:16px; padding:12px 14px; display:flex; justify-content:space-between; align-items:center; gap:10px; flex-wrap:wrap;">
+        <div>
+          <strong style="font-size:13.5px; color:#881337;">📋 Documenti da Compilare — Immobiliare Giancani</strong>
+          <div style="font-size:11.5px; color:#475569; margin-top:2px;">Modulo Incarico di Vendita (6 settori: Prefill Sheet, Provvigioni, Catasto, OCR/OTP, AML, Firma &amp; PDF) e Foglio Visita.</div>
+        </div>
+        <div style="display:flex; gap:6px; flex-wrap:wrap;">
+          <button type="button" class="btn btn-gold btn-sm" data-home-vnd-sub="incarico" style="width:auto; background:#881337; border-color:#881337;">📄 Incarico di Vendita</button>
+          <button type="button" class="btn btn-emerald btn-sm" data-home-vnd-sub="fogli_visita" style="width:auto;">📝 Foglio Visita</button>
+        </div>
       </div>
 
       <!-- SPAZIO APPOSITO PROMEMORIA: PUBBLICITÀ PORTALI 48 NAZIONI (ORE 10:00 & 19:00) -->
@@ -665,8 +692,8 @@
           <div class="card fv-native-header-card">
             <div class="fv-native-topbar">
               <div>
-                <h2 style="margin:0;font-size:15.5px;color:#881337;">📄 Incarico di Vendita — Immobiliare Giancani</h2>
-                <p class="muted" style="margin:2px 0 0;font-size:11.5px;">Modulo nativo completo (Dati Immobile, Provvigione live, Multi-Venditore con OCR/OTP/Firma, Catasto, AML &amp; PDF + QR)</p>
+                <h2 style="margin:0;font-size:15.5px;color:#881337;">📄 Documenti da Compilare: Incarico di Vendita — Immobiliare Giancani</h2>
+                <p class="muted" style="margin:2px 0 0;font-size:11.5px;">Modulo nativo a 6 settori (Prefill Sheet, Dati &amp; Provvigione live, Multi-Venditore OCR/OTP/Firma, Catasto, AML &amp; PDF + QR)</p>
               </div>
               <div class="fv-native-top-actions">
                 <button id="btnIncLoadDraft" type="button" class="btn btn-outline btn-sm" style="width:auto;">📂 Bozze</button>
@@ -675,6 +702,15 @@
               </div>
             </div>
             <div id="incAutoSaveStatus" class="fv-sync-pill" style="background:#eef2ff;color:#3730a3;border-color:#c7d2fe;">💾 Salvataggio automatico attivo ogni 30 secondi</div>
+
+            <!-- Settore 1 Prefill 1-Tap da Google Sheet / Galleria -->
+            <div id="incPrefillBanner" style="margin-top:8px;padding:8px 10px;background:#fff1f2;border:1px solid #fecdd3;border-radius:10px;display:flex;gap:6px;flex-wrap:wrap;align-items:center;">
+              <select id="incPrefillSelect" style="flex:1;min-width:190px;padding:7px 9px;border-radius:8px;border:1px solid #fda4af;font-size:12px;font-weight:700;background:#fff;">
+                <option value="">⏳ Caricamento immobili dallo Sheet...</option>
+              </select>
+              <button id="btnIncPrefillApply" type="button" class="btn btn-gold btn-sm" style="width:auto;background:#881337;border-color:#881337;">⚡ Importa Dati Immobile</button>
+              <div id="incPrefillStatus" class="muted" style="width:100%;font-size:11px;"></div>
+            </div>
 
             <!-- Stepper 4 Passi -->
             <div class="fv-stepper" id="incStepperBar">
@@ -730,6 +766,14 @@
                   <option value="no" selected>NO</option>
                   <option value="si">SÌ</option>
                 </select>
+              </div>
+              <div>
+                <label>📍 Indirizzo &amp; Comune Immobile</label>
+                <input id="incIndirizzo" type="text" placeholder="Es. Via Roma 42, Favara (AG)">
+              </div>
+              <div>
+                <label>📐 Superficie (metri quadri)</label>
+                <input id="incSuperficie" type="text" placeholder="Es. 135 metri quadri">
               </div>
             </div>
 

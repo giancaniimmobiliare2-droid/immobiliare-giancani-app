@@ -263,6 +263,16 @@ function bindNavigationEvents() {
     toggleSideDrawer(false);
     $('#btnGlobalSync')?.click();
   };
+  if ($('#btnDrawerIncaricoDoc')) $('#btnDrawerIncaricoDoc').onclick = () => {
+    toggleSideDrawer(false);
+    goStep(1);
+    try { selezionaVndSubTab('incarico'); } catch {}
+  };
+  if ($('#btnDrawerFoglioDoc')) $('#btnDrawerFoglioDoc').onclick = () => {
+    toggleSideDrawer(false);
+    goStep(1);
+    try { selezionaVndSubTab('fogli_visita'); } catch {}
+  };
 }
 
 async function init() {

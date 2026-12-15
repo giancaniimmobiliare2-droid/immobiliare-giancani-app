@@ -7,6 +7,8 @@ const STORAGE_FOGLI_VISITA = 'giancani_fogli_visita_v1';
 const STORAGE_AGENDA_GIORNO = 'giancani_agenda_giorno_v1';
 export const GAS_VISITA_URL =
   'https://script.google.com/macros/s/AKfycbwEeH82YCSoOc-KRZx6pSQa_k3Kb5i252_Ajljlo20IOBinGiqA1E0ZE_2gKljHpLu3/exec';
+const GAS_MASTER_XML_URL =
+  'https://script.google.com/macros/s/AKfycbwTAyOTWpm3mNGX-DAWbZ7XOtrog52md5-P_jUEHoEhsoXCrJGj_bLClOiDvo5FKUbpWg/exec';
 
 const pendingSmsCallbacks = {};
 
@@ -345,7 +347,6 @@ export function initTutorialModal(onJumpStep) {
 }
 
 const STORAGE_FV_NATIVE_DRAFTS = 'giancani_fv_native_drafts_v1';
-const GAS_MASTER_XML_URL = 'https://script.google.com/macros/s/AKfycbybBrjtTKwxkIBqe-pt0M9QYnkvzEYOjiu63X8HvnEXDP4VfrSb2T8kOu-8pVVNhKJhng/exec';
 
 export function initFoglioVisitaWidget() {
   const root = document.getElementById('fvNativeRoot');
@@ -1873,12 +1874,14 @@ export function initIncaricoVenditaWidget() {
     if (!box) return;
     const prezzo = document.getElementById('incPrezzoVendita')?.value.trim() || 'Non indicato';
     const tipo = document.getElementById('incTipoImmobile')?.value || 'Immobile';
+    const indirizzo = document.getElementById('incIndirizzo')?.value.trim() || 'Da specificare';
+    const sup = normalizzaMetriQuadri(document.getElementById('incSuperficie')?.value.trim() || '');
     const mod = document.getElementById('incTipoFirma')?.value || 'digitale';
     const vCount = incState.venditori.length;
     const otpOkCount = incState.venditori.filter((v) => v.otpVerified).length;
     const firmCount = incState.venditori.filter((v) => !!v.firma).length;
     box.innerHTML =
-      `<strong>🏠 Immobile:</strong> ${escapeHtml(tipo)} • <strong>Prezzo:</strong> ${escapeHtml(prezzo)} €<br>` +
+      `<strong>🏠 Immobile:</strong> ${escapeHtml(tipo)} — ${escapeHtml(indirizzo)}${sup ? ` (${escapeHtml(sup)})` : ''} • <strong>Prezzo:</strong> ${escapeHtml(prezzo)} €<br>` +
       `<strong>👥 Venditori:</strong> ${vCount} (OTP verificati: <strong>${otpOkCount}/${vCount}</strong>${mod === 'digitale' ? ` • Firme schermo: <strong>${firmCount}/${vCount}</strong>` : ''})<br>` +
       `<strong>🏛️ Righe Catastali:</strong> ${incState.catasto.length}`;
 
@@ -1943,6 +1946,67 @@ export function initIncaricoVenditaWidget() {
     if (document.getElementById('incLblTotProvv')) document.getElementById('incLblTotProvv').textContent = formatEuroIT(tot);
   };
   document.getElementById('incPrezzoVendita')?.addEventListener('input', updateCommissionBox);
+
+  // Settore 1: Prefill 1-Tap da Google Sheet (Indirizzo, Superficie in metri quadri, Tipo, Prezzo)
+  (() => {
+    const selEl = document.getElementById('incPrefillSelect');
+    const applyBtn = document.getElementById('btnIncPrefillApply');
+    const statusEl = document.getElementById('incPrefillStatus');
+    if (!selEl || !applyBtn) return;
+    let cachedList = [];
+    fetch(`${GAS_MASTER_XML_URL}?action=get_stato_immobili_xml&ts=${Date.now()}`)
+      .then((r) => r.json())
+      .then((data) => {
+        cachedList = (Array.isArray(data?.immobili) ? data.immobili : []).filter((im) => {
+          const tn = String(im?.tabName || im?.cleanName || '');
+          return tn && tn !== 'REPORT_48H_BOT' && !tn.startsWith('Test_');
+        });
+        if (!cachedList.length) {
+          selEl.innerHTML = '<option value="">Nessun immobile caricato nello Sheet</option>';
+          return;
+        }
+        selEl.innerHTML = '<option value="">📋 Seleziona immobile dallo Sheet per precompilare...</option>' +
+          cachedList.map((im, i) => {
+            const name = normalizzaMetriQuadri(im.cleanName || im.tabName || '');
+            const mqTxt = im.metriQuadri ? ` • ${normalizzaMetriQuadri(im.metriQuadri)}` : '';
+            const prTxt = im.prezzo ? ` • ${im.prezzo}` : '';
+            return `<option value="${i}">${escapeHtml(name + mqTxt + prTxt)}</option>`;
+          }).join('');
+        if (statusEl) statusEl.textContent = `✅ Pronti ${cachedList.length} immobili dallo Sheet per precompilazione rapida — Immobiliare Giancani`;
+      })
+      .catch(() => {
+        selEl.innerHTML = '<option value="">⚠️ Sheet offline (compilazione manuale disponibile)</option>';
+      });
+
+    applyBtn.addEventListener('click', () => {
+      const idx = selEl.value;
+      if (idx === '' || !cachedList[Number(idx)]) {
+        showToast('Seleziona prima un immobile dall’elenco!');
+        return;
+      }
+      const im = cachedList[Number(idx)];
+      const cleanName = normalizzaMetriQuadri(im.cleanName || String(im.tabName || '').replace(/_/g, ' ').trim());
+      const addrVal = im.zona ? `${cleanName}, ${im.zona}` : cleanName;
+      if (document.getElementById('incIndirizzo')) document.getElementById('incIndirizzo').value = addrVal;
+      if (document.getElementById('incSuperficie')) {
+        document.getElementById('incSuperficie').value = normalizzaMetriQuadri(im.metriQuadri || '120');
+      }
+      const tipoSel = document.getElementById('incTipoImmobile');
+      if (tipoSel) {
+        const low = cleanName.toLowerCase();
+        const matchOpt = Array.from(tipoSel.options).find((o) => low.includes(o.value.toLowerCase()));
+        if (matchOpt) tipoSel.value = matchOpt.value;
+      }
+      const numPrezzo = String(im.prezzo || '').replace(/[^\d]/g, '');
+      if (document.getElementById('incPrezzoVendita') && numPrezzo) {
+        document.getElementById('incPrezzoVendita').value = numPrezzo;
+      }
+      toggleApe();
+      updateCommissionBox();
+      if (statusEl) statusEl.textContent = `⚡ Importato "${cleanName}" con calcolo provvigioni aggiornato — Immobiliare Giancani`;
+      showToast('⚡ Dati immobile importati nell’Incarico!');
+    });
+  })();
 
   // Badge AML & Scopo altro
   const updateAmlUi = () => {
@@ -2465,6 +2529,8 @@ export function initIncaricoVenditaWidget() {
       tipoIncarico: document.getElementById('incTipoIncarico')?.value || 'ESCLUSIVA',
       tipoImmobile: document.getElementById('incTipoImmobile')?.value || 'Appartamento',
       affittato: document.getElementById('incAffittato')?.value || 'no',
+      indirizzo: (document.getElementById('incIndirizzo')?.value || '').trim().toUpperCase(),
+      superficie: normalizzaMetriQuadri(document.getElementById('incSuperficie')?.value.trim() || ''),
       urbanisticaCatastale: normalizzaMetriQuadri(document.getElementById('incUrbanistica')?.value.trim() || ''),
       condizioniCondominiali: document.getElementById('incCondominio')?.value.trim() || 'Nulla da segnalare',
       classeEnergeticaApe: document.getElementById('incClasseApe')?.value || 'N/D',
@@ -2502,6 +2568,8 @@ export function initIncaricoVenditaWidget() {
     if (document.getElementById('incTipoIncarico') && d.tipoIncarico) document.getElementById('incTipoIncarico').value = d.tipoIncarico;
     if (document.getElementById('incTipoImmobile') && d.tipoImmobile) document.getElementById('incTipoImmobile').value = d.tipoImmobile;
     if (document.getElementById('incAffittato') && d.affittato) document.getElementById('incAffittato').value = d.affittato;
+    if (document.getElementById('incIndirizzo')) document.getElementById('incIndirizzo').value = d.indirizzo || '';
+    if (document.getElementById('incSuperficie')) document.getElementById('incSuperficie').value = d.superficie ? normalizzaMetriQuadri(d.superficie) : '';
     if (document.getElementById('incUrbanistica')) document.getElementById('incUrbanistica').value = d.urbanisticaCatastale || '';
     if (document.getElementById('incCondominio')) document.getElementById('incCondominio').value = d.condizioniCondominiali || '';
     if (document.getElementById('incClasseApe') && d.classeEnergeticaApe) document.getElementById('incClasseApe').value = d.classeEnergeticaApe;
@@ -2596,6 +2664,8 @@ export function initIncaricoVenditaWidget() {
     incState.idBozza = '';
     incState.venditori = [createEmptyVendor()];
     incState.catasto = [createEmptyCatasto()];
+    if (document.getElementById('incIndirizzo')) document.getElementById('incIndirizzo').value = '';
+    if (document.getElementById('incSuperficie')) document.getElementById('incSuperficie').value = '';
     if (document.getElementById('incPrezzoVendita')) document.getElementById('incPrezzoVendita').value = '';
     if (document.getElementById('incPrezzoMinimo')) document.getElementById('incPrezzoMinimo').value = '';
     if (document.getElementById('incNoteLibere')) document.getElementById('incNoteLibere').value = '';

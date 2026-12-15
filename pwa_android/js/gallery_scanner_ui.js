@@ -26,14 +26,158 @@ const MS_24_ORE = 24 * 60 * 60 * 1000;
 const scannerState = {
   scanning: false,
   aiFiltering: false,
+  allScannedGroups: [],
   groups: [],
   activeIdx: 0,
   selectedPhotoIds: new Set(),
-  webFileMap: new Map(),      // photoId -> File (fallback Web / Google Foto picker)
+  webFileMap: new Map(),      // photoId -> File (fallback Web / Google Foto / Amazon Photos picker)
   thumbCache: new Map(),      // photoId -> dataUrl / objectUrl
   dismissedDupKey: '',        // evita di ri-bloccare sullo stesso avviso se l'utente clicca "No, è diverso"
-  inFlightCallback: null
+  inFlightCallback: null,
+  selectedYear: 'all',
+  selectedMonth: 'all'
 };
+
+function getSelectedPeriodBounds() {
+  const yrRaw = $('#gscanFilterYear')?.value || scannerState.selectedYear || 'all';
+  const moRaw = $('#gscanFilterMonth')?.value || scannerState.selectedMonth || 'all';
+  const now = new Date();
+  const curYear = now.getFullYear();
+  if (yrRaw === 'all') {
+    const startMs = new Date(curYear - 9, 0, 1, 0, 0, 0, 0).getTime();
+    return { year: 'all', month: moRaw, startMs, endMs: Date.now(), maxDays: 3650, label: 'Ultimi 10 anni' };
+  }
+  const yr = Number(yrRaw);
+  if (moRaw !== 'all') {
+    const mIdx = Math.max(0, Math.min(11, Number(moRaw) - 1));
+    const startMs = new Date(yr, mIdx, 1, 0, 0, 0, 0).getTime();
+    const endMs = new Date(yr, mIdx + 1, 0, 23, 59, 59, 999).getTime();
+    const maxDays = Math.max(30, Math.ceil((Date.now() - startMs) / MS_24_ORE) + 2);
+    const mName = new Date(yr, mIdx, 1).toLocaleDateString('it-IT', { month: 'long', year: 'numeric' });
+    return { year: yr, month: Number(moRaw), startMs, endMs, maxDays, label: mName };
+  }
+  const startMs = new Date(yr, 0, 1, 0, 0, 0, 0).getTime();
+  const endMs = new Date(yr, 11, 31, 23, 59, 59, 999).getTime();
+  const maxDays = Math.max(365, Math.ceil((Date.now() - startMs) / MS_24_ORE) + 2);
+  return { year: yr, month: 'all', startMs, endMs, maxDays, label: `Anno ${yr}` };
+}
+
+function updateCloudYearLinks() {
+  const yrRaw = $('#gscanFilterYear')?.value || 'all';
+  const hasYr = yrRaw !== 'all';
+  const gLnk = $('#lnkGscanGooglePhotosYear');
+  const aLnk = $('#lnkGscanAmazonPhotosYear');
+  if (gLnk) {
+    gLnk.href = hasYr ? `https://photos.google.com/search/${encodeURIComponent(yrRaw)}` : 'https://photos.google.com/';
+    gLnk.textContent = hasYr ? `🔗 Apri Google Foto (${yrRaw}) ↗` : '🔗 Apri Google Foto ↗';
+  }
+  if (aLnk) {
+    aLnk.href = hasYr ? `https://www.amazon.it/photos/all?year=${encodeURIComponent(yrRaw)}` : 'https://www.amazon.it/photos/';
+    aLnk.textContent = hasYr ? `🔗 Apri Amazon Photos (${yrRaw}) ↗` : '🔗 Apri Amazon Photos ↗';
+  }
+}
+
+function groupMatchesPeriod(grp, yearVal, monthVal) {
+  const ts = Number(grp?.endTs || grp?.startTs || 0);
+  if (!ts) return yearVal === 'all';
+  const d = new Date(ts);
+  if (yearVal !== 'all' && d.getFullYear() !== Number(yearVal)) return false;
+  if (monthVal !== 'all' && (d.getMonth() + 1) !== Number(monthVal)) return false;
+  return true;
+}
+
+function findSheetMatchForGroup(grp) {
+  const sheetList = Array.isArray(state.sheetImmobili) ? state.sheetImmobili : [];
+  if (!sheetList.length || !grp) return null;
+  const grpName = String(grp.folderName || '').toLowerCase().replace(/[^a-z0-9]/g, '');
+  const d = grp.startTs ? new Date(grp.startTs) : null;
+  const yrStr = d ? String(d.getFullYear()) : '';
+  for (const sh of sheetList) {
+    const clean = String(sh.cleanName || sh.tabName || '').toLowerCase().replace(/[^a-z0-9]/g, '');
+    if (grpName.length >= 5 && clean && (clean.includes(grpName) || grpName.includes(clean))) {
+      return sh.cleanName || sh.tabName;
+    }
+    if (yrStr && clean.includes(yrStr) && grpName.length >= 4 && clean.includes(grpName.slice(0, 4))) {
+      return sh.cleanName || sh.tabName;
+    }
+  }
+  return null;
+}
+
+function applyPeriodFilterAndRender() {
+  const yrVal = $('#gscanFilterYear')?.value || 'all';
+  const moVal = $('#gscanFilterMonth')?.value || 'all';
+  scannerState.selectedYear = yrVal;
+  scannerState.selectedMonth = moVal;
+  const base = scannerState.allScannedGroups.length ? scannerState.allScannedGroups : scannerState.groups;
+  scannerState.groups = base.filter((g) => groupMatchesPeriod(g, yrVal, moVal));
+  scannerState.activeIdx = 0;
+  renderYearsArchiveMap(base);
+  renderActiveGroupCard();
+}
+
+function renderYearsArchiveMap(sourceGroups = null) {
+  const box = $('#gscanYearsArchiveBox');
+  if (!box) return;
+  const list = Array.isArray(sourceGroups) ? sourceGroups : (scannerState.allScannedGroups.length ? scannerState.allScannedGroups : scannerState.groups);
+  const curY = new Date().getFullYear();
+  const byYear = new Map();
+  for (let y = curY; y >= curY - 9; y--) {
+    byYear.set(y, { total: 0, linked: 0, unlinked: 0 });
+  }
+  list.forEach((g) => {
+    const y = new Date(g.endTs || g.startTs || Date.now()).getFullYear();
+    if (!byYear.has(y)) byYear.set(y, { total: 0, linked: 0, unlinked: 0 });
+    const row = byYear.get(y);
+    row.total++;
+    if (findSheetMatchForGroup(g)) row.linked++;
+    else row.unlinked++;
+  });
+
+  const activeYr = $('#gscanFilterYear')?.value || 'all';
+  const hasAny = Array.from(byYear.values()).some((v) => v.total > 0);
+  if (!hasAny) {
+    box.style.display = 'none';
+    return;
+  }
+  box.style.display = 'block';
+  const pills = Array.from(byYear.entries()).map(([y, info]) => {
+    const isAct = String(activeYr) === String(y);
+    const bg = isAct ? '#0f3d7a' : (info.unlinked > 0 ? '#ecfdf5' : '#f1f5f9');
+    const fg = isAct ? '#ffffff' : (info.unlinked > 0 ? '#065f46' : '#475569');
+    const br = isAct ? '#0f3d7a' : (info.unlinked > 0 ? '#10b981' : '#cbd5e1');
+    const txt = info.total === 0
+      ? `${y}: 0`
+      : `${y}: ${info.total} (${info.unlinked ? `${info.unlinked} nuove` : `${info.linked} in Sheet`})`;
+    return `<button type="button" data-gscan-yr-pill="${y}" style="padding:6px 10px;border-radius:999px;border:1.5px solid ${br};background:${bg};color:${fg};font-size:11.5px;font-weight:800;cursor:pointer;">${escapeHtml(txt)}</button>`;
+  }).join('');
+
+  box.innerHTML = `
+    <div style="padding:10px; background:#fff; border:1px solid #cbd5e1; border-radius:12px;">
+      <div style="display:flex; justify-content:space-between; align-items:center; gap:6px; margin-bottom:6px; flex-wrap:wrap;">
+        <strong style="font-size:12px; color:#0f172a;">📊 Mappa Case per Anni (ultimi 10 anni — tocca un anno per filtrare)</strong>
+        <button type="button" id="btnGscanYearAllReset" class="btn btn-outline btn-sm" style="padding:3px 8px;font-size:11px;">Tutti i 10 anni</button>
+      </div>
+      <div style="display:flex; gap:6px; flex-wrap:wrap;">${pills}</div>
+    </div>
+  `;
+  box.querySelectorAll('[data-gscan-yr-pill]').forEach((b) => {
+    b.onclick = () => {
+      if ($('#gscanFilterYear')) $('#gscanFilterYear').value = String(b.dataset.gscanYrPill);
+      updateCloudYearLinks();
+      applyPeriodFilterAndRender();
+    };
+  });
+  const resetBtn = $('#btnGscanYearAllReset');
+  if (resetBtn) {
+    resetBtn.onclick = () => {
+      if ($('#gscanFilterYear')) $('#gscanFilterYear').value = 'all';
+      if ($('#gscanFilterMonth')) $('#gscanFilterMonth').value = 'all';
+      updateCloudYearLinks();
+      applyPeriodFilterAndRender();
+    };
+  }
+}
 
 // ============================================================================
 // 1. PERSISTENZA PERMANENTE GRUPPI & PHOTO ID (NON RIPROPONE PIÙ IN FUTURO)
@@ -502,7 +646,7 @@ function installNativeScanListeners() {
   };
 }
 
-function runNativeGalleryScanAsync(maxDays = 365, minPhotos = 5) {
+function runNativeGalleryScanAsync(maxDays = 365, minPhotos = 5, rangeBounds = null) {
   return new Promise((resolve, reject) => {
     if (!hasNativeBridge()) {
       reject(new Error('Bridge galleria nativo non disponibile su browser'));
@@ -537,15 +681,20 @@ function runNativeGalleryScanAsync(maxDays = 365, minPhotos = 5) {
 
     window.__onGalleryScanSessions = handleResult;
     window.__onGalleryScanResult = handleResult;
-    window.GiancaniNative.scanGalleryLastYearAsync(maxDays, minPhotos, seenJson);
+    if (rangeBounds && typeof window.GiancaniNative.scanGalleryRangeAsync === 'function') {
+      window.GiancaniNative.scanGalleryRangeAsync(Number(rangeBounds.startMs || 0), Number(rangeBounds.endMs || 0), minPhotos, seenJson);
+    } else {
+      window.GiancaniNative.scanGalleryLastYearAsync(maxDays, minPhotos, seenJson);
+    }
   });
 }
 
-function raggruppaFileWebFallback(fileList, maxDays = 365, minPhotos = 5) {
+function raggruppaFileWebFallback(fileList, maxDays = 365, minPhotos = 5, rangeBounds = null) {
   const store = loadSeenStore();
   const seenSet = new Set((store.photoIds || []).map(String));
   const now = Date.now();
-  const cutoff = now - maxDays * MS_24_ORE;
+  const cutoff = rangeBounds?.startMs ? Number(rangeBounds.startMs) : (now - maxDays * MS_24_ORE);
+  const endCutoff = rangeBounds?.endMs ? Number(rangeBounds.endMs) : now;
   const HALF_HOUR = 30 * 60 * 1000;
 
   const validPhotos = [];
@@ -555,7 +704,7 @@ function raggruppaFileWebFallback(fileList, maxDays = 365, minPhotos = 5) {
     const lowPath = relPath.toLowerCase();
     if (lowPath.includes('screenshot') || lowPath.includes('schermate')) return;
     const ts = f.lastModified || now;
-    if (ts < cutoff) return;
+    if (ts < cutoff || ts > endCutoff) return;
     const pid = `web_${f.name}_${f.size}_${ts}`;
     if (seenSet.has(pid)) return;
     scannerState.webFileMap.set(pid, f);
@@ -918,6 +1067,30 @@ function renderActiveGroupCard() {
   if ($('#gscanGroupMeta')) {
     $('#gscanGroupMeta').innerHTML = `📁 <strong>${escapeHtml(grp.folderName || 'Fotocamera')}</strong> • 📅 ${escapeHtml(dateLabel)} • <strong>${(grp.photos || []).length} foto consecutive</strong>`;
   }
+  const linkStatusEl = $('#gscanYearLinkStatus');
+  const matchedSheet = findSheetMatchForGroup(grp);
+  if (linkStatusEl) {
+    const yrBadge = dStart.getFullYear();
+    linkStatusEl.innerHTML = matchedSheet
+      ? `<span style="display:inline-block;padding:4px 10px;border-radius:999px;background:#dcfce7;color:#166534;font-size:11.5px;font-weight:800;">✅ Anno ${yrBadge}: Già collegata a "${escapeHtml(matchedSheet)}"</span>`
+      : `<span style="display:inline-block;padding:4px 10px;border-radius:999px;background:#fef3c7;color:#92400e;font-size:11.5px;font-weight:800;">🆕 Anno ${yrBadge}: NON collegata su Sheet — Crea o collega sotto!</span>`;
+  }
+  const linkSel = $('#gscanLinkExistingSheet');
+  if (linkSel) {
+    const sheets = Array.isArray(state.sheetImmobili) ? state.sheetImmobili : [];
+    const curOpts = ['<option value="">🆕 Crea nuovo immobile nello Sheet</option>'];
+    sheets.forEach((sh) => {
+      const nm = sh.cleanName || sh.tabName || '';
+      if (nm) curOpts.push(`<option value="${escapeHtml(nm)}"${matchedSheet === nm ? ' selected' : ''}>🔗 Collega a: ${escapeHtml(nm)}</option>`);
+    });
+    linkSel.innerHTML = curOpts.join('');
+    linkSel.onchange = () => {
+      if (linkSel.value && $('#gscanTitolo')) {
+        $('#gscanTitolo').value = linkSel.value;
+        showToast(`🔗 Collegamento impostato su "${linkSel.value}": premi SÌ per aggiungere le foto!`);
+      }
+    };
+  }
   if ($('#gscanAiHint')) {
     $('#gscanAiHint').textContent = grp.aiNote ? `🤖 Gemini Vision: ${grp.aiNote}` : '📷 Controlla le foto qui sotto (puoi selezionare/deselezionare singole foto).';
   }
@@ -961,8 +1134,12 @@ function renderActiveGroupCard() {
 
 function rimuoviGruppoCorrenteEAvanza() {
   if (!scannerState.groups.length) return;
-  scannerState.groups.splice(scannerState.activeIdx, 1);
+  const [removed] = scannerState.groups.splice(scannerState.activeIdx, 1);
+  if (removed && scannerState.allScannedGroups.length) {
+    scannerState.allScannedGroups = scannerState.allScannedGroups.filter((g) => g.groupId !== removed.groupId);
+  }
   if (scannerState.activeIdx >= scannerState.groups.length) scannerState.activeIdx = 0;
+  renderYearsArchiveMap();
   renderActiveGroupCard();
 }
 
@@ -1087,15 +1264,16 @@ async function avviaScansioneGalleria({ silentAuto = false, askPermissionIfNeede
         }
       }
 
+      const bounds = getSelectedPeriodBounds();
       updateLensProgressBox(progBox, {
         active: true,
         pct: 10,
-        title: '🔍 Scansione Telefono (365 giorni) in corso...',
-        subtitle: 'Controllo tutte le cartelle foto (esclusi Screenshot)...'
+        title: `🔍 Scansione (${escapeHtml(bounds.label)}) in corso...`,
+        subtitle: 'Controllo cartelle foto del telefono (esclusi Screenshot) + Google Drive...'
       });
-      if (statusEl) statusEl.textContent = '🔎 Scansione ultimi 365 giorni in corso...';
+      if (statusEl) statusEl.textContent = `🔎 Scansione ${bounds.label} in corso...`;
 
-      const res = await runNativeGalleryScanAsync(365, 5);
+      const res = await runNativeGalleryScanAsync(bounds.maxDays, 5, bounds);
       if (res.error) {
         updateLensProgressBox(progBox, { active: false, foundCount: 0, doneSummary: `❌ Errore scansione: ${escapeHtml(res.error)}` });
         if (statusEl) statusEl.textContent = `⚠️ ${res.error}`;
@@ -1109,16 +1287,19 @@ async function avviaScansioneGalleria({ silentAuto = false, askPermissionIfNeede
       const seenStore = loadSeenStore();
       const filteredLocal = rawGroups.filter((g) => !seenStore.groups[g.groupId]);
 
+      if (!state.sheetImmobili || !state.sheetImmobili.length) {
+        await caricaElencoFogliSheet().catch(() => {});
+      }
+
       // Controllo automatico anche delle cartelle Google Drive non ancora su Sheet
       const driveGroups = await scansionaCartelleDriveNonPubblicate(progBox, seenStore);
-      const combined = [...filteredLocal, ...driveGroups];
+      const combinedAll = [...filteredLocal, ...driveGroups];
+      scannerState.allScannedGroups = combinedAll;
+      const combined = combinedAll.filter((g) => groupMatchesPeriod(g, bounds.year, bounds.month));
 
       scannerState.groups = combined;
       scannerState.activeIdx = 0;
-
-      if (!state.sheetImmobili || !state.sheetImmobili.length) {
-        caricaElencoFogliSheet().catch(() => {});
-      }
+      renderYearsArchiveMap(combinedAll);
 
       const modeNote = stats.accessMode === 'limited'
         ? ' <br><span style="color:#b45309;font-weight:700;">⚠️ Hai selezionato "Accesso limitato" su Android: tocca "🔓 Consenti Tutte le Foto" o usa "☁️ Apri Google Foto Cloud".</span>'
@@ -1159,13 +1340,16 @@ async function avviaScansioneGalleria({ silentAuto = false, askPermissionIfNeede
         subtitle: 'Ricerca immobili su Drive (su Browser scegli anche cartelle locali)...'
       });
       const driveGroups = await scansionaCartelleDriveNonPubblicate(progBox, seenStore);
-      scannerState.groups = driveGroups;
+      scannerState.allScannedGroups = driveGroups;
+      const bounds = getSelectedPeriodBounds();
+      scannerState.groups = driveGroups.filter((g) => groupMatchesPeriod(g, bounds.year, bounds.month));
       scannerState.activeIdx = 0;
-      const doneTxt = driveGroups.length
-        ? `Trovate <strong>${driveGroups.length} cartelle Google Drive</strong> con 5+ foto non ancora pubblicate su Sheet!`
-        : 'Su Web usa <strong>📁 Scegli Cartella Locale</strong> per analizzare le foto dal PC o da Google Foto.';
-      updateLensProgressBox(progBox, { active: false, foundCount: driveGroups.length, doneSummary: doneTxt });
-      if (statusEl) statusEl.textContent = driveGroups.length ? `✅ Trovate ${driveGroups.length} cartelle Drive!` : '💻 Usa "📁 Scegli Cartella Locale" per selezionare le foto.';
+      renderYearsArchiveMap(driveGroups);
+      const doneTxt = scannerState.groups.length
+        ? `Trovate <strong>${scannerState.groups.length} cartelle Google Drive</strong> (${escapeHtml(bounds.label)}) con 5+ foto non ancora pubblicate su Sheet!`
+        : 'Su Web usa <strong>📁 Scegli Cartella Locale</strong> oppure apri Google Foto / Amazon Photos per anno.';
+      updateLensProgressBox(progBox, { active: false, foundCount: scannerState.groups.length, doneSummary: doneTxt });
+      if (statusEl) statusEl.textContent = scannerState.groups.length ? `✅ Trovate ${scannerState.groups.length} cartelle Drive!` : '💻 Usa "📁 Scegli Cartella Locale" o i link Anno Google/Amazon Photos.';
       if (!silentAuto) playScanDoneChime();
       renderActiveGroupCard();
     }
@@ -1182,20 +1366,119 @@ async function avviaScansioneGalleria({ silentAuto = false, askPermissionIfNeede
   }
 }
 
-function apriGoogleFotoCloudPicker() {
+async function scansionaDieciAnniAnnoPerAnno() {
+  if (scannerState.scanning) return;
+  const progBox = $('#gscanProgressBox');
+  const statusEl = $('#gscanStatusText');
+  scannerState.scanning = true;
+  installNativeScanListeners();
+
+  try {
+    if (!state.sheetImmobili || !state.sheetImmobili.length) {
+      await caricaElencoFogliSheet().catch(() => {});
+    }
+    const seenStore = loadSeenStore();
+    const startYear = ($('#gscanFilterYear')?.value && $('#gscanFilterYear').value !== 'all')
+      ? Number($('#gscanFilterYear').value)
+      : new Date().getFullYear();
+    const minYear = Math.min(startYear, new Date().getFullYear()) - 9;
+    const seenIdsSet = new Set();
+    const collected = [];
+
+    if (hasNativeBridge() && !getGalleryPermissionSafe()) {
+      const okPerm = await requestGalleryPermissionAsync();
+      aggiornaBottoneUpgradePermessi();
+      if (!okPerm) {
+        updateLensProgressBox(progBox, {
+          active: false,
+          foundCount: 0,
+          doneSummary: '⚠️ Permesso galleria necessario per la scansione locale 10 anni (puoi usare Google Foto o Amazon Photos qui sopra).'
+        });
+        return;
+      }
+    }
+
+    const yearsList = [];
+    for (let y = startYear; y >= minYear; y--) yearsList.push(y);
+
+    for (let idx = 0; idx < yearsList.length; idx++) {
+      const yr = yearsList[idx];
+      const pct = Math.max(8, Math.round(((idx + 1) / (yearsList.length + 1)) * 100));
+      updateLensProgressBox(progBox, {
+        active: true,
+        pct,
+        title: `⏮️ Ricerca a ritroso: Anno ${yr} (${idx + 1}/${yearsList.length})...`,
+        subtitle: `Trovati finora ${collected.length} gruppi immobili...`
+      });
+      if (statusEl) statusEl.textContent = `⏮️ Scansione anno ${yr} a ritroso (${idx + 1}/${yearsList.length})...`;
+
+      if (hasNativeBridge()) {
+        const startMs = new Date(yr, 0, 1, 0, 0, 0, 0).getTime();
+        const endMs = new Date(yr, 11, 31, 23, 59, 59, 999).getTime();
+        const maxDays = Math.max(365, Math.ceil((Date.now() - startMs) / MS_24_ORE) + 2);
+        const res = await runNativeGalleryScanAsync(maxDays, 5, { startMs, endMs }).catch(() => ({ groups: [] }));
+        const raw = (Array.isArray(res.groups) ? res.groups : []).map(normalizeScannedGroup).filter(Boolean);
+        raw.forEach((g) => {
+          const gy = new Date(g.endTs || g.startTs || Date.now()).getFullYear();
+          if (gy === yr && !seenStore.groups[g.groupId] && !seenIdsSet.has(g.groupId)) {
+            seenIdsSet.add(g.groupId);
+            collected.push(g);
+          }
+        });
+      }
+    }
+
+    const driveGroups = await scansionaCartelleDriveNonPubblicate(progBox, seenStore);
+    driveGroups.forEach((g) => {
+      if (!seenIdsSet.has(g.groupId)) {
+        seenIdsSet.add(g.groupId);
+        collected.push(g);
+      }
+    });
+
+    scannerState.allScannedGroups = collected;
+    if ($('#gscanFilterYear')) $('#gscanFilterYear').value = 'all';
+    if ($('#gscanFilterMonth')) $('#gscanFilterMonth').value = 'all';
+    updateCloudYearLinks();
+    scannerState.groups = [...collected];
+    scannerState.activeIdx = 0;
+    renderYearsArchiveMap(collected);
+
+    const summary = collected.length
+      ? `Scansione 10 anni completata (${yearsList[yearsList.length - 1]}–${yearsList[0]}): trovati <strong>${collected.length} immobili</strong>! Usa la mappa per anni sopra per aprire subito quelli mancanti sullo Sheet.`
+      : 'Scansione 10 anni completata in locale: usa <strong>☁️ Google Foto</strong> o <strong>🟠 Amazon Photos</strong> con il selettore Anno per importare gli archivi cloud.';
+    updateLensProgressBox(progBox, { active: false, foundCount: collected.length, doneSummary: summary });
+    if (statusEl) statusEl.textContent = `✅ Scansione 10 anni (${yearsList[yearsList.length - 1]}–${yearsList[0]}): ${collected.length} immobili pronti.`;
+    playScanDoneChime();
+    renderActiveGroupCard();
+  } catch (err) {
+    updateLensProgressBox(progBox, { active: false, foundCount: 0, doneSummary: `❌ Errore 10 anni: ${escapeHtml(err.message)}` });
+  } finally {
+    scannerState.scanning = false;
+  }
+}
+
+function apriCloudPhotosPicker(sourceKind = 'google') {
+  const isAmazon = sourceKind === 'amazon';
+  const label = isAmazon ? 'Amazon Photos' : 'Google Foto';
   const progBox = $('#gscanProgressBox');
   const statusEl = $('#gscanStatusText');
   installNativeScanListeners();
 
-  if (window.GiancaniNative && typeof window.GiancaniNative.openGooglePhotosPickerAsync === 'function') {
+  const nativeFn = isAmazon
+    ? (window.GiancaniNative?.openAmazonPhotosPickerAsync || window.GiancaniNative?.openGooglePhotosPickerAsync)
+    : window.GiancaniNative?.openGooglePhotosPickerAsync;
+
+  if (typeof nativeFn === 'function') {
     scannerState.scanning = true;
+    const yrTxt = ($('#gscanFilterYear')?.value && $('#gscanFilterYear').value !== 'all') ? ` (${$('#gscanFilterYear').value})` : '';
     updateLensProgressBox(progBox, {
       active: true,
       pct: 15,
-      title: '☁️ Apertura Google Foto in corso...',
-      subtitle: 'Seleziona una o più foto/case (anche anni passati su Cloud Google Foto)...'
+      title: `${isAmazon ? '🟠' : '☁️'} Apertura ${label}${yrTxt} in corso...`,
+      subtitle: `Seleziona le foto degli immobili${yrTxt} (anche di 5-10 anni fa)...`
     });
-    if (statusEl) statusEl.textContent = '☁️ Seleziona le foto degli immobili dentro Google Foto...';
+    if (statusEl) statusEl.textContent = `${isAmazon ? '🟠' : '☁️'} Seleziona le foto da ${label}${yrTxt}...`;
 
     window.__onGalleryScanSessions = (jsonStr) => {
       scannerState.scanning = false;
@@ -1209,30 +1492,32 @@ function apriGoogleFotoCloudPicker() {
         const incoming = (Array.isArray(res.groups) ? res.groups : []).map(normalizeScannedGroup).filter(Boolean);
         const seenStore = loadSeenStore();
         const fresh = incoming.filter((g) => !seenStore.groups[g.groupId]);
+        scannerState.allScannedGroups = [...fresh, ...scannerState.allScannedGroups];
         scannerState.groups = [...fresh, ...scannerState.groups];
         scannerState.activeIdx = 0;
+        renderYearsArchiveMap();
 
         const stats = res.stats || {};
         updateLensProgressBox(progBox, {
           active: false,
           foundCount: fresh.length,
           doneSummary: fresh.length
-            ? `Importate <strong>${stats.validPhotos || 0} foto</strong> da Google Foto Cloud in <strong>${fresh.length} gruppi immobile</strong> pronti da pubblicare!`
+            ? `Importate <strong>${stats.validPhotos || 0} foto</strong> da ${label} in <strong>${fresh.length} gruppi immobile</strong> pronti da pubblicare!`
             : 'Tutte le foto selezionate erano già state esaminate in passato (puoi sbloccarle dallo Storico sotto).'
         });
-        if (statusEl) statusEl.textContent = `✅ Google Foto Cloud: ${fresh.length} gruppi pronti (${stats.validPhotos || 0} foto importate).`;
+        if (statusEl) statusEl.textContent = `✅ ${label}: ${fresh.length} gruppi pronti (${stats.validPhotos || 0} foto importate).`;
         playScanDoneChime();
-        showToast(`🏁 Google Foto completato: ${fresh.length} gruppi importati!`);
+        showToast(`🏁 ${label} completato: ${fresh.length} gruppi importati!`);
         renderActiveGroupCard();
       } catch (e) {
         updateLensProgressBox(progBox, { active: false, foundCount: 0, doneSummary: `❌ ${escapeHtml(e.message)}` });
       }
     };
-    window.GiancaniNative.openGooglePhotosPickerAsync();
+    nativeFn.call(window.GiancaniNative);
     return;
   }
 
-  // Fallback Browser Desktop -> apre comunque selettore file multiplo
+  // Fallback Browser Desktop -> apre selettore file multiplo
   $('#inpGalleryFallbackFiles')?.click();
 }
 
@@ -1442,6 +1727,26 @@ function popolaSelectGalleryScanner() {
   if (stSel && !stSel.options.length) {
     stSel.innerHTML = STATO_IMMOBILE_LIST.map((s) => `<option value="${escapeHtml(s.val)}">${escapeHtml(s.label)}</option>`).join('');
   }
+  const yrSel = $('#gscanFilterYear');
+  if (yrSel && !yrSel.options.length) {
+    const curY = new Date().getFullYear();
+    const opts = ['<option value="all">Tutti gli anni (Ultimi 10 Anni)</option>'];
+    for (let y = curY; y >= curY - 9; y--) {
+      opts.push(`<option value="${y}">📆 ${y}</option>`);
+    }
+    yrSel.innerHTML = opts.join('');
+    yrSel.onchange = () => {
+      updateCloudYearLinks();
+      if (scannerState.allScannedGroups.length) applyPeriodFilterAndRender();
+    };
+  }
+  const moSel = $('#gscanFilterMonth');
+  if (moSel) {
+    moSel.onchange = () => {
+      if (scannerState.allScannedGroups.length) applyPeriodFilterAndRender();
+    };
+  }
+  updateCloudYearLinks();
 }
 
 export function initGalleryScannerUI() {
@@ -1458,6 +1763,7 @@ export function initGalleryScannerUI() {
   window.__onOpenGalleryScannerTab = () => {
     popolaSelectGalleryScanner();
     aggiornaBottoneUpgradePermessi();
+    renderYearsArchiveMap();
     renderActiveGroupCard();
     if (!scannerState.groups.length && hasNativeBridge() && getGalleryPermissionSafe()) {
       avviaScansioneGalleria({ silentAuto: false, askPermissionIfNeeded: false });
@@ -1467,8 +1773,14 @@ export function initGalleryScannerUI() {
   if ($('#btnGscanScanNow')) {
     $('#btnGscanScanNow').onclick = () => avviaScansioneGalleria({ silentAuto: false, askPermissionIfNeeded: true });
   }
+  if ($('#btnGscanScan10Years')) {
+    $('#btnGscanScan10Years').onclick = () => scansionaDieciAnniAnnoPerAnno();
+  }
   if ($('#btnGscanGooglePhotos')) {
-    $('#btnGscanGooglePhotos').onclick = () => apriGoogleFotoCloudPicker();
+    $('#btnGscanGooglePhotos').onclick = () => apriCloudPhotosPicker('google');
+  }
+  if ($('#btnGscanAmazonPhotos')) {
+    $('#btnGscanAmazonPhotos').onclick = () => apriCloudPhotosPicker('amazon');
   }
   if ($('#btnGscanUpgradePerm')) {
     $('#btnGscanUpgradePerm').onclick = async () => {
@@ -1484,15 +1796,18 @@ export function initGalleryScannerUI() {
     $('#inpGalleryFallbackFiles').onchange = (e) => {
       const files = e.target.files;
       if (!files || !files.length) return;
-      const webGroups = raggruppaFileWebFallback(files, 365, 5);
+      const bounds = getSelectedPeriodBounds();
+      const webGroups = raggruppaFileWebFallback(files, bounds.maxDays, 5, bounds);
+      scannerState.allScannedGroups = [...webGroups, ...scannerState.allScannedGroups];
       scannerState.groups = [...webGroups, ...scannerState.groups];
       scannerState.activeIdx = 0;
+      renderYearsArchiveMap();
       updateLensProgressBox($('#gscanProgressBox'), {
         active: false,
         foundCount: webGroups.length,
         doneSummary: webGroups.length
-          ? `Trovati <strong>${webGroups.length} gruppi immobile</strong> con almeno 5 foto (esclusi Screenshot).`
-          : 'Nessun nuovo gruppo con più di 4 foto trovato nella cartella scelta.'
+          ? `Trovati <strong>${webGroups.length} gruppi immobile</strong> (${escapeHtml(bounds.label)}) con almeno 5 foto.`
+          : `Nessun nuovo gruppo da 5+ foto trovato per ${escapeHtml(bounds.label)}.`
       });
       const st = $('#gscanStatusText');
       if (st) {

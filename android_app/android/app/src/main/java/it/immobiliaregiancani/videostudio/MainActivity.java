@@ -315,6 +315,11 @@ public class MainActivity extends BridgeActivity {
     }
 
     public static JSONArray scanGallerySessionsWithStats(Context ctx, int maxDays, int minPhotosPerGroup, Set<String> seenIds, JSONObject outStats, boolean emitProgress) {
+        long cutoffMs = System.currentTimeMillis() - (Math.max(1, maxDays) * 24L * 60L * 60L * 1000L);
+        return scanGallerySessionsRangeWithStats(ctx, cutoffMs, 0L, minPhotosPerGroup, seenIds, outStats, emitProgress);
+    }
+
+    public static JSONArray scanGallerySessionsRangeWithStats(Context ctx, long startMs, long endMs, int minPhotosPerGroup, Set<String> seenIds, JSONObject outStats, boolean emitProgress) {
         JSONArray outGroups = new JSONArray();
         if (ctx == null || !hasGalleryAccess(ctx)) return outGroups;
         int totalCursor = 0;
@@ -326,7 +331,7 @@ public class MainActivity extends BridgeActivity {
         Set<String> bucketsVisited = new HashSet<>();
         try {
             if (emitProgress) emitNativeScanProgress("init", 4, 0, 0, 0, "Ricerca in Galleria...", 0);
-            long cutoffMs = System.currentTimeMillis() - (Math.max(1, maxDays) * 24L * 60L * 60L * 1000L);
+            long cutoffMs = startMs > 0L ? startMs : (System.currentTimeMillis() - (3650L * 24L * 60L * 60L * 1000L));
             long cutoffSec = cutoffMs / 1000L;
             List<String> projList = new ArrayList<>();
             projList.add(MediaStore.Images.Media._ID);
@@ -394,7 +399,7 @@ public class MainActivity extends BridgeActivity {
                         long dtMod = (cMod >= 0) ? cur.getLong(cMod) * 1000L : 0L;
                         long dtAdd = (cAdd >= 0) ? cur.getLong(cAdd) * 1000L : 0L;
                         long ts = (dtTaken > 1000000000000L) ? dtTaken : (dtMod > 1000000000000L ? dtMod : dtAdd);
-                        if (ts > 0 && ts < cutoffMs) { skippedOld++; continue; }
+                        if (ts > 0 && (ts < cutoffMs || (endMs > 0L && ts > endMs))) { skippedOld++; continue; }
                         if (ts <= 0) ts = System.currentTimeMillis();
 
                         bucketsVisited.add(bucket);
@@ -485,7 +490,7 @@ public class MainActivity extends BridgeActivity {
                 go.put("unseenCount", unseenCount);
                 go.put("photos", photosArr);
                 outGroups.put(go);
-                if (outGroups.length() >= 80) break;
+                if (outGroups.length() >= 120) break;
             }
             if (outStats != null) {
                 outStats.put("totalCursor", totalCursor);
@@ -771,6 +776,70 @@ public class MainActivity extends BridgeActivity {
                     }
                 }
             });
+        }
+
+        @JavascriptInterface
+        public void openAmazonPhotosPickerAsync() {
+            runOnUiThread(() -> {
+                try {
+                    Intent docIntent = new Intent(Intent.ACTION_OPEN_DOCUMENT);
+                    docIntent.setType("image/*");
+                    docIntent.addCategory(Intent.CATEGORY_OPENABLE);
+                    docIntent.putExtra(Intent.EXTRA_ALLOW_MULTIPLE, true);
+                    docIntent.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION | Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION);
+                    startActivityForResult(Intent.createChooser(docIntent, "Scegli foto da Amazon Photos / Cloud"), REQ_PICK_GPHOTOS);
+                } catch (Exception ex) {
+                    try {
+                        Intent fb = new Intent(Intent.ACTION_GET_CONTENT);
+                        fb.setType("image/*");
+                        fb.addCategory(Intent.CATEGORY_OPENABLE);
+                        fb.putExtra(Intent.EXTRA_ALLOW_MULTIPLE, true);
+                        startActivityForResult(Intent.createChooser(fb, "Scegli foto da Amazon Photos / Cloud"), REQ_PICK_GPHOTOS);
+                    } catch (Exception ex2) {
+                        Toast.makeText(MainActivity.this, "Impossibile aprire Amazon Photos: " + ex2.getMessage(), Toast.LENGTH_SHORT).show();
+                    }
+                }
+            });
+        }
+
+        @JavascriptInterface
+        public void scanGalleryRangeAsync(final long startMs, final long endMs, final int minPhotos, final String seenIdsJson) {
+            new Thread(() -> {
+                try {
+                    Set<String> seenSet = new HashSet<>();
+                    if (seenIdsJson != null && !seenIdsJson.trim().isEmpty()) {
+                        JSONArray arr = new JSONArray(seenIdsJson);
+                        for (int i = 0; i < arr.length(); i++) {
+                            seenSet.add(String.valueOf(arr.get(i)));
+                        }
+                    }
+                    syncGallerySeenIds(seenIdsJson);
+                    JSONObject stats = new JSONObject();
+                    JSONArray groups = scanGallerySessionsRangeWithStats(
+                        MainActivity.this,
+                        startMs,
+                        endMs,
+                        minPhotos > 0 ? minPhotos : 5,
+                        seenSet,
+                        stats,
+                        true
+                    );
+                    JSONObject payload = new JSONObject();
+                    payload.put("ok", true);
+                    payload.put("source", "mediastore_range");
+                    payload.put("permissionGranted", hasGalleryAccess(MainActivity.this));
+                    payload.put("groups", groups);
+                    payload.put("stats", stats);
+                    evalJsOnUi("window.__onGalleryScanSessions && window.__onGalleryScanSessions(" + JSONObject.quote(payload.toString()) + ");");
+                } catch (Exception ex) {
+                    try {
+                        JSONObject errObj = new JSONObject();
+                        errObj.put("ok", false);
+                        errObj.put("error", ex.getMessage() != null ? ex.getMessage() : ex.toString());
+                        evalJsOnUi("window.__onGalleryScanSessions && window.__onGalleryScanSessions(" + JSONObject.quote(errObj.toString()) + ");");
+                    } catch (Exception ignored) {}
+                }
+            }).start();
         }
 
         @JavascriptInterface

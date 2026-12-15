@@ -1670,36 +1670,70 @@
         </div>
       </div>
 
-      <!-- SUB 7: BOT SCOVA CASE IN GALLERIA (ULTIMO ANNO, >4 FOTO CONSECUTIVE) -->
+      <!-- SUB 7: BOT SCOVA CASE IN GALLERIA (10 ANNI ANNOxANNO, GOOGLE FOTO & AMAZON PHOTOS) -->
       <div id="insPanelGalleryScanner" style="display:none;">
         <div class="card">
           <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; flex-wrap:wrap;">
             <div>
-              <h2 style="margin:0;">📸 Scova Case in Galleria &amp; Google Foto (1 Anno)</h2>
+              <h2 style="margin:0;">📸 Scova Case (10 Anni • Google Foto &amp; Amazon Photos)</h2>
               <div class="muted" style="margin-top:2px;">
-                Scansione automatica ogni <strong>24 ore</strong> su tutte le cartelle del telefono + Drive (esclusi Screenshot) per sessioni con almeno <strong>5 foto consecutive</strong> — <strong>Immobiliare Giancani</strong>
+                Ricerca fino a <strong>10 anni fa</strong> anno per anno o per singolo <strong>Anno / Mese</strong> su Telefono, Drive, Google Foto e Amazon Photos — <strong>Immobiliare Giancani</strong>
               </div>
             </div>
             <div style="display:flex; gap:6px; flex-wrap:wrap;">
-              <button id="btnGscanScanNow" type="button" class="btn btn-gold btn-sm">🔍 Scansiona Telefono + Drive</button>
-              <button id="btnGscanGooglePhotos" type="button" class="btn btn-cyan btn-sm">☁️ Apri Google Foto Cloud</button>
+              <button id="btnGscanScanNow" type="button" class="btn btn-gold btn-sm">🔍 Scansiona Periodo</button>
+              <button id="btnGscanScan10Years" type="button" class="btn btn-emerald btn-sm">⏮️ 10 Anni (Anno×Anno)</button>
+              <button id="btnGscanGooglePhotos" type="button" class="btn btn-cyan btn-sm">☁️ Google Foto</button>
+              <button id="btnGscanAmazonPhotos" type="button" class="btn btn-sm" style="background:#f59e0b;color:#fff;font-weight:800;">🟠 Amazon Photos</button>
               <button id="btnGscanAiFilter" type="button" class="btn btn-outline btn-sm">🤖 Filtra Solo Case (AI)</button>
             </div>
           </div>
 
-          <div style="margin-top:10px; display:flex; gap:8px; flex-wrap:wrap; align-items:center;">
-            <label class="btn btn-outline btn-sm" style="margin:0; width:auto; cursor:pointer;">
-              📁 Scegli Cartella Locale (Web)
-              <input id="inpGalleryFallbackFiles" type="file" accept="image/*" multiple style="display:none;">
-            </label>
-            <button id="btnGscanUpgradePerm" type="button" class="btn btn-outline btn-sm" style="display:none;">🔓 Consenti Tutte le Foto</button>
-            <span class="muted" style="font-size:11.5px;">Usa "☁️ Apri Google Foto Cloud" per pescare anche le foto vecchie salvate solo su Google Foto.</span>
+          <div style="margin-top:10px; padding:10px; background:#f8fafc; border:1px solid #cbd5e1; border-radius:12px;">
+            <div style="font-weight:800; font-size:12.5px; color:#0f172a; margin-bottom:6px;">
+              📅 Seleziona Anno e Mese per pescare velocemente gli immobili (a ritroso fino a 10 anni)
+            </div>
+            <div class="row-2" style="gap:8px; align-items:end;">
+              <div>
+                <label style="font-size:11.5px;">📆 Anno di ricerca</label>
+                <select id="gscanFilterYear" style="padding:8px; border-radius:8px; border:1px solid #cbd5e1; width:100%; font-weight:700;"></select>
+              </div>
+              <div>
+                <label style="font-size:11.5px;">🗓️ Mese (opzionale)</label>
+                <select id="gscanFilterMonth" style="padding:8px; border-radius:8px; border:1px solid #cbd5e1; width:100%; font-weight:700;">
+                  <option value="all">Tutti i mesi dell'anno</option>
+                  <option value="1">Gennaio</option>
+                  <option value="2">Febbraio</option>
+                  <option value="3">Marzo</option>
+                  <option value="4">Aprile</option>
+                  <option value="5">Maggio</option>
+                  <option value="6">Giugno</option>
+                  <option value="7">Luglio</option>
+                  <option value="8">Agosto</option>
+                  <option value="9">Settembre</option>
+                  <option value="10">Ottobre</option>
+                  <option value="11">Novembre</option>
+                  <option value="12">Dicembre</option>
+                </select>
+              </div>
+            </div>
+            <div style="margin-top:8px; display:flex; gap:8px; flex-wrap:wrap; align-items:center;">
+              <a id="lnkGscanGooglePhotosYear" href="https://photos.google.com/" target="_blank" rel="noopener" class="btn btn-outline btn-sm" style="text-decoration:none;">🔗 Apri Google Foto (Anno) ↗</a>
+              <a id="lnkGscanAmazonPhotosYear" href="https://www.amazon.it/photos/" target="_blank" rel="noopener" class="btn btn-outline btn-sm" style="text-decoration:none;">🔗 Apri Amazon Photos (Anno) ↗</a>
+              <label class="btn btn-outline btn-sm" style="margin:0; width:auto; cursor:pointer;">
+                📁 Scegli Cartella Locale (Web)
+                <input id="inpGalleryFallbackFiles" type="file" accept="image/*" multiple style="display:none;">
+              </label>
+              <button id="btnGscanUpgradePerm" type="button" class="btn btn-outline btn-sm" style="display:none;">🔓 Consenti Tutte le Foto</button>
+            </div>
           </div>
+
+          <div id="gscanYearsArchiveBox" style="margin-top:10px; display:none;"></div>
 
           <div id="gscanProgressBox" style="display:none; margin-top:10px;"></div>
 
           <div id="gscanStatusText" class="info-banner" style="margin-top:10px; font-weight:700;">
-            Premi "🔍 Scansiona Telefono + Drive" oppure "☁️ Apri Google Foto Cloud" per cercare gli immobili degli ultimi 365 giorni.
+            Seleziona Anno/Mese (oppure "⏮️ 10 Anni Anno×Anno"), oppure usa "☁️ Google Foto" / "🟠 Amazon Photos" per pescare subito gli immobili mancanti sullo Sheet.
           </div>
 
           <div id="gscanEmptyState" class="card" style="margin-top:10px; background:#f8fafc; text-align:center; padding:18px;">
@@ -1719,9 +1753,15 @@
               </div>
             </div>
             <div id="gscanGroupMeta" style="margin-top:6px; font-size:12.5px; color:#334155;"></div>
+            <div id="gscanYearLinkStatus" style="margin-top:6px;"></div>
             <div id="gscanAiHint" class="muted" style="margin-top:3px; font-size:11.5px;"></div>
 
             <div id="gscanDupBanner" style="display:none; margin-top:10px;"></div>
+
+            <div style="margin-top:8px; padding:8px 10px; background:#f8fafc; border:1px solid #e2e8f0; border-radius:10px; display:flex; gap:8px; flex-wrap:wrap; align-items:center;">
+              <span style="font-size:12px; font-weight:800; color:#334155;">🔗 Collega a casa già in Sheet (opzionale):</span>
+              <select id="gscanLinkExistingSheet" style="flex:1; min-width:180px; padding:6px 8px; border-radius:8px; border:1px solid #cbd5e1; font-size:12px;"></select>
+            </div>
 
             <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; flex-wrap:wrap; margin-top:10px;">
               <strong id="gscanSelectedCount" style="font-size:12.5px; color:#047857;">Selezionate: 0 / 0 foto</strong>

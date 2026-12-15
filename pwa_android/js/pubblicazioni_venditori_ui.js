@@ -1,6 +1,39 @@
 const VP_MONITOR_URL =
   'https://script.google.com/macros/s/AKfycbwTAyOTWpm3mNGX-DAWbZ7XOtrog52md5-P_jUEHoEhsoXCrJGj_bLClOiDvo5FKUbpWg/exec';
 
+if (typeof window !== 'undefined') {
+  window.vpPostApi = window.vpPostApi || (async (payload) => {
+    const resp = await fetch(VP_MONITOR_URL, {
+      method: 'POST',
+      headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+      body: JSON.stringify(payload || {})
+    });
+    return resp.json();
+  });
+  window.mostraToast = window.mostraToast || ((msg) => {
+    const t = document.getElementById('toast');
+    if (!t) return;
+    t.textContent = String(msg || '');
+    t.classList.add('show');
+    clearTimeout(window.__toastTimerPv);
+    window.__toastTimerPv = setTimeout(() => t.classList.remove('show'), 2800);
+  });
+  window.vpOpenInAppBrowser = window.vpOpenInAppBrowser || ((url, title = 'Anteprima') => {
+    const modal = document.getElementById('modalDocViewer');
+    const frame = document.getElementById('docViewerIframe');
+    const tEl = document.getElementById('docViewerTitle');
+    const ext = document.getElementById('docViewerExtLink');
+    if (modal && frame) {
+      if (tEl) tEl.textContent = title;
+      if (ext) ext.href = url;
+      frame.src = url;
+      modal.classList.remove('hidden');
+    } else if (url) {
+      window.open(url, '_blank');
+    }
+  });
+}
+
 let cachedItems = [];
 let cachedClienti = [];
 let cachedImmobiliSheet = [];
@@ -157,13 +190,19 @@ function renderPubblicazioniVenditori() {
             `<div style="color:#475569; font-size:11px; margin-top:2px;">User: <code>${esc(c.username)}</code> • Pass: <code>${esc(c.password || '—')}</code></div>` +
             `<div style="color:#475569; font-size:11px;">${esc(c.idImmobile)} • ${esc(c.superficie)}${mailInfo}</div>` +
             `<div style="color:#64748b; font-size:11px;">${esc(c.indirizzo)}</div>` +
-            `<button type="button" class="btn btn-outline btn-sm" data-pv-edit-idx="${idx}" style="margin-top:6px; width:100%; font-size:11px; padding:5px 8px;">✏️ Modifica Login / Password / Email</button>` +
+            `<div style="display:flex; gap:6px; margin-top:6px;">` +
+            `<button type="button" class="btn btn-outline btn-sm" data-pv-edit-idx="${idx}" style="flex:1; font-size:11px; padding:5px 6px;">✏️ Login/Pass</button>` +
+            `<button type="button" class="btn btn-gold btn-sm" data-pv-yt-idx="${idx}" style="flex:1; font-size:11px; padding:5px 6px; background:#dc2626; border-color:#dc2626;">🎬 Video YouTube</button>` +
+            `</div>` +
             `</div>`
           );
         })
         .join('');
       clientiWrap.querySelectorAll('[data-pv-edit-idx]').forEach((btn) => {
         btn.onclick = () => apriPannelloModificaCredenziali(Number(btn.dataset.pvEditIdx));
+      });
+      clientiWrap.querySelectorAll('[data-pv-yt-idx]').forEach((btn) => {
+        btn.onclick = () => apriFinestraVideoYouTubeVenditore(Number(btn.dataset.pvYtIdx));
       });
     }
   }
@@ -230,6 +269,41 @@ export async function caricaOpzioniImmobiliPerIncrocio() {
       fillDirSelect(selInvDir);
     }
   } catch (e) {}
+}
+
+async function apriFinestraVideoYouTubeVenditore(idx) {
+  const c = cachedClienti[idx];
+  const card = document.getElementById('vpVideoWindowCard');
+  const body = document.getElementById('vpVideoWindowBody');
+  const sub = document.getElementById('vpVideoWindowSubTitle');
+  if (!c || !card || !body) return;
+  card.style.display = 'block';
+  if (sub) sub.textContent = `@${c.username} • ${c.indirizzo || c.idImmobile}`;
+  body.innerHTML = '<div style="padding:14px;font-size:12.5px;color:#475569;font-weight:700;">⏳ Caricamento video YouTube dal canale e dal foglio custom...</div>';
+  card.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  try {
+    const res = await window.vpPostApi({
+      action: 'venditore_login',
+      username: c.username || '',
+      password: c.password || '',
+      idImmobile: c.idImmobile || ''
+    });
+    if (res && res.ok) {
+      window.vpSession = {
+        username: c.username || '',
+        password: c.password || '',
+        sessionToken: res.sessionToken || '',
+        data: res
+      };
+      if (typeof window.vpRenderYouTubeWindow === 'function') {
+        window.vpRenderYouTubeWindow(res.youtubeVideos || [], res.immobile || {});
+      }
+    } else {
+      body.innerHTML = `<div style="color:#dc2626;padding:10px;font-size:12.5px;">⚠️ ${esc((res && res.error) || 'Impossibile caricare i video dell\'immobile')}</div>`;
+    }
+  } catch (err) {
+    body.innerHTML = `<div style="color:#dc2626;padding:10px;font-size:12.5px;">❌ Errore rete: ${esc(err.message)}</div>`;
+  }
 }
 
 function apriPannelloModificaCredenziali(idx) {

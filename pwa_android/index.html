@@ -2482,6 +2482,21 @@
           <button type="button" class="sub-pill" data-pv-sub="monitor">📊 Pubblicazioni &amp; Modifica Login</button>
         </div>
 
+        <!-- FINESTRA MULTI-VIDEO YOUTUBE IMMOBILE, SELETTORE SPEZZONE & STORIE -->
+        <div id="vpVideoWindowCard" class="card" style="display:none;border:2px solid #dc2626;margin-bottom:14px;">
+          <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:6px;">
+            <div>
+              <h3 style="margin:0;color:#dc2626;font-size:15px;">🎬 Video YouTube dell'Immobile</h3>
+              <div id="vpVideoWindowSubTitle" style="font-size:11.5px;color:#475569;font-weight:700;"></div>
+            </div>
+            <div style="display:flex;gap:6px;">
+              <button type="button" class="btn btn-cyan btn-sm" style="width:auto;" onclick="vpRefreshYouTubeMatch()">🔄 Aggiorna</button>
+              <button type="button" class="btn btn-outline btn-sm" style="width:auto;" onclick="document.getElementById('vpVideoWindowCard').style.display='none'">✖ Chiudi</button>
+            </div>
+          </div>
+          <div id="vpVideoWindowBody"></div>
+        </div>
+
         <!-- SEZIONE INVITO VENDITORE (INCROCIO IMMOBILI SHEET + LINK DOWNLOAD APP) -->
         <div id="pvInvitoSection" style="background:#fffbeb;border:2px solid #f59e0b;border-radius:14px;padding:14px;margin-bottom:14px;">
           <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;">
@@ -3458,5 +3473,6 @@
   <script type="module" src="./js/app.js?v=22"></script>
   <script src="./js/bot_storie_monitor.js?v=1"></script>
   <script src="./js/xml_portali_viewer.js?v=1"></script>
+  <script src="./js/video_immobile_window.js?v=1"></script>
 </body>
 </html>

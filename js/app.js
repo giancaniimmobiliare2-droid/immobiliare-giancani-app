@@ -28,6 +28,11 @@ import {
   initFoglioVisitaWidget, initIncaricoVenditaWidget, initSimulatoreMutuoWidget, initAgendaGiornoWidget
 } from './agenda_fogli_visita.js';
 import { caricaPubblicazioniVenditori, selezionaPvSubTab } from './pubblicazioni_venditori_ui.js';
+import { initCaveauWhatsappUI } from './caveau_whatsapp_ui.js';
+import { initSezioneTecnicoUI } from './sezione_tecnico_ui.js';
+
+let caveauInit = false;
+let tecnicoInit = false;
 
 const STEP_AREA_TITLES = {
   0: '🏠 Home • 6 Aree Rapide',
@@ -37,7 +42,9 @@ const STEP_AREA_TITLES = {
   4: '🎬 Studio Video & Timeline Touch',
   5: '📺 Visite, Agenda & Live TV 24H',
   6: '📡 Annunci Pubblicati (Feed XML)',
-  7: '🔐 Pubblicazioni Clienti Venditori'
+  7: '🔐 Pubblicazioni Clienti Venditori',
+  8: '💬 Caveau Clienti (Chat Privata)',
+  9: '📐 Ufficio Tecnico'
 };
 
 function aggiornaBadgeNatAndroid(count) {
@@ -145,10 +152,20 @@ function goStep(n) {
   }
   if (n === 5) popolaSelectLiveImmobili();
   if (n === 7) caricaPubblicazioniVenditori();
+  if (n === 8 && !caveauInit) { caveauInit = true; initCaveauWhatsappUI(); }
+  if (n === 9 && !tecnicoInit) { tecnicoInit = true; initSezioneTecnicoUI(); }
   window.scrollTo({ top: 0, behavior: 'smooth' });
 }
 
 // Registra i ponti condivisi per i moduli di settore
+window.uiGoStep = (n) => goStep(n);
+const apriTecnicoFallback = (nome) => {
+  goStep(9);
+  setTimeout(() => {
+    if (window.apriTecnicoPerCliente !== apriTecnicoFallback) window.apriTecnicoPerCliente(nome);
+  }, 300);
+};
+window.apriTecnicoPerCliente = window.apriTecnicoPerCliente || apriTecnicoFallback;
 Object.assign(uiHooks, {
   goStep,
   aggiornaGlobalKpiStrip,

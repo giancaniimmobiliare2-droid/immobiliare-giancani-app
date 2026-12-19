@@ -109,6 +109,22 @@
         </div>
       </button>
 
+      <button type="button" class="drawer-item" data-drawer-step="8">
+        <div class="drawer-icon" style="background:#dcfce7; color:#075e54;">💬</div>
+        <div class="drawer-item-text">
+          <strong>Caveau Clienti (Chat Privata)</strong>
+          <span>Invia PDF e foto ai clienti via Tailscale</span>
+        </div>
+      </button>
+
+      <button type="button" class="drawer-item" data-drawer-step="9">
+        <div class="drawer-icon" style="background:#dbeafe; color:#1e3a8a;">📐</div>
+        <div class="drawer-item-text">
+          <strong>Ufficio Tecnico</strong>
+          <span>Estrattore catasto/APE, checklist rogito, calcolatori</span>
+        </div>
+      </button>
+
       <div class="drawer-section-label" style="margin-top:14px;">DOCUMENTI DA COMPILARE</div>
       <button type="button" class="drawer-item" id="btnDrawerIncaricoDoc">
         <div class="drawer-icon" style="background:#ffe4e6; color:#881337;">📄</div>
@@ -122,6 +138,20 @@
         <div class="drawer-item-text">
           <strong>Foglio Visita &amp; Clausole OTP</strong>
           <span>Acquisto/Visita immobile con OCR, CF, Firma &amp; PDF</span>
+        </div>
+      </button>
+      <button type="button" class="drawer-item" data-home-vnd-sub="documenti_clienti">
+        <div class="drawer-icon" style="background:#ccfbf1; color:#0f766e;">📂</div>
+        <div class="drawer-item-text">
+          <strong>Checklist Documenti Clienti</strong>
+          <span>Spunta WhatsApp, Drive, Email, Google Foto, Altro, Carta</span>
+        </div>
+      </button>
+      <button type="button" class="drawer-item" data-home-vnd-sub="analisi_ag">
+        <div class="drawer-icon" style="background:#e0e7ff; color:#1e3a8a;">🏛️</div>
+        <div class="drawer-item-text">
+          <strong>Analisi Tecnico-Legale (AG)</strong>
+          <span>Controllo Urbanistico/Catastale 43 Comuni + Professionista</span>
         </div>
       </button>
 
@@ -237,6 +267,8 @@
         <div style="display:flex; gap:6px; flex-wrap:wrap;">
           <button type="button" class="btn btn-gold btn-sm" data-home-vnd-sub="incarico" style="width:auto; background:#881337; border-color:#881337;">📄 Incarico di Vendita</button>
           <button type="button" class="btn btn-emerald btn-sm" data-home-vnd-sub="fogli_visita" style="width:auto;">📝 Foglio Visita</button>
+          <button type="button" class="btn btn-cyan btn-sm" data-home-vnd-sub="documenti_clienti" style="width:auto;">📂 Checklist Documenti</button>
+          <button type="button" class="btn btn-outline btn-sm" data-home-vnd-sub="analisi_ag" style="width:auto; border-color:#1e3a8a; color:#1e3a8a; font-weight:800;">🏛️ Analisi Legale (AG)</button>
         </div>
       </div>
 
@@ -265,6 +297,17 @@
           <button type="button" class="btn btn-primary btn-sm" data-tile-step="7" style="width:auto; background:#dc2626; border-color:#dc2626;">📊 Apri Monitor</button>
         </div>
       </div>
+
+      <div style="margin-top:10px; background:#ffffff; border:2px solid #075e54; border-radius:16px; padding:12px 14px; display:flex; justify-content:space-between; align-items:center; gap:10px; flex-wrap:wrap;">
+        <div>
+          <strong style="font-size:13.5px; color:#075e54;">🔐 Caveau Clienti &amp; Ufficio Tecnico</strong>
+          <div style="font-size:11.5px; color:#475569; margin-top:2px;">Chat privata stile WhatsApp: invii PDF e foto, si crea la cartella del cliente sullo Xiaomi e OpenClaw la archivia.</div>
+        </div>
+        <div style="display:flex; gap:6px; flex-wrap:wrap;">
+          <button type="button" class="btn btn-sm" data-tile-step="8" style="width:auto; background:#075e54; border-color:#075e54; color:#fff;">💬 Apri Caveau</button>
+          <button type="button" class="btn btn-sm" data-tile-step="9" style="width:auto; background:#1e3a8a; border-color:#1e3a8a; color:#fff;">📐 Ufficio Tecnico</button>
+        </div>
+      </div>
     </section>
 
     <!-- ════════════════════════════════════════════════════════════════════════
@@ -275,6 +318,7 @@
         <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; flex-wrap:wrap; margin-bottom:10px;">
           <h2 style="margin:0;">📢 Annunci Privati &amp; Agenzie</h2>
           <div style="display:flex; gap:6px; flex-wrap:wrap;">
+            <a href="https://giancaniimmobiliare2-droid.github.io/cacciatori-immobili-live/contatto_rapido_privati.html" target="_blank" rel="noopener noreferrer" class="btn btn-emerald btn-sm" style="width:auto; text-decoration:none;">⚡ IA 1-Click</a>
             <button id="btnVndToggleViewMode" type="button" class="btn btn-gold btn-sm" style="width:auto;">📋 Vista Lista &amp; Filtri</button>
             <button id="btnVndAskRubrica" type="button" class="btn btn-outline btn-sm" style="display:none;">📒 Rubrica</button>
             <button id="btnVndSyncCloud" type="button" class="btn btn-cyan btn-sm">☁️ Sync</button>
@@ -289,7 +333,16 @@
           <button type="button" class="annunci-top-pill" data-ann-top="contattati">✅ Contattati <span class="sub-badge" id="badgeVndContattatiSwipe">0</span></button>
           <button type="button" class="annunci-top-pill" data-home-vnd-sub="fogli_visita">📝 Foglio Visita</button>
           <button type="button" class="annunci-top-pill" data-home-vnd-sub="incarico">📄 Incarico</button>
+          <button type="button" class="annunci-top-pill" data-home-vnd-sub="documenti_clienti">📂 Documenti Clienti</button>
+          <button type="button" class="annunci-top-pill" data-home-vnd-sub="analisi_ag">🏛️ Analisi AG</button>
           <button type="button" class="annunci-top-pill" onclick="window.caricaAnnunciPubblicatiXML(false); if(window.renderPortaliMonitorPublic) window.renderPortaliMonitorPublic(); document.querySelectorAll('.step-panel').forEach(e=>{e.classList.remove('active'); if(e.id==='step-annunci-pubblicati'){e.classList.add('active'); e.style.display='block';}});">📡 Miei XML</button>
+        </div>
+
+        <div style="display:flex; gap:8px; flex-wrap:wrap; align-items:center; margin-top:10px;">
+          <select id="selVndCittaSwipe" style="flex:1; min-width:170px; font-weight:700;">
+            <option value="TUTTI">📍 Tutte le Città</option>
+          </select>
+          <button id="btnResetVndCittaSwipe" type="button" class="btn btn-outline btn-sm" style="width:auto; display:none;">✕ Tutte</button>
         </div>
 
         <div id="vndSwipeToolbarAgenzie" style="display:none; gap:8px; flex-wrap:wrap; align-items:center; margin-top:10px;">
@@ -630,6 +683,7 @@
               </div>
               <p class="muted" style="margin:4px 0 8px;font-size:11px;">Il cliente riceve le clausole in anteprima e può confermare codice OTP + firmare direttamente dal proprio smartphone.</p>
               <div class="fv-otp-actions">
+                <button id="btnFvOtpLink" type="button" class="btn btn-gold btn-sm">🔗 Link Firma &amp; OTP</button>
                 <button id="btnFvOtpSms" type="button" class="btn btn-outline btn-sm">📱 SMS SIM</button>
                 <button id="btnFvOtpWa" type="button" class="btn btn-emerald btn-sm">💬 Link WhatsApp</button>
                 <button id="btnFvOtpEmail" type="button" class="btn btn-outline btn-sm">📧 Email</button>
@@ -640,6 +694,7 @@
                 <input id="fvOtpCode" type="text" inputmode="numeric" maxlength="8" placeholder="Codice OTP (es. 482910)" style="flex:1;">
                 <button id="btnFvOtpVerify" type="button" class="btn btn-gold btn-sm" style="width:auto;">✅ Verifica Codice</button>
               </div>
+              <div id="fvOtpLinkBox" style="display:none;margin-top:8px;padding:10px;background:#fff;border:1px solid #93c5fd;border-radius:10px;"></div>
             </div>
 
             <!-- Firma Digitale Touch del Cliente 1 -->
@@ -710,6 +765,16 @@
               </select>
               <button id="btnIncPrefillApply" type="button" class="btn btn-gold btn-sm" style="width:auto;background:#881337;border-color:#881337;">⚡ Importa Dati Immobile</button>
               <div id="incPrefillStatus" class="muted" style="width:100%;font-size:11px;"></div>
+            </div>
+
+            <!-- Upload Universale PDF o JPG per Compilazione Automatica Incarico -->
+            <div style="background:#f8fafc;border:1.5px dashed #881337;border-radius:12px;padding:10px;margin:8px 0;">
+              <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;">
+                <div style="font-size:12px;font-weight:700;color:#881337;">📎 Estrai Dati da PDF o JPG (Carta Identità / Visura / Atto)</div>
+                <button id="btnIncUploadPdfJpg" type="button" class="btn btn-sm" style="width:auto;background:#881337;color:#fff;">📄 Carica PDF / JPG (Multi-file)</button>
+                <input id="inpIncDocPdfJpg" type="file" multiple accept="image/*,application/pdf,.pdf,.jpg,.jpeg,.png" style="display:none;">
+              </div>
+              <div id="incDocExtractStatus" class="muted" style="font-size:11px;margin-top:6px;display:none;"></div>
             </div>
 
             <!-- Stepper 4 Passi -->
@@ -970,16 +1035,20 @@
             <label>🖋️ Modalità Firma Incarico</label>
             <select id="incTipoFirma">
               <option value="digitale">Firma Digitale sullo Schermo (con OTP)</option>
-              <option value="remota">Firma Remota via WhatsApp (Link Proprietario)</option>
+              <option value="remota">Firma Remota via Link Cliente con OTP</option>
               <option value="cartacea">Stampa e Firma su Carta (senza OTP)</option>
             </select>
 
             <div id="incSummaryPreview" class="info-banner" style="margin-top:10px;font-size:12px;line-height:1.5;"></div>
 
-            <div class="fv-nav-row" style="margin-top:12px;">
+            <div class="fv-nav-row" style="margin-top:12px;flex-wrap:wrap;">
               <button type="button" class="btn btn-outline" data-inc-go="3">← Indietro</button>
-              <button id="btnIncSubmitFinal" type="button" class="btn btn-gold" style="flex:2;background:#881337;color:#fff;">📄 Registra Incarico e Genera PDF</button>
+              <button id="btnIncGenOtpLink" type="button" class="btn btn-cyan" style="flex:1.2;">🔗 Genera Link Firma + OTP</button>
+              <button id="btnIncPrivacyVendiLink" type="button" class="btn btn-outline" style="flex:1.2;border-color:#0f766e;color:#0f766e;font-weight:800;">🔐 Link Privacy Vendi App</button>
+              <button id="btnIncSendToClientApp" type="button" class="btn btn-emerald" style="flex:1.2;">📲 Invia ad App Cliente (2x Firma)</button>
+              <button id="btnIncSubmitFinal" type="button" class="btn btn-gold" style="flex:1.5;background:#881337;color:#fff;">📄 Registra Incarico e Genera PDF</button>
             </div>
+            <div id="incPrivacyVendiBox" class="fv-result-box" style="display:none;margin-top:10px;border:1.5px solid #0f766e;background:#f0fdfa;"></div>
 
             <!-- Box Successo Incarico -->
             <div id="incResultBox" class="fv-result-box" style="display:none;margin-top:12px;">
@@ -995,11 +1064,108 @@
             </div>
           </div>
 
+          <!-- PANNELLO DOPPIA FIRMA AGENTE ↔ CLIENTE (APP VENDITORI & AML) -->
+          <div class="card" id="agIncarichiAppCard" style="border:2px solid #881337;">
+            <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:8px;">
+              <div>
+                <h3 style="margin:0;font-size:14.5px;color:#881337;">📋 Incarichi App Clienti (Doppia Firma &amp; AML)</h3>
+                <div id="agIncTopStatus" class="muted" style="font-size:11px;">Collega in tempo reale l'app Vendi Con Giancani Immo</div>
+              </div>
+              <div style="display:flex;gap:6px;flex-wrap:wrap;">
+                <button id="btnAgIncSendCurrent" type="button" class="btn btn-emerald btn-sm" style="width:auto;">🚀 Invia Incarico Compilato al Cliente</button>
+                <button id="btnAgIncRefresh" type="button" class="btn btn-outline btn-sm" style="width:auto;">🔄 Aggiorna</button>
+              </div>
+            </div>
+            <div class="sub-nav-pills" id="agIncTabs" style="margin-bottom:8px;">
+              <button type="button" class="sub-pill active" data-ag-inc-tab="IN_VERIFICA_AGENTE">🧐 Da Verificare <span class="sub-badge" id="agIncCntVer">0</span></button>
+              <button type="button" class="sub-pill" data-ag-inc-tab="ATTESA_O_CONTROFIRMA">✍️ Attesa / Controfirma <span class="sub-badge" id="agIncCntAtt">0</span></button>
+              <button type="button" class="sub-pill" data-ag-inc-tab="COMPLETATO_PDF_FIRMATO">📄 Firmati PDF <span class="sub-badge" id="agIncCntFin">0</span></button>
+            </div>
+            <div id="agIncListContainer" class="fv-saved-list"></div>
+            <div id="agIncDetailBox" style="display:none;"></div>
+          </div>
+
           <!-- Storico Incarichi Salvati sul Dispositivo -->
           <div class="card">
             <h3 style="margin:0 0 8px;font-size:14px;">🗂️ Ultimi Incarichi di Vendita Salvati sul Dispositivo</h3>
             <div id="incSavedList" class="fv-saved-list"></div>
           </div>
+        </div>
+      </div>
+
+      <!-- ════════════════════════════════════════════════════════════════════
+           CHECKLIST DOCUMENTI CLIENTE PER CLIENTE (SHEET DOCUMENTI_CLIENTI)
+           ════════════════════════════════════════════════════════════════════ -->
+      <div id="vndPanelDocClienti" style="display:none;">
+        <div class="card" style="border:2px solid #0f766e;">
+          <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:10px;">
+            <h2 style="margin:0;color:#0f766e;">📂 Checklist Documenti Cliente</h2>
+            <span id="docCliProgress" class="badge" style="background:#ccfbf1;color:#0f766e;font-weight:800;">0 / 6</span>
+          </div>
+          <p class="muted" style="margin:0 0 10px;font-size:12px;">
+            Seleziona il cliente e spunta i documenti ricevuti e dove sono depositati (<strong>WhatsApp, Drive, Email, Google Foto, Altro, Carta</strong>). Il cliente nell'app <em>Vendi Con Giancani Immo</em> vedrà solo il logo del deposito senza poter modificare nulla.
+          </p>
+
+          <div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:8px;">
+            <select id="docCliSelect" style="flex:1;min-width:200px;">
+              <option value="">— Seleziona un Cliente / Immobile —</option>
+            </select>
+            <button id="btnDocCliRefresh" type="button" class="btn btn-outline btn-sm" style="width:auto;">🔄 Aggiorna</button>
+          </div>
+
+          <details style="background:#f8fafc;border:1px solid #e2e8f0;border-radius:10px;padding:8px 10px;margin-bottom:10px;">
+            <summary style="font-size:12px;font-weight:700;color:#334155;cursor:pointer;">➕ Aggiungi / Collega Nuovo Cliente alla Checklist</summary>
+            <div class="grid-2" style="margin-top:8px;">
+              <input id="docCliNewNome" type="text" placeholder="Nome e Cognome Cliente">
+              <input id="docCliNewTel" type="tel" placeholder="Telefono (es. 3201667156)">
+            </div>
+            <div style="display:flex;gap:6px;margin-top:6px;">
+              <input id="docCliNewImmobile" type="text" placeholder="Immobile / Indirizzo" style="flex:1;">
+              <button id="btnDocCliAdd" type="button" class="btn btn-emerald btn-sm" style="width:auto;">➕ Seleziona</button>
+            </div>
+          </details>
+
+          <div id="docCliStatus" class="muted" style="font-size:11.5px;font-weight:700;margin-bottom:8px;"></div>
+          <div style="margin-bottom:8px;">
+            <button type="button" class="btn btn-outline btn-sm" data-home-vnd-sub="analisi_ag" style="width:100%;border-color:#1e3a8a;color:#1e3a8a;font-weight:800;">🏛️ Apri Bot Analisi Tecnico-Legale Agrigento su questi Documenti</button>
+          </div>
+          <div id="docCliDoctorBox" style="margin-bottom:10px;"></div>
+          <div id="docCliChecklistWrap"></div>
+        </div>
+      </div>
+
+      <!-- ════════════════════════════════════════════════════════════════════
+           BOT ANALISI TECNICO-LEGALE & URBANISTICA — PROVINCIA DI AGRIGENTO
+           ════════════════════════════════════════════════════════════════════ -->
+      <div id="vndPanelAnalisiAg" style="display:none;">
+        <div class="card" style="border:2px solid #1e3a8a;">
+          <h2 style="margin:0 0 6px;color:#1e3a8a;">🏛️ Analisi Tecnico-Legale &amp; Urbanistica (AG)</h2>
+          <p class="muted" style="margin:0 0 10px;font-size:12px;">
+            Carica fino a 5 documenti (PDF o JPG: atto, visura, planimetria, CDU, procura, decreto Tribunale). Il bot verifica le norme della <strong>Provincia di Agrigento (43 comuni)</strong> e segnala sempre la necessità di controllo di un <strong>professionista abilitato</strong>.
+          </p>
+          <div class="grid-2">
+            <select id="agAnComune"><option value="Favara">Favara</option></select>
+            <input id="agAnCliente" type="text" placeholder="Nome Cliente / Proprietario">
+          </div>
+          <input id="agAnIndirizzo" type="text" placeholder="Indirizzo / Contrada / Località" style="margin-top:6px;">
+          <div class="grid-3" style="margin-top:6px;display:grid;grid-template-columns:repeat(3,1fr);gap:6px;">
+            <input id="agAnFoglio" type="text" placeholder="Foglio">
+            <input id="agAnParticella" type="text" placeholder="Particella">
+            <input id="agAnSub" type="text" placeholder="Sub">
+          </div>
+          <textarea id="agAnNote" rows="2" placeholder="Note (es. Ante '67, terreno agricolo, procura estera, tutela, piscina/veranda...)" style="margin-top:6px;"></textarea>
+          <div style="margin-top:8px;">
+            <label style="font-size:12px;font-weight:700;display:block;margin-bottom:4px;">📎 Documenti da Analizzare (Multi-file PDF, JPG, PNG — fino a 12 file anche da cartelle diverse):</label>
+            <div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center;">
+              <button id="btnAgAnAddFiles" type="button" class="btn btn-outline btn-sm" style="flex:1;border-color:#1e3a8a;color:#1e3a8a;font-weight:800;">➕ Seleziona / Aggiungi File (Multi-file)</button>
+              <button id="btnAgAnClearFiles" type="button" class="btn btn-outline btn-sm" style="width:auto;display:none;">🗑️ Svuota</button>
+            </div>
+            <input id="inpAgAnFiles" type="file" multiple accept="image/*,application/pdf,.pdf,.jpg,.jpeg,.png" style="display:none;">
+            <div id="agAnFilesQueue" style="margin-top:6px;display:flex;flex-direction:column;gap:4px;"></div>
+          </div>
+          <button id="btnAgAnRun" type="button" class="btn btn-gold" style="margin-top:10px;width:100%;background:#1e3a8a;color:#fff;border-color:#1e3a8a;">🔍 Avvia Analisi Tecnico-Legale (Bot AG)</button>
+          <div id="agAnStatus" class="muted" style="font-size:11.5px;font-weight:700;margin-top:8px;"></div>
+          <div id="agAnResultBox" style="display:none;margin-top:10px;"></div>
         </div>
       </div>
       </div><!-- fine #vndClassicModeWrap -->
@@ -2655,6 +2821,16 @@
         </div>
       </div>
     </section>
+
+    <!-- STEP 8: CAVEAU CLIENTI STILE WHATSAPP (XIAOMI VIA TAILSCALE) -->
+    <section class="step-panel" data-step="8" id="step-caveau-clienti">
+      <div id="caveauWhatsappRoot"></div>
+    </section>
+
+    <!-- STEP 9: UFFICIO TECNICO -->
+    <section class="step-panel" data-step="9" id="step-ufficio-tecnico">
+      <div id="sezioneTecnicoRoot"></div>
+    </section>
   </main>
 
   <script>
@@ -3455,6 +3631,59 @@
     </div>
   </div>
 
+  <!-- MODALE ANTEPRIMA & MODIFICA VISTA CLIENTE (VENDITORI / ACQUIRENTI) -->
+  <div id="modalClientPreviewEdit" class="doc-viewer-modal hidden">
+    <div class="doc-viewer-sheet" style="max-width:680px;height:auto;max-height:90vh;padding:14px;overflow-y:auto;">
+      <div class="doc-viewer-header" style="margin-bottom:10px;">
+        <strong id="cliPrevTitle" style="font-size:14px;color:#0f172a;">👁️ Vista Cliente &amp; Modifica</strong>
+        <button id="btnCliPrevClose" type="button" class="btn btn-gold btn-sm" style="width:auto;">✕ Chiudi</button>
+      </div>
+      <div id="cliPrevBody" style="display:flex;flex-direction:column;gap:12px;"></div>
+    </div>
+  </div>
+
+  <!-- MODALE COMPOSER SMART INCARICO (SECONDA FINESTRA DA DOCUMENTI) -->
+  <div id="incAiComposerModal" class="doc-viewer-modal hidden" style="z-index:9999;">
+    <div class="doc-viewer-sheet" style="max-width:560px;max-height:92vh;overflow-y:auto;padding:14px;">
+      <div class="doc-viewer-header" style="margin-bottom:8px;">
+        <strong style="font-size:14px;color:#881337;">✨ Compositore Smart Incarico (Casa / Terreno / Prezzo)</strong>
+        <button id="btnCloseIncComposer" type="button" class="btn btn-outline btn-sm">✕ Chiudi</button>
+      </div>
+      <div id="incCompStatus" style="font-size:12px;font-weight:700;color:#1d4ed8;background:#eff6ff;padding:8px 10px;border-radius:10px;margin-bottom:10px;">
+        ⏳ Analisi documenti in corso... Nel frattempo puoi vedere/integrare i dati catastali e la descrizione!
+      </div>
+      <div id="incCompSummary" style="background:#f8fafc;border:1px solid #cbd5e1;border-radius:10px;padding:9px;font-size:12px;margin-bottom:10px;"></div>
+
+      <div style="margin-bottom:10px;">
+        <strong style="font-size:12px;color:#0f172a;display:block;margin-bottom:5px;">📝 Scegli una Descrizione dai Dati Catastali e integra con i pulsanti:</strong>
+        <div id="incCompDescChoices" style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:6px;"></div>
+        <div id="incCompQuickChips" style="display:flex;gap:5px;flex-wrap:wrap;margin-bottom:6px;">
+          <button type="button" class="btn btn-outline btn-sm" data-inc-chip="con box auto di pertinenza">➕ Box Auto</button>
+          <button type="button" class="btn btn-outline btn-sm" data-inc-chip="con ampio terrazzo panoramico">➕ Terrazzo</button>
+          <button type="button" class="btn btn-outline btn-sm" data-inc-chip="con giardino privato">➕ Giardino</button>
+          <button type="button" class="btn btn-outline btn-sm" data-inc-chip="completamente ristrutturato">➕ Ristrutturato</button>
+          <button type="button" class="btn btn-outline btn-sm" data-inc-chip="da ristrutturare">➕ Da Ristrutturare</button>
+          <button type="button" class="btn btn-outline btn-sm" data-inc-chip="con ascensore">➕ Ascensore</button>
+          <button type="button" class="btn btn-outline btn-sm" data-inc-chip="doppia esposizione luminosa">➕ Doppia Esp.</button>
+        </div>
+        <textarea id="incCompDescText" rows="4" style="width:100%;font-size:12.5px;" placeholder="Qui apparirà la descrizione proposta modificabile..."></textarea>
+      </div>
+
+      <div style="background:#ecfdf5;border:1.5px solid #10b981;border-radius:12px;padding:10px;margin-bottom:10px;">
+        <strong style="font-size:12.5px;color:#065f46;display:block;margin-bottom:4px;">💶 Proposta Prezzo di Mercato (€/metro quadro)</strong>
+        <div id="incCompMarketInfo" style="font-size:11.5px;color:#047857;margin-bottom:6px;">Calcolo automatico in base a città e metri quadri...</div>
+        <div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:6px;">
+          <button type="button" id="btnIncPriceMin" class="btn btn-outline btn-sm" style="flex:1;">Prudente (-10%)</button>
+          <button type="button" id="btnIncPriceMed" class="btn btn-emerald btn-sm" style="flex:1;">Prezzo Mercato</button>
+          <button type="button" id="btnIncPriceMax" class="btn btn-outline btn-sm" style="flex:1;">Massimo (+10%)</button>
+        </div>
+        <input id="incCompPriceInput" type="number" placeholder="Prezzo da scrivere nell'Incarico (€)" style="width:100%;font-weight:800;">
+      </div>
+
+      <button id="btnIncCompApplyAll" type="button" class="btn btn-gold" style="width:100%;background:#881337;color:#fff;border-color:#881337;">✅ Applica Tutto all'Incarico (Casa/Terreno, Proprietari, Prezzo &amp; Testo)</button>
+    </div>
+  </div>
+
   <!-- MODALE VISUALIZZATORE DOCUMENTI HTML DI SETTORE (OFFLINE IN APP) -->
   <div id="modalDocViewer" class="doc-viewer-modal hidden">
     <div class="doc-viewer-sheet">
@@ -3470,9 +3699,11 @@
   </div>
 
   <div id="toast" class="toast"></div>
-  <script type="module" src="./js/app.js?v=22"></script>
+  <script type="module" src="./js/app.js?v=23"></script>
   <script src="./js/bot_storie_monitor.js?v=1"></script>
   <script src="./js/xml_portali_viewer.js?v=1"></script>
   <script src="./js/video_immobile_window.js?v=1"></script>
+  <script src="./js/documenti_clienti.js?v=1"></script>
+  <script src="./js/analisi_agrigento.js?v=1"></script>
 </body>
 </html>

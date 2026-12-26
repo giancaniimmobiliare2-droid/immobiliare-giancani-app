@@ -180,6 +180,11 @@ function renderCardVenditoreHtml(it, mode, mem) {
           ` : ''}
           <span class="crm-price-tag">${escapeHtml(it.prezzo || 'Su richiesta')}</span>
         </div>
+        <div style="padding:8px 12px 0; display:flex; gap:6px;">
+          ${statoMem
+            ? `<button type="button" class="btn btn-outline btn-sm" style="width:100%;" data-act="unvisto">↩️ Ripristina (togli blocco 15 giorni)</button>`
+            : `<button type="button" class="btn btn-gold btn-sm" style="width:100%;" data-act="visto">⏰ Ricorda tra 15 giorni</button>`}
+        </div>
         <div class="crm-body">
           <div style="display:flex; justify-content:space-between; font-size:11px; color:var(--cyan); font-weight:700;">
             <span>📍 ${escapeHtml(it.comune)}</span>
@@ -212,7 +217,6 @@ function renderCardVenditoreHtml(it, mode, mem) {
           ${isSospetto ? `<button type="button" class="btn btn-emerald btn-sm" data-act="promuovi">✅ È Vero Privato</button>` : ''}
           ${!isAgenzia ? `<button type="button" class="btn btn-danger btn-sm" data-act="agenzia">🏢 Agenzia</button>` : ''}
           <button type="button" class="btn btn-gold btn-sm" data-act="later">🤔 Fine Coda</button>
-          ${statoMem ? `<button type="button" class="btn btn-outline btn-sm" data-act="unvisto">↩️ Ripristina</button>` : `<button type="button" class="btn btn-outline btn-sm" data-act="visto">👁️ Visto (15gg)</button>`}
           <button type="button" class="btn btn-outline btn-sm" data-act="link15">🌐 Link (15gg)</button>
         </div>
         <div class="bridge-row">
@@ -281,11 +285,44 @@ function bindCardVenditoreEvents(containerEl, list) {
   });
 }
 
+function deduplicaAnnunciAntiSpam(list, mem) {
+  const seenTel = new Set();
+  const seenUrl = new Set();
+  const seenSig = new Set();
+  const out = [];
+  for (const it of (list || [])) {
+    const telRaw = (it.telefono && normalizzaTelefonoChiave(it.telefono).length >= 8)
+      ? it.telefono
+      : estraiTelefonoDaTesto(`${it.descrizione || ''} ${it.titolo || ''}`);
+    const telKey = normalizzaTelefonoChiave(telRaw || '').slice(-9);
+    const urlKey = String(it.url || '').split('?')[0].trim().toLowerCase();
+    const sigKey = `${String(it.comune || '').trim().toLowerCase()}|${String(it.prezzo || '').replace(/\D/g, '')}|${String(it.titolo || '').trim().toLowerCase().slice(0, 38)}`;
+
+    // Anti-spam: se questo numero di telefono è già stato contattato in MEMORIA_30GG, salta!
+    if (telKey.length >= 8 && mem && typeof mem === 'object') {
+      const memHit = Object.keys(mem).some((k) => k.includes(telKey) || String(mem[k]?.telefono || '').replace(/\D/g, '').endsWith(telKey));
+      if (memHit) continue;
+    }
+    if (telKey.length >= 8 && seenTel.has(telKey)) continue;
+    if (urlKey && seenUrl.has(urlKey)) continue;
+    if (sigKey.length > 6 && seenSig.has(sigKey)) continue;
+
+    if (telKey.length >= 8) seenTel.add(telKey);
+    if (urlKey) seenUrl.add(urlKey);
+    if (sigKey.length > 6) seenSig.add(sigKey);
+    out.push(it);
+  }
+  return out;
+}
+
 function renderVenditoriAll() {
   const mem = caricaMemoria30Giorni(state.cacciatoriMemCloud);
   const visti = caricaVisti();
 
-  const privatiAll = filtraListaVenditori(state.cacciatoriList.filter((x) => x.cat === 'privato' && !visti.includes(x.id)));
+  const privatiAll = deduplicaAnnunciAntiSpam(
+    filtraListaVenditori(state.cacciatoriList.filter((x) => x.cat === 'privato' && !visti.includes(x.id) && (!state.vndSoloRibassi || x.ha_ribasso || x.ribasso_importo < 0))),
+    mem
+  );
   privatiAll.sort((a, b) => {
     const aW = (a.telefono && a.telefono.trim().length >= 8) ? 1 : 0;
     const bW = (b.telefono && b.telefono.trim().length >= 8) ? 1 : 0;
@@ -303,14 +340,76 @@ function renderVenditoriAll() {
   const defMap = caricaRimandiFineCodaMap();
   const prontiConRecapito = ordinaConRimandatiInFondo(privatiAll.filter((x) => hasRecapitoFn(x) && !getStatoMemoriaItem(x, mem)), defMap);
   const senzaRecapitiList = ordinaConRimandatiInFondo(
-    filtraListaVenditori(
-      state.cacciatoriList.filter((x) => (x.cat === 'privato' || x.cat === 'sospetto_agenzia') && !visti.includes(x.id) && !getStatoMemoriaItem(x, mem) && !hasRecapitoFn(x))
+    deduplicaAnnunciAntiSpam(
+      filtraListaVenditori(
+        state.cacciatoriList.filter((x) => (x.cat === 'privato' || x.cat === 'sospetto_agenzia') && !visti.includes(x.id) && !getStatoMemoriaItem(x, mem) && !hasRecapitoFn(x))
+      ),
+      mem
     ),
     defMap
   );
   const inMemoriaList = privatiAll.filter((x) => Boolean(getStatoMemoriaItem(x, mem)));
   const privVisibili = ordinaConRimandatiInFondo(privatiAll.filter((x) => hasRecapitoFn(x) && !getStatoMemoriaItem(x, mem)), defMap);
   const sospettiVisibili = ordinaConRimandatiInFondo(filtraListaVenditori(state.cacciatoriList.filter((x) => x.cat === 'sospetto_agenzia' && hasRecapitoFn(x) && !visti.includes(x.id) && !getStatoMemoriaItem(x, mem))), defMap);
+
+  const selCittaSwipe = $('#selVndCittaSwipe');
+  const btnResetCitta = $('#btnResetVndCittaSwipe');
+  const btnRibGlobal = $('#btnToggleRibassiGlobalSwipe');
+  if (btnRibGlobal) {
+    btnRibGlobal.classList.toggle('btn-gold', Boolean(state.vndSoloRibassi));
+    btnRibGlobal.textContent = state.vndSoloRibassi ? '📉 Solo Ribassi (ON)' : '📉 Solo Ribassi';
+    if (!btnRibGlobal.dataset.wired) {
+      btnRibGlobal.dataset.wired = '1';
+      btnRibGlobal.onclick = () => {
+        state.vndSoloRibassi = !state.vndSoloRibassi;
+        state.vndSwipeIdx = 0;
+        renderVenditoriAll();
+      };
+    }
+  }
+  if (selCittaSwipe) {
+    const counts = {};
+    state.cacciatoriList.forEach((x) => {
+      const c = String(x.comune || '').trim();
+      if (!c) return;
+      const norm = c.charAt(0).toUpperCase() + c.slice(1).toLowerCase();
+      counts[norm] = (counts[norm] || 0) + 1;
+    });
+    const sortedCities = Object.keys(counts).sort((a, b) => a.localeCompare(b));
+    const sig = sortedCities.map((c) => c + ':' + counts[c]).join('|');
+    if (selCittaSwipe.dataset.sig !== sig) {
+      selCittaSwipe.dataset.sig = sig;
+      selCittaSwipe.innerHTML = `<option value="TUTTI">📍 Tutte le Città (${state.cacciatoriList.length})</option>` +
+        sortedCities.map((c) => `<option value="${escapeHtml(c)}">📍 ${escapeHtml(c)} (${counts[c]})</option>`).join('');
+    }
+    if (!selCittaSwipe.dataset.wired) {
+      selCittaSwipe.dataset.wired = '1';
+      selCittaSwipe.onchange = () => {
+        state.vndComune = selCittaSwipe.value || 'TUTTI';
+        state.vndSwipeIdx = 0;
+        if ($('#selVndComune')) $('#selVndComune').value = state.vndComune;
+        renderVenditoriAll();
+      };
+      if (btnResetCitta) {
+        btnResetCitta.onclick = () => {
+          state.vndComune = 'TUTTI';
+          state.vndSwipeIdx = 0;
+          selCittaSwipe.value = 'TUTTI';
+          if ($('#selVndComune')) $('#selVndComune').value = 'TUTTI';
+          renderVenditoriAll();
+        };
+      }
+    }
+    const curVal = state.vndComune || 'TUTTI';
+    const hasOpt = Array.from(selCittaSwipe.options).some((o) => o.value.toLowerCase() === curVal.toLowerCase());
+    if (hasOpt) {
+      const exact = Array.from(selCittaSwipe.options).find((o) => o.value.toLowerCase() === curVal.toLowerCase());
+      if (exact) selCittaSwipe.value = exact.value;
+    } else {
+      selCittaSwipe.value = 'TUTTI';
+    }
+    if (btnResetCitta) btnResetCitta.style.display = (state.vndComune && state.vndComune !== 'TUTTI') ? 'inline-flex' : 'none';
+  }
 
   let agenzieVisibili = filtraListaVenditori(state.cacciatoriList.filter((x) => x.cat === 'agenzia'));
   const selAg = $('#selVndAgenziaNome');
@@ -418,6 +517,18 @@ function renderVenditoriAll() {
   $('#vndPanelPortali').style.display = state.vndSub === 'portali' ? 'block' : 'none';
   if ($('#vndPanelFogliVisita')) $('#vndPanelFogliVisita').style.display = state.vndSub === 'fogli_visita' ? 'block' : 'none';
   if ($('#vndPanelIncarico')) $('#vndPanelIncarico').style.display = state.vndSub === 'incarico' ? 'block' : 'none';
+  if ($('#vndPanelDocClienti')) $('#vndPanelDocClienti').style.display = state.vndSub === 'documenti_clienti' ? 'block' : 'none';
+  if ($('#vndPanelAnalisiAg')) $('#vndPanelAnalisiAg').style.display = state.vndSub === 'analisi_ag' ? 'block' : 'none';
+  if ($('#vndPanelSuitePro')) $('#vndPanelSuitePro').style.display = state.vndSub === 'suite_pro' ? 'block' : 'none';
+  if (state.vndSub === 'documenti_clienti' && typeof window.initDocClientiChecklist === 'function') {
+    window.initDocClientiChecklist();
+  }
+  if (state.vndSub === 'analisi_ag' && typeof window.initAnalisiAgrigento === 'function') {
+    window.initAnalisiAgrigento();
+  }
+  if (state.vndSub === 'suite_pro' && typeof window.initSuiteProGiancani === 'function') {
+    window.initSuiteProGiancani();
+  }
   $('#vndAgenzieToolbar').style.display = state.vndSub === 'agenzie' ? 'block' : 'none';
 
   if (state.vndSub === 'coda') {
@@ -611,6 +722,60 @@ function renderSwipeDeckVenditori(privList, agenzieList, senzaList, mem, contatt
   if ($('#vndSwipeToolbarAgenzie')) {
     $('#vndSwipeToolbarAgenzie').style.display = (isSwipeView && swipeSection === 'agenzie') ? 'flex' : 'none';
   }
+  const subAgBox = $('#vndAgenzieSubmenuBox');
+  if (subAgBox) {
+    if (swipeSection === 'agenzie') {
+      subAgBox.style.display = 'block';
+      const allAgRaw = filtraListaVenditori(state.cacciatoriList.filter((x) => x.cat === 'agenzia'));
+      const agStats = {};
+      allAgRaw.forEach((it) => {
+        const name = String(it.nome_agenzia || 'Agenzia N/D').trim();
+        if (!agStats[name]) agStats[name] = { name, count: 0, zone: {}, tipi: {} };
+        agStats[name].count += 1;
+        const z = String(it.comune || '').trim();
+        if (z) agStats[name].zone[z] = (agStats[name].zone[z] || 0) + 1;
+        const t = String(it.tipologia || '').trim();
+        if (t) agStats[name].tipi[t] = (agStats[name].tipi[t] || 0) + 1;
+      });
+      const selVal = $('#selVndAgenziaNome')?.value || 'TUTTE';
+      const sortedAg = Object.values(agStats).sort((a, b) => b.count - a.count);
+      const topList = (obj) => Object.entries(obj).sort((a, b) => b[1] - a[1]).slice(0, 4).map(([k, v]) => `${k} (${v})`).join(', ');
+      subAgBox.innerHTML = `<div style="background:#f8fafc;border:1.5px solid #cbd5e1;border-radius:12px;padding:8px;">`
+        + `<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px;gap:6px;">`
+        + `<strong style="font-size:12px;color:#0f172a;">🏢 Sotto-menu Agenzie (${sortedAg.length}) — Zone, N° Immobili &amp; Tipologie</strong>`
+        + (selVal !== 'TUTTE' ? `<button type="button" id="btnResetAgSubmenu" class="btn btn-outline btn-sm" style="width:auto;padding:2px 8px;font-size:11px;">✕ Tutte</button>` : '')
+        + `</div>`
+        + `<div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(160px,1fr));gap:6px;max-height:210px;overflow-y:auto;">`
+        + sortedAg.map((ag) => {
+          const active = selVal === ag.name;
+          return `<button type="button" data-ag-pick="${escapeHtml(ag.name)}" style="text-align:left;background:${active ? '#e0e7ff' : '#fff'};border:1.5px solid ${active ? '#1e3a8a' : '#e2e8f0'};border-radius:10px;padding:7px 8px;cursor:pointer;">`
+            + `<div style="display:flex;justify-content:space-between;align-items:center;gap:4px;"><strong style="font-size:11.5px;color:#0f172a;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${escapeHtml(ag.name)}</strong><span style="background:#1e3a8a;color:#fff;font-size:10px;font-weight:800;padding:1px 6px;border-radius:999px;">${ag.count}</span></div>`
+            + `<div style="font-size:10px;color:#334155;margin-top:2px;">📍 ${escapeHtml(topList(ag.zone) || 'Zone varie')}</div>`
+            + `<div style="font-size:10px;color:#64748b;margin-top:1px;">🏠 ${escapeHtml(topList(ag.tipi) || 'Varie tipologie')}</div>`
+            + `</button>`;
+        }).join('')
+        + `</div></div>`;
+      subAgBox.querySelectorAll('[data-ag-pick]').forEach((b) => {
+        b.onclick = () => {
+          const pick = b.dataset.agPick;
+          if ($('#selVndAgenziaNome')) $('#selVndAgenziaNome').value = pick;
+          if ($('#selVndAgenziaNomeSwipe')) $('#selVndAgenziaNomeSwipe').value = pick;
+          state.vndSwipeIdx = 0;
+          renderVenditoriAll();
+        };
+      });
+      if ($('#btnResetAgSubmenu')) {
+        $('#btnResetAgSubmenu').onclick = () => {
+          if ($('#selVndAgenziaNome')) $('#selVndAgenziaNome').value = 'TUTTE';
+          if ($('#selVndAgenziaNomeSwipe')) $('#selVndAgenziaNomeSwipe').value = 'TUTTE';
+          state.vndSwipeIdx = 0;
+          renderVenditoriAll();
+        };
+      }
+    } else {
+      subAgBox.style.display = 'none';
+    }
+  }
   if ($('#vndSwipeModeWrap')) $('#vndSwipeModeWrap').style.display = (isContattatiView || (isSwipeView && swipeSection !== 'xml')) ? 'block' : 'none';
   if ($('#vndClassicModeWrap')) $('#vndClassicModeWrap').style.display = (!isContattatiView && !isSwipeView && swipeSection !== 'xml') ? 'block' : 'none';
   if ($('#vndInlineXmlWrap')) $('#vndInlineXmlWrap').style.display = (swipeSection === 'xml') ? 'block' : 'none';
@@ -681,12 +846,19 @@ function renderSwipeDeckVenditori(privList, agenzieList, senzaList, mem, contatt
 
       <article class="swipe-deck-card${swipeLowCardCls}" id="swipeActiveCard">
         <div class="swipe-deck-hero">
-          <img src="${escapeHtml(cur.foto_url || './assets/icon-192.png')}" alt="${escapeHtml(titleMain)}" onerror="this.src='./assets/icon-192.png'">
+          <button type="button" id="btnSwipePhotoPrev" class="swipe-photo-nav-btn prev" title="Foto / Annuncio precedente">◀</button>
+          <img id="swipeHeroImg" src="${escapeHtml(cur.foto_url || './assets/icon-192.png')}" alt="${escapeHtml(titleMain)}" onerror="this.src='./assets/icon-192.png'">
+          <button type="button" id="btnSwipePhotoNext" class="swipe-photo-nav-btn next" title="Foto / Annuncio successivo">▶</button>
           <span class="crm-badge-top ${isAgenzie ? 'agenzia' : ''}">${isAgenzie ? escapeHtml(cur.nome_agenzia || 'Agenzia') : escapeHtml(nomeRubrica || cur.nome_privato || 'Privato')}</span>
-          <div style="position:absolute; top:8px; right:8px; background:rgba(255,255,255,0.94); border:1px solid #cbd5e1; border-radius:999px; padding:3px 9px; font-size:11px; font-weight:800; color:#0369a1;">
+          <div id="swipePhotoCounter" style="position:absolute; top:8px; right:8px; background:rgba(255,255,255,0.94); border:1px solid #cbd5e1; border-radius:999px; padding:3px 9px; font-size:11px; font-weight:800; color:#0369a1;">
             ${state.vndSwipeIdx + 1}/${list.length} • ${escapeHtml(sitoFonte)}
           </div>
           ${(cur.ha_ribasso || cur.ribasso_importo < 0) ? `<span class="crm-price-tag" style="background:#dc2626;">📉 Ribasso ${cur.ribasso_importo} €</span>` : ''}
+        </div>
+        <div style="padding:8px 12px 0; display:flex; gap:6px; align-items:center;">
+          <button type="button" id="btnSwipeAdPrev" class="btn btn-outline btn-sm" style="width:auto; font-weight:800;">⬅️ Indietro</button>
+          <button type="button" id="btnSwipeSkip" class="btn btn-gold btn-sm" style="flex:1; font-weight:800;">📅 Rimanda altro giorno (15gg)</button>
+          <button type="button" id="btnSwipeAdNext" class="btn btn-outline btn-sm" style="width:auto; font-weight:800;">Avanti ➡️</button>
         </div>
         <div class="swipe-deck-body">
           <div class="swipe-deck-title">${escapeHtml(titleMain)}</div>
@@ -717,7 +889,6 @@ function renderSwipeDeckVenditori(privList, agenzieList, senzaList, mem, contatt
       <div class="swipe-deck-actions">
         <button type="button" id="btnSwipePrimary" class="swipe-btn-big swipe-btn-wa">${primaryLabel}</button>
         <button type="button" id="btnSwipeLater" class="swipe-btn-big" style="background:linear-gradient(135deg,#f59e0b,#d97706); color:#fff;">🤔 Forse (A Fine Coda)</button>
-        <button type="button" id="btnSwipeSkip" class="swipe-btn-big swipe-btn-skip">⏭️ Salta / Già Visto (15gg)</button>
         <button type="button" id="btnSwipeMatch" class="swipe-btn-big swipe-btn-match">🤝 Incrocia Acquirenti</button>
       </div>
 
@@ -731,18 +902,51 @@ function renderSwipeDeckVenditori(privList, agenzieList, senzaList, mem, contatt
     </div>
   `;
 
-  // Touch swipe sinistra -> Salta/Già Visto, destra -> scheda precedente
+  // Navigazione Foto (se multi-foto) e Annunci Avanti / Indietro
+  const curPhotos = Array.from(new Set(
+    [cur.foto_url].concat(Array.isArray(cur.foto_list) ? cur.foto_list : [], Array.isArray(cur.immagini) ? cur.immagini : []).filter(Boolean)
+  ));
+  let curPhotoIdx = 0;
+  const goPrevAd = () => {
+    state.vndSwipeIdx = state.vndSwipeIdx > 0 ? (state.vndSwipeIdx - 1) : (list.length - 1);
+    renderVenditoriAll();
+  };
+  const goNextAd = () => {
+    state.vndSwipeIdx = (state.vndSwipeIdx + 1) % list.length;
+    renderVenditoriAll();
+  };
+  const updateHeroPhoto = () => {
+    const imgEl = $('#swipeHeroImg');
+    const cntEl = $('#swipePhotoCounter');
+    if (imgEl && curPhotos[curPhotoIdx]) imgEl.src = curPhotos[curPhotoIdx];
+    if (cntEl) cntEl.textContent = `${state.vndSwipeIdx + 1}/${list.length}${curPhotos.length > 1 ? ` • 📷 ${curPhotoIdx + 1}/${curPhotos.length}` : ''} • ${sitoFonte}`;
+  };
+  if ($('#btnSwipePhotoPrev')) {
+    $('#btnSwipePhotoPrev').onclick = (e) => {
+      e.stopPropagation();
+      if (curPhotos.length > 1 && curPhotoIdx > 0) { curPhotoIdx -= 1; updateHeroPhoto(); }
+      else goPrevAd();
+    };
+  }
+  if ($('#btnSwipePhotoNext')) {
+    $('#btnSwipePhotoNext').onclick = (e) => {
+      e.stopPropagation();
+      if (curPhotos.length > 1 && curPhotoIdx < curPhotos.length - 1) { curPhotoIdx += 1; updateHeroPhoto(); }
+      else goNextAd();
+    };
+  }
+  if ($('#btnSwipeAdPrev')) $('#btnSwipeAdPrev').onclick = goPrevAd;
+  if ($('#btnSwipeAdNext')) $('#btnSwipeAdNext').onclick = goNextAd;
+
+  // Touch swipe sinistra -> Annuncio successivo, destra -> scheda precedente
   const cardEl = $('#swipeActiveCard');
   if (cardEl) {
     let startX = 0;
     cardEl.ontouchstart = (e) => { startX = e.touches[0].clientX; };
     cardEl.ontouchend = (e) => {
       const dx = (e.changedTouches[0]?.clientX || startX) - startX;
-      if (dx < -65) $('#btnSwipeSkip')?.click();
-      else if (dx > 65 && state.vndSwipeIdx > 0) {
-        state.vndSwipeIdx -= 1;
-        renderVenditoriAll();
-      }
+      if (dx < -65) goNextAd();
+      else if (dx > 65) goPrevAd();
     };
   }
 

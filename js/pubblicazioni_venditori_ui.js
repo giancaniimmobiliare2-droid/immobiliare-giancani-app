@@ -1,5 +1,7 @@
 const VP_MONITOR_URL =
   'https://script.google.com/macros/s/AKfycbwTAyOTWpm3mNGX-DAWbZ7XOtrog52md5-P_jUEHoEhsoXCrJGj_bLClOiDvo5FKUbpWg/exec';
+const VP_LIVE_EDIT_URL =
+  'https://script.google.com/macros/s/AKfycbwEeH82YCSoOc-KRZx6pSQa_k3Kb5i252_Ajljlo20IOBinGiqA1E0ZE_2gKljHpLu3/exec';
 
 if (typeof window !== 'undefined') {
   window.vpPostApi = window.vpPostApi || (async (payload) => {
@@ -185,19 +187,29 @@ function renderPubblicazioniVenditori() {
               : '<span style="color:#dc2626; font-weight:800;">⏳ Pausa 4h</span>');
           const mailInfo = c.email ? ` • 📧 ${esc(c.email)}` : '';
           return (
-            `<div style="background:#f8fafc; border:1px solid #e2e8f0; border-radius:10px; padding:9px 11px; font-size:12px;">` +
-            `<div style="display:flex; justify-content:space-between; gap:6px;"><strong>${esc(c.nomeCliente || c.username)}</strong>${badge}</div>` +
+            `<div class="pv-client-card" data-pv-card-idx="${idx}" style="background:#f8fafc; border:1px solid #cbd5e1; border-radius:10px; padding:9px 11px; font-size:12px; cursor:pointer;">` +
+            `<div style="display:flex; justify-content:space-between; gap:6px;"><strong>👤 ${esc(c.nomeCliente || c.username)}</strong>${badge}</div>` +
             `<div style="color:#475569; font-size:11px; margin-top:2px;">User: <code>${esc(c.username)}</code> • Pass: <code>${esc(c.password || '—')}</code></div>` +
             `<div style="color:#475569; font-size:11px;">${esc(c.idImmobile)} • ${esc(c.superficie)}${mailInfo}</div>` +
             `<div style="color:#64748b; font-size:11px;">${esc(c.indirizzo)}</div>` +
-            `<div style="display:flex; gap:6px; margin-top:6px;">` +
+            `<div style="display:flex; gap:5px; margin-top:6px; flex-wrap:wrap;">` +
+            `<button type="button" class="btn btn-cyan btn-sm" data-pv-preview-idx="${idx}" style="flex:1.3; font-size:11px; padding:5px 6px;">👁️ Vedi come Cliente / Modifica</button>` +
             `<button type="button" class="btn btn-outline btn-sm" data-pv-edit-idx="${idx}" style="flex:1; font-size:11px; padding:5px 6px;">✏️ Login/Pass</button>` +
-            `<button type="button" class="btn btn-gold btn-sm" data-pv-yt-idx="${idx}" style="flex:1; font-size:11px; padding:5px 6px; background:#dc2626; border-color:#dc2626;">🎬 Video YouTube</button>` +
+            `<button type="button" class="btn btn-gold btn-sm" data-pv-yt-idx="${idx}" style="flex:1; font-size:11px; padding:5px 6px; background:#dc2626; border-color:#dc2626;">🎬 Video YT</button>` +
             `</div>` +
             `</div>`
           );
         })
         .join('');
+      clientiWrap.querySelectorAll('[data-pv-card-idx]').forEach((cardEl) => {
+        cardEl.onclick = (e) => {
+          if (e.target.closest('button, a, input, select')) return;
+          apriAnteprimaEModificaClienteVenditore(Number(cardEl.dataset.pvCardIdx));
+        };
+      });
+      clientiWrap.querySelectorAll('[data-pv-preview-idx]').forEach((btn) => {
+        btn.onclick = () => apriAnteprimaEModificaClienteVenditore(Number(btn.dataset.pvPreviewIdx));
+      });
       clientiWrap.querySelectorAll('[data-pv-edit-idx]').forEach((btn) => {
         btn.onclick = () => apriPannelloModificaCredenziali(Number(btn.dataset.pvEditIdx));
       });
@@ -304,6 +316,128 @@ async function apriFinestraVideoYouTubeVenditore(idx) {
   } catch (err) {
     body.innerHTML = `<div style="color:#dc2626;padding:10px;font-size:12.5px;">❌ Errore rete: ${esc(err.message)}</div>`;
   }
+}
+
+async function apriAnteprimaEModificaClienteVenditore(idx) {
+  const c = cachedClienti[idx];
+  const modal = document.getElementById('modalClientPreviewEdit');
+  const titleEl = document.getElementById('cliPrevTitle');
+  const bodyEl = document.getElementById('cliPrevBody');
+  const closeBtn = document.getElementById('btnCliPrevClose');
+  if (!c || !modal || !bodyEl) return;
+
+  if (closeBtn) closeBtn.onclick = () => modal.classList.add('hidden');
+  if (titleEl) titleEl.textContent = `👁️ Ciò che vede: ${c.nomeCliente || c.username}`;
+  bodyEl.innerHTML = '<div style="padding:16px;font-size:13px;color:#475569;font-weight:700;">⏳ Caricamento vista reale del cliente da Vendi Con Giancani Immo...</div>';
+  modal.classList.remove('hidden');
+
+  let imm = {
+    idImmobile: c.idImmobile || '',
+    nomeCliente: c.nomeCliente || '',
+    indirizzo: c.indirizzo || '',
+    prezzo: c.prezzo || '',
+    superficie: c.superficie || '',
+    descrizioneF: '',
+    foto: []
+  };
+  let cooldownTxt = 'Pronto';
+  try {
+    const res = await window.vpPostApi({
+      action: 'venditore_login',
+      username: c.username || '',
+      password: c.password || '',
+      idImmobile: c.idImmobile || ''
+    });
+    if (res && res.ok && res.immobile) {
+      imm = { ...imm, ...res.immobile };
+      if (res.cooldown && !res.cooldown.canPublish) cooldownTxt = '⏳ In pausa 4 ore dopo invio';
+    }
+  } catch (_) {}
+
+  const fotoList = Array.isArray(imm.foto) ? imm.foto : (Array.isArray(imm.media) ? imm.media : []);
+  const thumbsHtml = fotoList.slice(0, 6).map((f) => {
+    const src = typeof f === 'string' ? f : (f.url || f.thumb || '');
+    return src ? `<img src="${esc(src)}" alt="Foto immobile" style="width:78px;height:78px;object-fit:cover;border-radius:8px;border:1px solid #cbd5e1;flex-shrink:0;">` : '';
+  }).join('');
+
+  bodyEl.innerHTML = `
+    <div style="background:#0f172a;color:#f8fafc;border-radius:14px;padding:12px;border:2px solid #f59e0b;">
+      <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:8px;">
+        <span style="background:#f59e0b;color:#0f172a;padding:2px 9px;border-radius:999px;font-size:10.5px;font-weight:900;">📱 ANTEPRIMA APP VENDITORE</span>
+        <span style="font-size:11px;color:#93c5fd;font-weight:700;">${esc(cooldownTxt)}</span>
+      </div>
+      <div style="font-size:15px;font-weight:900;color:#fff;">🏠 ${esc(imm.indirizzo || imm.idImmobile)}</div>
+      <div style="font-size:12.5px;color:#fde68a;margin-top:2px;">💰 ${esc(imm.prezzo || 'Su richiesta')} • 📐 ${esc(imm.superficie || '—')}</div>
+      ${thumbsHtml ? `<div style="display:flex;gap:6px;overflow-x:auto;margin-top:8px;padding-bottom:4px;">${thumbsHtml}</div>` : '<div style="font-size:11px;color:#94a3b8;margin-top:6px;">Nessuna foto caricata nell\'anteprima.</div>'}
+      <div style="margin-top:8px;background:rgba(255,255,255,0.08);border-radius:10px;padding:8px;font-size:12px;line-height:1.45;color:#e2e8f0;white-space:pre-wrap;">${esc(imm.descrizioneF || 'Descrizione Colonna F non ancora compilata.')}</div>
+      <div style="margin-top:8px;display:flex;gap:6px;flex-wrap:wrap;">
+        <a href="https://giancaniimmobiliare2-droid.github.io/area-venditori-pwa/" target="_blank" class="btn btn-cyan btn-sm" style="text-decoration:none;flex:1;">🌐 Apri App Venditori Live</a>
+      </div>
+    </div>
+
+    <div style="background:#f8fafc;border:1px solid #cbd5e1;border-radius:12px;padding:12px;">
+      <strong style="font-size:13px;color:#0f172a;display:block;margin-bottom:8px;">✏️ Modifica Dati Visibili dal Cliente</strong>
+      <div class="grid-2">
+        <div><label>Nome Cliente</label><input id="cliEditNome" type="text" value="${esc(c.nomeCliente || '')}"></div>
+        <div><label>Indirizzo / Zona</label><input id="cliEditInd" type="text" value="${esc(imm.indirizzo || c.indirizzo || '')}"></div>
+        <div><label>Prezzo</label><input id="cliEditPrezzo" type="text" value="${esc(imm.prezzo || c.prezzo || '')}"></div>
+        <div><label>Superficie (metri quadri)</label><input id="cliEditSup" type="text" value="${esc(imm.superficie || c.superficie || '')}"></div>
+        <div><label>Username</label><input id="cliEditUser" type="text" value="${esc(c.username || '')}"></div>
+        <div><label>Password</label><input id="cliEditPass" type="text" value="${esc(c.password || '')}"></div>
+        <div><label>Email</label><input id="cliEditEmail" type="email" value="${esc(c.email || '')}"></div>
+        <div>
+          <label>Stato Account</label>
+          <select id="cliEditAttivo">
+            <option value="SI" ${String(c.attivo || 'SI').toUpperCase() !== 'NO' ? 'selected' : ''}>🟢 Attivo (SI)</option>
+            <option value="NO" ${String(c.attivo || 'SI').toUpperCase() === 'NO' ? 'selected' : ''}>⛔ Sospeso (NO)</option>
+          </select>
+        </div>
+      </div>
+      <label style="margin-top:8px;">📝 Descrizione Colonna F (testo che vede e pubblica il cliente)</label>
+      <textarea id="cliEditDescF" style="min-height:110px;">${esc(imm.descrizioneF || '')}</textarea>
+      <div id="cliEditStatusMsg" style="font-size:12px;font-weight:700;margin-top:6px;"></div>
+      <button id="btnCliSaveSellerChanges" type="button" class="btn btn-emerald" style="margin-top:8px;">💾 Salva Modifiche per il Cliente</button>
+    </div>
+  `;
+
+  document.getElementById('btnCliSaveSellerChanges')?.addEventListener('click', async () => {
+    const btn = document.getElementById('btnCliSaveSellerChanges');
+    const st = document.getElementById('cliEditStatusMsg');
+    if (btn) btn.disabled = true;
+    if (st) { st.style.color = '#334155'; st.textContent = '⏳ Salvataggio su Google Sheet...'; }
+    try {
+      const payload = {
+        action: 'venditore_aggiorna_scheda_cliente',
+        oldUsername: c.username || '',
+        idImmobile: c.idImmobile || '',
+        newUsername: document.getElementById('cliEditUser')?.value.trim() || c.username,
+        newPassword: document.getElementById('cliEditPass')?.value.trim() || '',
+        nomeCliente: document.getElementById('cliEditNome')?.value.trim() || '',
+        indirizzo: document.getElementById('cliEditInd')?.value.trim() || '',
+        prezzo: document.getElementById('cliEditPrezzo')?.value.trim() || '',
+        superficie: document.getElementById('cliEditSup')?.value.trim() || '',
+        descrizioneF: document.getElementById('cliEditDescF')?.value.trim() || '',
+        emailCliente: document.getElementById('cliEditEmail')?.value.trim() || '',
+        attivo: document.getElementById('cliEditAttivo')?.value || 'SI'
+      };
+      const resp = await fetch(VP_LIVE_EDIT_URL, {
+        method: 'POST',
+        headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+        body: JSON.stringify(payload)
+      });
+      const out = await resp.json();
+      if (out && out.ok) {
+        if (st) { st.style.color = '#059669'; st.textContent = '✅ Modifiche salvate! Il cliente vedrà subito i dati aggiornati.'; }
+        await caricaPubblicazioniVenditori();
+      } else {
+        if (st) { st.style.color = '#dc2626'; st.textContent = '❌ ' + ((out && out.error) || 'Errore salvataggio'); }
+      }
+    } catch (err) {
+      if (st) { st.style.color = '#dc2626'; st.textContent = '❌ Errore rete: ' + err.message; }
+    } finally {
+      if (btn) btn.disabled = false;
+    }
+  });
 }
 
 function apriPannelloModificaCredenziali(idx) {

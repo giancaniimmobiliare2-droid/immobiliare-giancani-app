@@ -278,6 +278,23 @@
 
       <!-- Dichiarazioni obbligatorie -->
       <div class="space-y-2">
+        <? if (typeof otpRichiesto !== 'undefined' && otpRichiesto) { ?>
+        <div id="boxOtpCliente" class="bg-slate-900 border-2 border-amber-500/70 rounded-2xl p-3 space-y-2 shadow-lg">
+          <div class="text-xs font-black text-amber-400 uppercase tracking-wider flex items-center gap-1.5">
+            <i class="fa-solid fa-shield-halved"></i> Verifica Codice OTP (Obbligatoria)
+          </div>
+          <p class="text-[10px] text-slate-300 leading-snug">
+            Inserisci il codice OTP a 6 cifre ricevuto via WhatsApp / SMS da <b>Immobiliare Giancani</b> per sbloccare la firma.
+          </p>
+          <input id="inpOtpCliente" type="text" inputmode="numeric" maxlength="6" placeholder="Codice OTP (es. 123456)"
+            class="w-full bg-slate-800 text-amber-300 font-mono font-black text-center text-lg tracking-[6px] rounded-xl px-3 py-2.5 border-2 border-amber-500/50 focus:border-emerald-400 outline-none">
+        </div>
+        <? } ?>
+        <? if (typeof hasDocInApp !== 'undefined' && hasDocInApp) { ?>
+        <div class="bg-emerald-950/60 border border-emerald-500/40 rounded-xl px-3 py-2 text-[10px] text-emerald-300 font-bold">
+          ✅ Documento d'identità già acquisito in sede dall'agente (caricamento sopra facoltativo).
+        </div>
+        <? } ?>
         <label class="flex items-start gap-3 cursor-pointer text-slate-400 text-[10px] font-medium leading-snug p-2 select-none">
           <input id="chk_video" type="checkbox" class="mt-0.5 w-4 h-4 rounded border-slate-600 bg-slate-800 flex-shrink-0" style="accent-color:#f59e0b">
           <span>
@@ -485,6 +502,10 @@
   <script>
     var TOKEN               = "<?= token ?>";
     var CLI_INDEX           = "<?= cliIndex ?>";
+    var OTP_RICHIESTO       = ("<?= typeof otpRichiesto !== 'undefined' ? otpRichiesto : false ?>" === "true");
+    var HAS_DOC_IN_APP      = ("<?= typeof hasDocInApp !== 'undefined' ? hasDocInApp : false ?>" === "true");
+    var otpClientVerificato = !OTP_RICHIESTO;
+    var otpCodeValidato     = "";
 
     var PREZZO_VENDITA      = Number("<?= prezzoVendita ?>") || 0;
     var PROVV_IMPONIBILE    = Number("<?= provvigioneImponibile ?>") || 0;
@@ -744,12 +765,12 @@
     };
 
     function confermaIdentita() {
-      // Validazione documenti d'identità
-      if (!fileCaricati.ci_fronte) {
+      // Validazione documenti d'identità (opzionale se già scansionati dall'agente in app)
+      if (!HAS_DOC_IN_APP && !fileCaricati.ci_fronte) {
         alert("⚠️ È obbligatorio scattare/caricare la foto del Fronte della Carta d'Identità.");
         return;
       }
-      if (!fileCaricati.ci_retro) {
+      if (!HAS_DOC_IN_APP && !fileCaricati.ci_retro) {
         alert("⚠️ È obbligatorio scattare/caricare la foto del Retro della Carta d'Identità.");
         return;
       }
@@ -759,6 +780,36 @@
       }
       if (!document.getElementById('chk_vistoDoc').checked) {
         alert("⚠️ È necessario confermare di aver preso visione dei fac-simile.");
+        return;
+      }
+
+      if (OTP_RICHIESTO && !otpClientVerificato) {
+        var inpOtp = document.getElementById('inpOtpCliente');
+        var code = inpOtp ? String(inpOtp.value || '').trim() : '';
+        if (code.length < 4) {
+          alert("⚠️ Inserisci il codice OTP ricevuto via WhatsApp/SMS da Immobiliare Giancani.");
+          if (inpOtp) inpOtp.focus();
+          return;
+        }
+        google.script.run
+          .withSuccessHandler(function(r) {
+            if (r && r.successo) {
+              otpClientVerificato = true;
+              otpCodeValidato = code;
+              document.getElementById('schermoConferma').classList.add('hidden');
+              var iF = document.getElementById('interfacciaFirma');
+              iF.classList.remove('hidden');
+              iF.style.display = 'flex';
+              aggiornaStep(1);
+              adattaCanvas();
+            } else {
+              alert("❌ " + ((r && r.messaggio) || "Codice OTP non valido."));
+            }
+          })
+          .withFailureHandler(function(err) {
+            alert("❌ Errore verifica OTP: " + (err && err.message ? err.message : err));
+          })
+          .verificaOtpFirmaRemotaIncarico(TOKEN, CLI_INDEX, code);
         return;
       }
 
@@ -847,7 +898,7 @@
           alert("Errore invio dati: " + err.message);
           location.reload();
         })
-        .finalizzaFirmaRemotaIncaricoCompleta(TOKEN, CLI_INDEX, pacchettoFirme, true);
+        .finalizzaFirmaRemotaIncaricoCompleta(TOKEN, CLI_INDEX, pacchettoFirme, true, otpCodeValidato);
     }
 
     function gestisciRisposta(res) {

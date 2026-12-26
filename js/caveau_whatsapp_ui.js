@@ -1,7 +1,7 @@
 // Caveau Clienti stile WhatsApp — Immobiliare Giancani
 import { detectCaveauNode, getCaveauFileUrl, apiGetClienti, apiGetCliente, apiUploadChat, CATS, CAT_LABEL, esc, metriQuadri } from './caveau_client.js';
 
-const S = { clienti: [], attivo: null, q: '', cartella: false, invio: false, online: false };
+const S = { clienti: [], attivo: null, q: '', cartella: false, invio: false, online: false, pendingFiles: [], progressTxt: '' };
 const $ = (s, r = document) => r.querySelector(s);
 
 const CSS = `
@@ -133,41 +133,69 @@ function renderChat() {
     const risposta = esc(metriQuadri((m.risposta || '') + dati)).replace(/— Immobiliare Giancani/g, '<span class="cw-sig">— Immobiliare Giancani</span>');
     return mio + (m.risposta ? `<div class="cw-m ai"><div class="cw-bub">🤖 ${risposta}</div></div>` : '');
   }).join('');
-  $('#cwMsgs').innerHTML = (msgs || '<div class="cw-empty">Pratica pronta. Invia il primo documento o messaggio.</div>') + (S.invio ? '<div class="cw-pending">⏳ Invio e archiviazione in corso sullo Xiaomi...</div>' : '');
+  $('#cwMsgs').innerHTML = (msgs || '<div class="cw-empty">Pratica pronta. Invia il primo documento o messaggio.</div>') + (S.invio ? `<div class="cw-pending">⏳ ${esc(S.progressTxt || 'Invio e archiviazione in corso sullo Xiaomi...')}</div>` : '');
   $('#cwMsgs').scrollTop = $('#cwMsgs').scrollHeight;
+  const pfLabel = S.pendingFiles.length
+    ? `✔ ${S.pendingFiles.length} file selezionati: ${S.pendingFiles.map((f) => f.name).join(', ').slice(0, 80)}${S.pendingFiles.length > 0 ? ' <button type="button" id="cwClrFiles" style="border:0;background:#fee2e2;color:#b91c1c;border-radius:10px;padding:1px 6px;font-weight:800;">✕</button>' : ''}`
+    : '';
   $('#cwSend').innerHTML = `<div class="cw-tools">
-      <input type="file" id="cwFoto" accept="image/*" capture="environment" hidden><button type="button" id="cwBtFoto">📷 Foto</button>
-      <input type="file" id="cwFile" accept=".pdf,image/*,.csv,.txt" hidden><button type="button" id="cwBtFile">📎 PDF/File</button>
+      <input type="file" id="cwFoto" accept="image/*" multiple capture="environment" hidden><button type="button" id="cwBtFoto">📷 Foto (Multi)</button>
+      <input type="file" id="cwFile" accept=".pdf,image/*,.csv,.txt" multiple hidden><button type="button" id="cwBtFile">📎 PDF/File (Multi)</button>
       <select id="cwCat"><option value="">🧠 Smista automatico</option>${CATS.map((k) => `<option value="${k}">${CAT_LABEL[k]}</option>`).join('')}</select>
       <label><input type="checkbox" id="cwAi" style="width:auto;"> 🤖 Analisi AI (più lenta)</label>
-      <span id="cwFileName" style="color:#075e54;font-weight:700;"></span></div>
+      <span id="cwFileName" style="color:#075e54;font-weight:700;">${pfLabel}</span></div>
     <div class="cw-in"><textarea id="cwTxt" rows="1" placeholder="Scrivi un messaggio o una nota..."></textarea><button type="button" id="cwInvia" ${S.invio ? 'disabled' : ''}>➤</button></div>`;
   $('#cwBack').onclick = () => $('#cwBody')?.classList.remove('chat-open');
   $('#cwFoldBtn').onclick = () => { S.cartella = !S.cartella; renderChat(); };
   $('#cwTecBtn').onclick = () => window.apriTecnicoPerCliente?.(c.nome);
   $('#cwBtFoto').onclick = () => $('#cwFoto').click();
   $('#cwBtFile').onclick = () => $('#cwFile').click();
-  const mostraNome = (e) => { $('#cwFileName').textContent = e.target.files[0] ? '✔ ' + e.target.files[0].name : ''; };
-  $('#cwFoto').onchange = mostraNome;
-  $('#cwFile').onchange = mostraNome;
+  const aggiungiFiles = (e) => {
+    const added = Array.from(e.target.files || []);
+    added.forEach((f) => {
+      if (!S.pendingFiles.some((x) => x.name === f.name && x.size === f.size)) S.pendingFiles.push(f);
+    });
+    e.target.value = '';
+    renderChat();
+  };
+  $('#cwFoto').onchange = aggiungiFiles;
+  $('#cwFile').onchange = aggiungiFiles;
+  if ($('#cwClrFiles')) $('#cwClrFiles').onclick = () => { S.pendingFiles = []; renderChat(); };
   $('#cwInvia').onclick = invia;
 }
 
 async function invia() {
   if (S.invio || !S.attivo) return;
   const nota = $('#cwTxt').value.trim();
-  const file = $('#cwFoto').files[0] || $('#cwFile').files[0] || null;
-  if (!nota && !file) return;
+  const files = S.pendingFiles.slice();
+  if (!nota && !files.length) return;
   const categoria = $('#cwCat').value;
   const usaAi = $('#cwAi').checked;
   S.invio = true;
-  renderChat();
   try {
-    S.attivo = await apiUploadChat({ cliente: S.attivo.nome, nota, categoria, usaAi, file });
+    if (!files.length) {
+      S.progressTxt = 'Invio nota in corso sullo Xiaomi...';
+      renderChat();
+      S.attivo = await apiUploadChat({ cliente: S.attivo.nome, nota, categoria, usaAi, file: null });
+    } else {
+      for (let i = 0; i < files.length; i++) {
+        S.progressTxt = `Invio file ${i + 1}/${files.length}: ${files[i].name}...`;
+        renderChat();
+        S.attivo = await apiUploadChat({
+          cliente: S.attivo.nome,
+          nota: i === 0 ? nota : '',
+          categoria,
+          usaAi,
+          file: files[i]
+        });
+      }
+      S.pendingFiles = [];
+    }
     caricaClienti();
   } catch (e) {
     alert('Invio non riuscito: ' + e.message + '\nControlla che Tailscale sia attivo.');
   }
   S.invio = false;
+  S.progressTxt = '';
   renderChat();
 }

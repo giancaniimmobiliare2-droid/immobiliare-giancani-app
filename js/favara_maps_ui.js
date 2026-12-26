@@ -33,6 +33,43 @@
     return R * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
   }
 
+  function geodesicDistanceM(lat1, lon1, lat2, lon2) {
+    return haversineMeters(lat1, lon1, lat2, lon2);
+  }
+  function geodesicPolygonAreaMq(latlngs) {
+    if (!latlngs || latlngs.length < 3) return 0;
+    const meanLat = latlngs.reduce((s, p) => s + p.lat, 0) / latlngs.length;
+    const rad = meanLat * Math.PI / 180;
+    const mLat = 111132.92 - 559.82 * Math.cos(2 * rad) + 1.175 * Math.cos(4 * rad);
+    const mLon = 111412.84 * Math.cos(rad) - 93.5 * Math.cos(3 * rad);
+    const originLat = latlngs[0].lat;
+    const originLon = latlngs[0].lng;
+    const pts = latlngs.map((p) => [(p.lng - originLon) * mLon, (p.lat - originLat) * mLat]);
+    let sum = 0;
+    for (let i = 0; i < pts.length; i++) {
+      const a = pts[i];
+      const b = pts[(i + 1) % pts.length];
+      sum += a[0] * b[1] - b[0] * a[1];
+    }
+    return Math.abs(sum) / 2;
+  }
+  function polygonPerimeterM(latlngs, closed = true) {
+    if (!latlngs || latlngs.length < 2) return 0;
+    let total = 0;
+    for (let i = 0; i < latlngs.length - 1; i++) {
+      total += geodesicDistanceM(latlngs[i].lat, latlngs[i].lng, latlngs[i + 1].lat, latlngs[i + 1].lng);
+    }
+    if (closed && latlngs.length >= 3) {
+      total += geodesicDistanceM(latlngs[latlngs.length - 1].lat, latlngs[latlngs.length - 1].lng, latlngs[0].lat, latlngs[0].lng);
+    }
+    return total;
+  }
+  function formatAreaMq(mq) {
+    const val = Math.round(Number(mq || 0) * 10) / 10;
+    const ha = val >= 1000 ? ` (${(val / 10000).toLocaleString('it-IT', { minimumFractionDigits: 2, maximumFractionDigits: 4 })} ha)` : '';
+    return `${val.toLocaleString('it-IT')} metri quadri${ha}`;
+  }
+
   function parseVcf(text) {
     const out = [];
     const cards = text.split(/BEGIN:VCARD/i);
@@ -86,6 +123,7 @@
             <button type="button" id="gmBtnApriPrivati" class="gm-btn gm-btn-privati" title="Mostra solo gli immobili di Venditori Privati su mappa">👤 Apri Privati (<span id="gmCntPrivTop">…</span>)</button>
             <button type="button" id="gmBtnMenuAgenzie" class="gm-btn gm-btn-agenzie" title="Apri Menu e Sotto-menu delle Agenzie Immobiliari con prezzi e tipologie">🏢 Agenzie (<span id="gmCntAgTop">…</span>)</button>
             <button type="button" id="gmBtnPinMode" class="gm-btn" title="Seleziona punto per mettere il pin Google Maps e inviarlo al cellulare">📍 Pin Google Maps</button>
+            <button type="button" id="gmBtnMeasureMode" class="gm-btn" title="Disegna un poligono o una linea per misurare metri quadri e perimetro">📐 Misura metri quadri</button>
             <button type="button" id="gmBtnZoneMode" class="gm-btn" title="Trascina un rettangolo per vedere tutti gli immobili nella zona">▭ Seleziona Zona</button>
             <label class="gm-btn" title="Importa rubrica .vcf o .csv per suggerimenti omonimi 'Forse è questo'">
               📒 Rubrica
@@ -107,6 +145,19 @@
         <div class="gm-body">
           <div id="gmMapEl" class="gm-map"></div>
           <div id="gmModeBanner" class="gm-mode-banner"></div>
+          <div id="gmMeasureHud" class="gm-measure-hud">
+            <div class="gm-measure-stats">
+              <span id="gmMeasureArea" class="gm-measure-val">0 metri quadri</span>
+              <span id="gmMeasurePerim" class="gm-measure-sub">Perimetro: 0 metri</span>
+            </div>
+            <div id="gmMeasureParcelList" style="font-size:10.5px;color:#e2e8f0;text-align:center;display:none;"></div>
+            <div class="gm-measure-btns">
+              <button type="button" id="gmBtnMeasureUndo">↩ Annulla punto</button>
+              <button type="button" id="gmBtnMeasureClear">🧹 Cancella</button>
+              <button type="button" id="gmBtnMeasureCopy">📋 Copia misura</button>
+              <button type="button" id="gmBtnMeasureDone" class="gm-m-primary">✅ Fine</button>
+            </div>
+          </div>
           <div class="gm-legend">
             <div class="gm-leg-row"><span class="gm-dot" style="background:#059669;border:1px solid #064e3b;"></span> Particella con proprietari</div>
             <div class="gm-leg-row"><span class="gm-dot" style="background:#dc2626;border:1px solid #7f1d1d;"></span> Atto pubblico comunale</div>
@@ -138,10 +189,15 @@
     let tileCache = {};
     let loadedFoglioLayer = null;
     let activeFoglioCode = null;
-    let mode = 'normal'; // 'normal' | 'pin' | 'zone'
+    let mode = 'normal'; // 'normal' | 'pin' | 'zone' | 'measure'
     let zoneStart = null;
     let zoneRect = null;
     let pinMarker = null;
+    let measurePoints = [];
+    let measurePoly = null;
+    let measureMarkers = [];
+    let summedParcels = new Map(); // key "f_p" -> { f, p, mq }
+    let sumHighlightLayer = null;
     let activeFilters = { tel: false, pub: false, sub: false };
     let visibleLayers = { owners: true, cacciatori: true, fogli: true };
 
@@ -160,6 +216,89 @@
     const ownersLayer = L.layerGroup().addTo(map);
     const caccLayer = L.layerGroup().addTo(map);
     const extraParcelGroup = L.layerGroup().addTo(map);
+    const measureGroup = L.layerGroup().addTo(map);
+    sumHighlightLayer = L.layerGroup().addTo(map);
+
+    // Rende stabile il rendering su Android WebView / cambio tab
+    if (window.ResizeObserver) {
+      new ResizeObserver(() => { try { map.invalidateSize(false); } catch {} }).observe($('#gmMapEl'));
+    }
+
+    function updateMeasureHud() {
+      const hud = $('#gmMeasureHud');
+      const areaEl = $('#gmMeasureArea');
+      const perEl = $('#gmMeasurePerim');
+      const listEl = $('#gmMeasureParcelList');
+
+      let drawnArea = geodesicPolygonAreaMq(measurePoints);
+      let drawnPerim = polygonPerimeterM(measurePoints, measurePoints.length >= 3);
+      let sumArea = 0;
+      for (const sp of summedParcels.values()) sumArea += Number(sp.mq || 0);
+
+      const hasDraw = measurePoints.length > 0;
+      const hasSum = summedParcels.size > 0;
+      hud.classList.toggle('open', mode === 'measure' || hasDraw || hasSum);
+
+      if (hasSum && !hasDraw) {
+        areaEl.textContent = `Somma: ${formatAreaMq(sumArea)}`;
+        perEl.textContent = `${summedParcels.size} particell${summedParcels.size === 1 ? 'a' : 'e'}`;
+      } else if (measurePoints.length >= 3) {
+        areaEl.textContent = formatAreaMq(drawnArea);
+        perEl.textContent = `Perimetro: ${Math.round(drawnPerim).toLocaleString('it-IT')} metri${hasSum ? ` · +Somma: ${Math.round(sumArea).toLocaleString('it-IT')} metri quadri` : ''}`;
+      } else if (measurePoints.length === 2) {
+        areaEl.textContent = `Distanza: ${Math.round(drawnPerim).toLocaleString('it-IT')} metri`;
+        perEl.textContent = 'Aggiungi un 3° punto per i metri quadri';
+      } else if (measurePoints.length === 1) {
+        areaEl.textContent = '1 punto selezionato';
+        perEl.textContent = 'Tocca almeno altri 2 punti';
+      } else {
+        areaEl.textContent = '0 metri quadri';
+        perEl.textContent = 'Tocca i vertici sulla mappa o somma le particelle';
+      }
+
+      if (hasSum) {
+        listEl.style.display = 'block';
+        listEl.textContent = 'Particelle sommate: ' + [...summedParcels.values()].map((s) => `Fg.${s.f} P.${s.p}`).join(' · ');
+      } else {
+        listEl.style.display = 'none';
+      }
+    }
+
+    function redrawMeasureShape() {
+      measureGroup.clearLayers();
+      measureMarkers = [];
+      for (const pt of measurePoints) {
+        const m = L.marker([pt.lat, pt.lng], {
+          icon: L.divIcon({ className: 'gm-measure-vertex', iconSize: [11, 11], iconAnchor: [5.5, 5.5] }),
+          interactive: false,
+        }).addTo(measureGroup);
+        measureMarkers.push(m);
+      }
+      if (measurePoints.length >= 3) {
+        measurePoly = L.polygon(measurePoints, { color: '#7c3aed', weight: 2.5, fillColor: '#a78bfa', fillOpacity: 0.28 }).addTo(measureGroup);
+      } else if (measurePoints.length === 2) {
+        measurePoly = L.polyline(measurePoints, { color: '#7c3aed', weight: 2.8, dashArray: '6 4' }).addTo(measureGroup);
+      }
+      updateMeasureHud();
+    }
+
+    function addParcelToSum(props, geom) {
+      const key = `${props.f}_${props.p}`;
+      if (summedParcels.has(key)) {
+        summedParcels.delete(key);
+      } else {
+        summedParcels.set(key, { f: props.f, p: props.p, mq: Number(props.mq || 0), geom });
+      }
+      sumHighlightLayer.clearLayers();
+      for (const sp of summedParcels.values()) {
+        if (sp.geom) {
+          L.geoJSON({ type: 'Feature', geometry: sp.geom, properties: {} }, {
+            style: { color: '#6d28d9', weight: 3, fillColor: '#8b5cf6', fillOpacity: 0.42 },
+          }).addTo(sumHighlightLayer);
+        }
+      }
+      updateMeasureHud();
+    }
 
     const $ = (sel) => root.querySelector(sel);
     const openPanel = (title, html) => {
@@ -283,6 +422,16 @@
       $('#gmPanelBody').querySelectorAll('[data-load-foglio]').forEach((btn) => {
         btn.onclick = () => loadFoglioTile(btn.dataset.loadFoglio, true);
       });
+      $('#gmPanelBody').querySelectorAll('[data-toggle-sum]').forEach((btn) => {
+        btn.onclick = () => {
+          const [f, p] = btn.dataset.toggleSum.split('_');
+          const feat = currentActiveParcelGeom;
+          const props = { f, p, mq: Number(btn.dataset.mq || 0) };
+          addParcelToSum(props, feat && feat.f === f && feat.p === p ? feat.geom : null);
+          const isIn = summedParcels.has(`${f}_${p}`);
+          btn.textContent = isIn ? '✅ Rimuovi dalla Somma m²' : '➕ Aggiungi a Somma m²';
+        };
+      });
       $('#gmPanelBody').querySelectorAll('[data-ask-muse]').forEach((btn) => {
         btn.onclick = () => openMuseAction(btn.dataset.askMuse, btn.dataset.museTitle || 'Verifica Contatto');
       });
@@ -344,7 +493,10 @@
       bindDynamicPanelEvents();
     }
 
-    function showParcelPanel(props) {
+    let currentActiveParcelGeom = null;
+    function showParcelPanel(props, geom = null) {
+      currentActiveParcelGeom = geom ? { f: props.f, p: props.p, geom } : null;
+      const isInSum = summedParcels.has(`${props.f}_${props.p}`);
       const f = props.f;
       const p = props.p;
       const lat = props.lat ?? FAVARA_CENTER[0];
@@ -362,8 +514,9 @@
           ${props.s && props.s.length ? `<div><strong>Subalterni:</strong> ${esc(props.s.join(', '))}</div>` : '<div style="color:#64748b;font-size:11px;">Subalterno non presente nella cartografia base</div>'}
           ${atti.map((a) => `<div style="margin-top:5px;padding:5px 7px;background:#fef2f2;border-radius:7px;color:#991b1b;font-size:11px;">⚠️ ${esc(normMq(a))}</div>`).join('')}
           ${buildPinActionsHtml(lat, lon, `Immobile Favara Fg.${f} Part.${p}`)}
-          <div style="margin-top:6px;">
-            <button type="button" class="gm-act-btn" data-load-foglio="${esc(f)}">🗺️ Mostra tutte le particelle del Foglio ${esc(f)}</button>
+          <div style="margin-top:6px;display:flex;gap:6px;flex-wrap:wrap;">
+            <button type="button" class="gm-act-btn" data-load-foglio="${esc(f)}">🗺️ Tutte le particelle Foglio ${esc(f)}</button>
+            <button type="button" class="gm-act-btn gm-btn-muse" data-toggle-sum="${esc(f)}_${esc(p)}" data-mq="${esc(props.mq || 0)}">${isInSum ? '✅ Rimuovi dalla Somma m²' : '➕ Aggiungi a Somma m²'}</button>
           </div>
         </div>
       `;
@@ -561,9 +714,10 @@
         onEachFeature: (feat, lyr) => {
           lyr.on('click', (ev) => {
             if (mode === 'pin') { L.DomEvent.stopPropagation(ev); showPinPanel(ev.latlng.lat, ev.latlng.lng); return; }
+            if (mode === 'measure') { L.DomEvent.stopPropagation(ev); measurePoints.push(ev.latlng); redrawMeasureShape(); return; }
             if (mode !== 'normal') return;
             L.DomEvent.stopPropagation(ev);
-            showParcelPanel(feat.properties);
+            showParcelPanel(feat.properties, feat.geometry);
           });
         },
       }).addTo(extraParcelGroup);
@@ -592,9 +746,10 @@
           lyr.bindTooltip(`Fg.${pr.f} P.${pr.p} — ${first}`, { sticky: true });
           lyr.on('click', (ev) => {
             if (mode === 'pin') { L.DomEvent.stopPropagation(ev); showPinPanel(ev.latlng.lat, ev.latlng.lng); return; }
+            if (mode === 'measure') { L.DomEvent.stopPropagation(ev); measurePoints.push(ev.latlng); redrawMeasureShape(); return; }
             if (mode !== 'normal') return;
             L.DomEvent.stopPropagation(ev);
-            showParcelPanel(pr);
+            showParcelPanel(pr, feat.geometry);
           });
         },
       }).addTo(ownersLayer);
@@ -762,9 +917,11 @@
       mode = (mode === next) ? 'normal' : next;
       $('#gmBtnPinMode').classList.toggle('active-pin', mode === 'pin');
       $('#gmBtnZoneMode').classList.toggle('active-zone', mode === 'zone');
+      $('#gmBtnMeasureMode').classList.toggle('active-measure', mode === 'measure');
       const mapEl = $('#gmMapEl');
       mapEl.classList.toggle('pin-cursor', mode === 'pin');
       mapEl.classList.toggle('zone-cursor', mode === 'zone');
+      mapEl.classList.toggle('measure-cursor', mode === 'measure');
       const banner = $('#gmModeBanner');
       if (mode === 'pin') {
         banner.style.display = 'block';
@@ -774,13 +931,35 @@
         banner.style.display = 'block';
         banner.textContent = '▭ Trascina sul rettangolo per selezionare tutti gli immobili della zona';
         map.dragging.disable();
+      } else if (mode === 'measure') {
+        banner.style.display = 'block';
+        banner.textContent = '📐 Tocca i vertici sulla mappa per misurare metri quadri e perimetro';
+        map.dragging.enable();
+        updateMeasureHud();
       } else {
         banner.style.display = 'none';
         map.dragging.enable();
+        updateMeasureHud();
       }
     }
     $('#gmBtnPinMode').onclick = () => setMode('pin');
+    $('#gmBtnMeasureMode').onclick = () => setMode('measure');
     $('#gmBtnZoneMode').onclick = () => setMode('zone');
+    $('#gmBtnMeasureUndo').onclick = () => { measurePoints.pop(); redrawMeasureShape(); };
+    $('#gmBtnMeasureClear').onclick = () => {
+      measurePoints = [];
+      summedParcels.clear();
+      sumHighlightLayer.clearLayers();
+      redrawMeasureShape();
+    };
+    $('#gmBtnMeasureCopy').onclick = () => {
+      const txt = `${$('#gmMeasureArea').textContent} | ${$('#gmMeasurePerim').textContent} — Immobiliare Giancani`;
+      navigator.clipboard?.writeText(txt).catch(() => {});
+      const b = $('#gmBtnMeasureCopy');
+      b.textContent = '✅ Copiato!';
+      setTimeout(() => { b.textContent = '📋 Copia misura'; }, 1500);
+    };
+    $('#gmBtnMeasureDone').onclick = () => setMode('normal');
     $('#gmBtnApriPrivati').onclick = () => showPrivatiPanel();
     $('#gmBtnMenuAgenzie').onclick = () => showAgenzieMenuPanel();
     $('#gmChipResetAds').onclick = () => { setAgencyFilter('ALL', false); map.setView(FAVARA_CENTER, 13); };
@@ -788,6 +967,7 @@
 
     map.on('click', (ev) => {
       if (mode === 'pin') showPinPanel(ev.latlng.lat, ev.latlng.lng);
+      else if (mode === 'measure') { measurePoints.push(ev.latlng); redrawMeasureShape(); }
     });
     map.on('mousedown', (ev) => {
       if (mode !== 'zone') return;

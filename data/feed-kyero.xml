@@ -1,0 +1,996 @@
+<?xml version="1.0" encoding="utf-8"?>
+<root>
+  <kyero>
+    <feed_version>3</feed_version>
+  </kyero>
+  <property>
+    <id>8482133</id>
+    <date>2026-12-13 09:00:00</date>
+    <ref>IG-CASA_SINGOLA_CON_2_MAGAZZINI_FRONTE_STRADA_GIARDINO</ref>
+    <price>230000</price>
+    <currency>EUR</currency>
+    <price_freq>sale</price_freq>
+    <part_ownership>0</part_ownership>
+    <leasehold>0</leasehold>
+    <new_build>0</new_build>
+    <type>Town House</type>
+    <town>Favara</town>
+    <province>Agrigento</province>
+    <country>Italy</country>
+    <location>
+      <latitude>37.3175</latitude>
+      <longitude>13.6589</longitude>
+    </location>
+    <location_detail>Favara</location_detail>
+    <beds>4</beds>
+    <baths>3</baths>
+    <pool>0</pool>
+    <surface_area>
+      <built>180</built>
+      <plot>0</plot>
+    </surface_area>
+    <url>
+      <it>https://www.immobiliaregiancani.it/immobili/casa-singola-con-2-magazzini-fronte-strada-giardino/</it>
+      <es>https://www.immobiliaregiancani.it/immobili/casa-singola-con-2-magazzini-fronte-strada-giardino/</es>
+      <en>https://www.immobiliaregiancani.it/immobili/casa-singola-con-2-magazzini-fronte-strada-giardino/</en>
+    </url>
+    <desc>
+      <it>Casa Singola con 2 magazzini 1 appartamento rifinito al primo piano con 3 camere da letto cucina soggiorno 2 bagni 1 mini appartamento piano terra con cucina soggiorno e bagno 2 piano allo stato grezzo. Scheda tecnica: immobile di tipologia Casa indipendente con superficie di 180 metri quadri situato in Favara, Favara (92026), Sicilia, Italia. — Immobiliare Giancani</it>
+      <es>En venta: Casa independiente en Favara (Sicilia, Italia), ubicado en Favara (92026), con una superficie total de 180 metri quadri y un precio de 230.000 EUR. Cuenta con 4 dormitorios y 3 baños, con espacios amplios y luminosos. Una excelente oportunidad inmobiliaria tanto para vivir todo el año como para inversión o segunda residencia en Italia. Ofrecemos asesoramiento completo técnico, urbanístico, catastral y notarial en todas las fases de la compraventa hasta la escritura pública. — Immobiliare Giancani</es>
+      <en>For sale: Independent House in Favara (Sicilia, Italy), located at Favara (92026), with a total surface area of 180 metri quadri and an asking price of 230.000 EUR. It features 4 bedrooms and 3 bathrooms, offering bright and comfortable living spaces. An ideal real estate opportunity in Italy for year-round living, a holiday home, or a high-value investment. We provide complete technical, cadastral, legal, and notarial assistance to international buyers from initial viewing through the final deed. — Immobiliare Giancani</en>
+    </desc>
+    <images>
+      <image id="1">
+        <url>https://lh3.googleusercontent.com/d/1i8wrqbAwZ7iS9nQCFAyB7AbCF6cEJjlH</url>
+      </image>
+      <image id="2">
+        <url>https://lh3.googleusercontent.com/d/1Ao9-XbTKY0_qgP9FaWXiY7KreVgrBf74</url>
+      </image>
+      <image id="3">
+        <url>https://lh3.googleusercontent.com/d/1clgsSgMPI-dEkZAJIL0w0vfwREgzWQnI</url>
+      </image>
+      <image id="4">
+        <url>https://lh3.googleusercontent.com/d/1qg0gAMKWzUPhRTkgVEqXuelWRNVFyARf</url>
+      </image>
+      <image id="5">
+        <url>https://lh3.googleusercontent.com/d/1zFOt1Gwe895T61oQud0P5jghtXmzgRmm</url>
+      </image>
+      <image id="6">
+        <url>https://lh3.googleusercontent.com/d/1dsxpYnSKYCwiFmTdbYqJpq2Lsz4ctxn0</url>
+      </image>
+      <image id="7">
+        <url>https://lh3.googleusercontent.com/d/1GgKJOHivH3rpIjSPseEC_4DtlYQ9Nw7s</url>
+      </image>
+      <image id="8">
+        <url>https://lh3.googleusercontent.com/d/1zjR-BCPPDplx4drxVlOd4IxssBfl6tRZ</url>
+      </image>
+      <image id="9">
+        <url>https://lh3.googleusercontent.com/d/1Ll2rXuiWASu8lFxNEAMeQBs1D6WcoTI7</url>
+      </image>
+      <image id="10">
+        <url>https://lh3.googleusercontent.com/d/1bRnPVF_Mp5z0YWfQk_DyoSX2fdQ2WjNg</url>
+      </image>
+      <image id="11">
+        <url>https://lh3.googleusercontent.com/d/1xXN6RNq9kT_tbuUOhOZ-1XNjHEDO_Iw8</url>
+      </image>
+      <image id="12">
+        <url>https://lh3.googleusercontent.com/d/1GmzhL0qMNWI6tt-XyzeePPW2GAB2tN7K</url>
+      </image>
+      <image id="13">
+        <url>https://lh3.googleusercontent.com/d/1UuiotLPx0hc0Ubke3Vu0JyQyDcI_tIi6</url>
+      </image>
+      <image id="14">
+        <url>https://lh3.googleusercontent.com/d/1WLfoVrGGhrxwzh31mBJampGQ6ZZWw2GJ</url>
+      </image>
+      <image id="15">
+        <url>https://lh3.googleusercontent.com/d/1jWSDejZrLuNL2JAIyj0zvsLVGUUJlHYI</url>
+      </image>
+      <image id="16">
+        <url>https://lh3.googleusercontent.com/d/1qqZRe6qKUnNmZvb0vAXHwTFJSc_IfbqW</url>
+      </image>
+      <image id="17">
+        <url>https://lh3.googleusercontent.com/d/1Xy7H6wKG2bbKuW3l7W2CrN14UAGz2P4K</url>
+      </image>
+      <image id="18">
+        <url>https://lh3.googleusercontent.com/d/1h_vsx99gIY7EfzQ5y0WhSPgdJnN2lo9y</url>
+      </image>
+      <image id="19">
+        <url>https://lh3.googleusercontent.com/d/1-0GW9_pCfJxwEUzGvW0g5wPwuH3Yjf7X</url>
+      </image>
+      <image id="20">
+        <url>https://lh3.googleusercontent.com/d/1EArYkZNyu6OBEidVw9jllSM8pVcguYON</url>
+      </image>
+    </images>
+  </property>
+  <property>
+    <id>7261045</id>
+    <date>2026-12-13 09:00:00</date>
+    <ref>IG-APPARTAMENTO_4_PIANO_VISTA_PANORAMICA_CON_ASCENSORE</ref>
+    <price>85000</price>
+    <currency>EUR</currency>
+    <price_freq>sale</price_freq>
+    <part_ownership>0</part_ownership>
+    <leasehold>0</leasehold>
+    <new_build>0</new_build>
+    <type>Apartment</type>
+    <town>Favara</town>
+    <province>Agrigento</province>
+    <country>Italy</country>
+    <location>
+      <latitude>37.3175</latitude>
+      <longitude>13.6589</longitude>
+    </location>
+    <location_detail>Favara</location_detail>
+    <beds>2</beds>
+    <baths>2</baths>
+    <pool>0</pool>
+    <surface_area>
+      <built>140</built>
+      <plot>0</plot>
+    </surface_area>
+    <url>
+      <it>https://www.immobiliaregiancani.it/immobili/appartamento-4-piano-vista-panoramica-con-ascensore/</it>
+      <es>https://www.immobiliaregiancani.it/immobili/appartamento-4-piano-vista-panoramica-con-ascensore/</es>
+      <en>https://www.immobiliaregiancani.it/immobili/appartamento-4-piano-vista-panoramica-con-ascensore/</en>
+    </url>
+    <desc>
+      <it>2 camere da letto 1 cucina e zona giorno 1 soggiorno studio 2 bagni. Scheda tecnica: immobile di tipologia Appartamento con superficie di 140 metri quadri situato in Favara, Favara (92026), Sicilia, Italia. — Immobiliare Giancani</it>
+      <es>En venta: Apartamento en Favara (Sicilia, Italia), ubicado en Favara (92026), con una superficie total de 140 metri quadri y un precio de 85.000 EUR. Cuenta con 2 dormitorios y 2 baños, con espacios amplios y luminosos. Una excelente oportunidad inmobiliaria tanto para vivir todo el año como para inversión o segunda residencia en Italia. Ofrecemos asesoramiento completo técnico, urbanístico, catastral y notarial en todas las fases de la compraventa hasta la escritura pública. — Immobiliare Giancani</es>
+      <en>For sale: Apartment in Favara (Sicilia, Italy), located at Favara (92026), with a total surface area of 140 metri quadri and an asking price of 85.000 EUR. It features 2 bedrooms and 2 bathrooms, offering bright and comfortable living spaces. An ideal real estate opportunity in Italy for year-round living, a holiday home, or a high-value investment. We provide complete technical, cadastral, legal, and notarial assistance to international buyers from initial viewing through the final deed. — Immobiliare Giancani</en>
+    </desc>
+    <images>
+      <image id="1">
+        <url>https://lh3.googleusercontent.com/d/18iqMw_-QsvpwBPYSz-61yZZDL1IUJEXB</url>
+      </image>
+      <image id="2">
+        <url>https://lh3.googleusercontent.com/d/1UqwoDdI-Rll4bGyFJM7tycID-hn9lx4i</url>
+      </image>
+      <image id="3">
+        <url>https://lh3.googleusercontent.com/d/1pvDdUvj3UFfWWAhxEyNJbvheQOM1Vfvw</url>
+      </image>
+      <image id="4">
+        <url>https://lh3.googleusercontent.com/d/1I0x_u8TMJy-QJto3i55RlSxN-ARrjdqm</url>
+      </image>
+      <image id="5">
+        <url>https://lh3.googleusercontent.com/d/1rjvIgNBncYIpaWfbDlJxOXLTG0k4GpaL</url>
+      </image>
+      <image id="6">
+        <url>https://lh3.googleusercontent.com/d/1tnyEJXLCWtaQlWo11nFLgQf59IlIfoLH</url>
+      </image>
+      <image id="7">
+        <url>https://lh3.googleusercontent.com/d/1gGApCG8avvsWEfsHCzho5LWVlgQLBwqV</url>
+      </image>
+      <image id="8">
+        <url>https://lh3.googleusercontent.com/d/1C1dDenAAuqTJVc4ZSLxgr5xrYDQjIooO</url>
+      </image>
+      <image id="9">
+        <url>https://lh3.googleusercontent.com/d/1mQWl4vOFRfU7C-Vu_g9xNeTP-u-7GPf8</url>
+      </image>
+      <image id="10">
+        <url>https://lh3.googleusercontent.com/d/1cgarBDMSd09BkPmNyd8IinTa7tSHEUUX</url>
+      </image>
+      <image id="11">
+        <url>https://lh3.googleusercontent.com/d/1g0pLlCCiZZlOTACqdKISmjRWk280tS4H</url>
+      </image>
+      <image id="12">
+        <url>https://lh3.googleusercontent.com/d/1WrAmzmpvY1cDBmyTXythQeJ9ySNfabLH</url>
+      </image>
+      <image id="13">
+        <url>https://lh3.googleusercontent.com/d/1slAWvdW71j6fOF5_lBWPqKSHpbBq7i19</url>
+      </image>
+      <image id="14">
+        <url>https://lh3.googleusercontent.com/d/1AqC5YO885racJbQrR2R9_pmBhXbXAZNy</url>
+      </image>
+      <image id="15">
+        <url>https://lh3.googleusercontent.com/d/1acPtoY30mvfuP90zk3UoyReD2bQBFGfE</url>
+      </image>
+      <image id="16">
+        <url>https://lh3.googleusercontent.com/d/1kvwS4DFXx34AhiufbPNGlanK_bDmb9OI</url>
+      </image>
+      <image id="17">
+        <url>https://lh3.googleusercontent.com/d/1IK328KP6hkGowtd1jZo0TIXNhcUb1u70</url>
+      </image>
+      <image id="18">
+        <url>https://lh3.googleusercontent.com/d/1W0212ZRoEGWWTPFVDt5wB-YwtsjCoOY1</url>
+      </image>
+      <image id="19">
+        <url>https://lh3.googleusercontent.com/d/1WO-NqpO8XYdKiEnFs-awHSep5N_QZ-Nv</url>
+      </image>
+      <image id="20">
+        <url>https://lh3.googleusercontent.com/d/1vXzZCBErhzcFhgRRf1xuAqaHP1quUklA</url>
+      </image>
+    </images>
+  </property>
+  <property>
+    <id>6791072</id>
+    <date>2026-12-13 09:00:00</date>
+    <ref>IG-APPARTAMENTO_4_PIANO_SENZA_ASCENSORE_AGRIGENTO</ref>
+    <price>55000</price>
+    <currency>EUR</currency>
+    <price_freq>sale</price_freq>
+    <part_ownership>0</part_ownership>
+    <leasehold>0</leasehold>
+    <new_build>0</new_build>
+    <type>Apartment</type>
+    <town>Agrigento</town>
+    <province>Agrigento</province>
+    <country>Italy</country>
+    <location>
+      <latitude>37.3106</latitude>
+      <longitude>13.5766</longitude>
+    </location>
+    <location_detail>Favara</location_detail>
+    <beds>3</beds>
+    <baths>1</baths>
+    <pool>0</pool>
+    <surface_area>
+      <built>120</built>
+      <plot>0</plot>
+    </surface_area>
+    <url>
+      <it>https://www.immobiliaregiancani.it/immobili/appartamento-4-piano-senza-ascensore-agrigento/</it>
+      <es>https://www.immobiliaregiancani.it/immobili/appartamento-4-piano-senza-ascensore-agrigento/</es>
+      <en>https://www.immobiliaregiancani.it/immobili/appartamento-4-piano-senza-ascensore-agrigento/</en>
+    </url>
+    <desc>
+      <it>Ammirate l&apos;atmosfera calda e curata di Appartamento in questo Appartamento a Favara. Un ambiente rifinito e ristrutturato a nuovo e ricco di fascino, studiato per regalarvi emozioni autentiche e massimo comfort all&apos;interno dei suoi 120 metri quadri complessivi, proposto a € 55.000. Cucina, 3 camere da letto un bagno un soggiorno Rifinito. Un&apos;opportunità immobiliare esclusiva presentata con passione e competenza. — Immobiliare Giancani</it>
+      <es>En venta: Apartamento en Agrigento (Sicilia, Italia), ubicado en Favara (92100), con una superficie total de 120 metri quadri y un precio de 55.000 EUR. Cuenta con 3 dormitorios y 1 baños, con espacios amplios y luminosos. Una excelente oportunidad inmobiliaria tanto para vivir todo el año como para inversión o segunda residencia en Italia. Ofrecemos asesoramiento completo técnico, urbanístico, catastral y notarial en todas las fases de la compraventa hasta la escritura pública. — Immobiliare Giancani</es>
+      <en>For sale: Apartment in Agrigento (Sicilia, Italy), located at Favara (92100), with a total surface area of 120 metri quadri and an asking price of 55.000 EUR. It features 3 bedrooms and 1 bathrooms, offering bright and comfortable living spaces. An ideal real estate opportunity in Italy for year-round living, a holiday home, or a high-value investment. We provide complete technical, cadastral, legal, and notarial assistance to international buyers from initial viewing through the final deed. — Immobiliare Giancani</en>
+    </desc>
+    <images>
+      <image id="1">
+        <url>https://lh3.googleusercontent.com/d/1-P8CjSQSyGpIXmANp3UDpNdnEQI8pWGB</url>
+      </image>
+      <image id="2">
+        <url>https://lh3.googleusercontent.com/d/1NrMABuy8OnrraFN3t9z9KKkSp03rjTEc</url>
+      </image>
+      <image id="3">
+        <url>https://lh3.googleusercontent.com/d/1aiz7PmnZtawWVoYELECsL5zMvnOjU9dP</url>
+      </image>
+      <image id="4">
+        <url>https://lh3.googleusercontent.com/d/1BTowZnmRtuRdC8A0rD1HLIWN_HygZG_l</url>
+      </image>
+      <image id="5">
+        <url>https://lh3.googleusercontent.com/d/1-dWsCTbWBFgFSSGma78Bln4NBvYAjg52</url>
+      </image>
+      <image id="6">
+        <url>https://lh3.googleusercontent.com/d/1zs2XfB7KFHrqGPGwtvWr4zTRpv9k_cV_</url>
+      </image>
+      <image id="7">
+        <url>https://lh3.googleusercontent.com/d/1cxdtg7zXzM_fVrCjjjaPyFCka6B69uTT</url>
+      </image>
+      <image id="8">
+        <url>https://lh3.googleusercontent.com/d/1F_vWZCb1ONHpLj_TsdYeK0bKKEo4SSBJ</url>
+      </image>
+      <image id="9">
+        <url>https://lh3.googleusercontent.com/d/1IVrabChMRhhbwdU8u4Yot5sVEeJ80OAr</url>
+      </image>
+      <image id="10">
+        <url>https://lh3.googleusercontent.com/d/1AIBt3lRLtjr5knPaWc_FTAGWU6U5cxUh</url>
+      </image>
+      <image id="11">
+        <url>https://lh3.googleusercontent.com/d/1HW_Os7w9MOUO7dfPEJJBKC--A6RH7bsS</url>
+      </image>
+      <image id="12">
+        <url>https://lh3.googleusercontent.com/d/1ASQ-cixbnvqRnizghpvrU_K18WHLgS1S</url>
+      </image>
+      <image id="13">
+        <url>https://lh3.googleusercontent.com/d/1Xmlskpm-oO7vehMDtvyvAp3cXXQPIKaw</url>
+      </image>
+      <image id="14">
+        <url>https://lh3.googleusercontent.com/d/1xezDoT9DsQPfZdlw_pFKzUyfb10zcl48</url>
+      </image>
+      <image id="15">
+        <url>https://lh3.googleusercontent.com/d/1PNmabQMCrvcdEDZfDV5wrT52RsmYamet</url>
+      </image>
+      <image id="16">
+        <url>https://lh3.googleusercontent.com/d/1riB4oTPdMFVGj7kQCaXCTZCGi5As6d8d</url>
+      </image>
+      <image id="17">
+        <url>https://lh3.googleusercontent.com/d/1wCNPTeasZ4mGHwvsLCezfFekw8CQVjGi</url>
+      </image>
+      <image id="18">
+        <url>https://lh3.googleusercontent.com/d/1e9FGkgSOZWgQwWP_lMX2h3gyf1UOEcRy</url>
+      </image>
+      <image id="19">
+        <url>https://lh3.googleusercontent.com/d/1_9Y-pCAoFHYv-nGYOgrI7CBV_xl0ycK6</url>
+      </image>
+      <image id="20">
+        <url>https://lh3.googleusercontent.com/d/1qn3UI8PnKIM-bSPNuaIBvSGOV3hx5sBz</url>
+      </image>
+    </images>
+  </property>
+  <property>
+    <id>1411675</id>
+    <date>2026-12-13 09:00:00</date>
+    <ref>IG-APPARTAMENTO_4_PIANO_CON_ASCENSORE_VIA_ALDO_MORO</ref>
+    <price>85000</price>
+    <currency>EUR</currency>
+    <price_freq>sale</price_freq>
+    <part_ownership>0</part_ownership>
+    <leasehold>0</leasehold>
+    <new_build>0</new_build>
+    <type>Apartment</type>
+    <town>Agrigento</town>
+    <province>Agrigento</province>
+    <country>Italy</country>
+    <location>
+      <latitude>37.3106</latitude>
+      <longitude>13.5766</longitude>
+    </location>
+    <location_detail>Favara</location_detail>
+    <beds>3</beds>
+    <baths>2</baths>
+    <pool>0</pool>
+    <surface_area>
+      <built>180</built>
+      <plot>0</plot>
+    </surface_area>
+    <url>
+      <it>https://www.immobiliaregiancani.it/immobili/appartamento-4-piano-con-ascensore-via-aldo-moro/</it>
+      <es>https://www.immobiliaregiancani.it/immobili/appartamento-4-piano-con-ascensore-via-aldo-moro/</es>
+      <en>https://www.immobiliaregiancani.it/immobili/appartamento-4-piano-con-ascensore-via-aldo-moro/</en>
+    </url>
+    <desc>
+      <it>Appartamento 4 piano con ascensore 2 bagni soggiorno ingresso cucina 3 camere da letto esposto a sud ovest vista panoramica su Agrigento campagne Agrigentine e via Aldo moro favara. Scheda tecnica: immobile di tipologia Appartamento con superficie di 180 metri quadri situato in Favara, Agrigento (92100), Sicilia, Italia. — Immobiliare Giancani</it>
+      <es>En venta: Apartamento en Agrigento (Sicilia, Italia), ubicado en Favara (92100), con una superficie total de 180 metri quadri y un precio de 85.000 EUR. Cuenta con 3 dormitorios y 2 baños, con espacios amplios y luminosos. Una excelente oportunidad inmobiliaria tanto para vivir todo el año como para inversión o segunda residencia en Italia. Ofrecemos asesoramiento completo técnico, urbanístico, catastral y notarial en todas las fases de la compraventa hasta la escritura pública. — Immobiliare Giancani</es>
+      <en>For sale: Apartment in Agrigento (Sicilia, Italy), located at Favara (92100), with a total surface area of 180 metri quadri and an asking price of 85.000 EUR. It features 3 bedrooms and 2 bathrooms, offering bright and comfortable living spaces. An ideal real estate opportunity in Italy for year-round living, a holiday home, or a high-value investment. We provide complete technical, cadastral, legal, and notarial assistance to international buyers from initial viewing through the final deed. — Immobiliare Giancani</en>
+    </desc>
+    <images>
+      <image id="1">
+        <url>https://lh3.googleusercontent.com/d/1Q2a2r-E638UoFS8R4Cg1F13L8Lydqljg</url>
+      </image>
+      <image id="2">
+        <url>https://lh3.googleusercontent.com/d/1EfmWitrHl21xF9mMX0wYmK72TSXiQ-Kv</url>
+      </image>
+      <image id="3">
+        <url>https://lh3.googleusercontent.com/d/1K542mQM1pQWWnqNEvtvYOiWnQ1CjLt1O</url>
+      </image>
+      <image id="4">
+        <url>https://lh3.googleusercontent.com/d/171xwr72HsSyVUmkk0mnfDwoLWmOHUxek</url>
+      </image>
+      <image id="5">
+        <url>https://lh3.googleusercontent.com/d/1LI6gEYeJF_0aOZ1v-NHoT5SOIFkatCC0</url>
+      </image>
+      <image id="6">
+        <url>https://lh3.googleusercontent.com/d/1RGMwf4pAadihIkkSF6c19NOrdRlSAmdr</url>
+      </image>
+      <image id="7">
+        <url>https://lh3.googleusercontent.com/d/1YNptlE-ya9sgMKYcmlrC5hbjz8O8XHi3</url>
+      </image>
+      <image id="8">
+        <url>https://lh3.googleusercontent.com/d/1u4XKcN3khzpCBRmgdKQ5DbyTTl4J5d5W</url>
+      </image>
+      <image id="9">
+        <url>https://lh3.googleusercontent.com/d/1dMGew4n72arE6HN58k1tj3lQzAz2eZFb</url>
+      </image>
+      <image id="10">
+        <url>https://lh3.googleusercontent.com/d/1KXdAqT3MLpSaypMgpsEouDexw3l-TqFq</url>
+      </image>
+      <image id="11">
+        <url>https://lh3.googleusercontent.com/d/1PBZNmAeqNk9L2ollP5vsewmFK7-qEdz6</url>
+      </image>
+      <image id="12">
+        <url>https://lh3.googleusercontent.com/d/1lltUGuqLX8mePMWLaqAcjj4ZzRHLB2U_</url>
+      </image>
+      <image id="13">
+        <url>https://lh3.googleusercontent.com/d/1IGH0TCqiagJYK--px4cOtyrHDm8Pbd99</url>
+      </image>
+      <image id="14">
+        <url>https://lh3.googleusercontent.com/d/19vk7kDz_r8FtkbglJiql44EuCaRcqvnt</url>
+      </image>
+      <image id="15">
+        <url>https://lh3.googleusercontent.com/d/1lbSQgRA1B4JLV_G15-Q78TzNUA_gxADT</url>
+      </image>
+      <image id="16">
+        <url>https://lh3.googleusercontent.com/d/1oN98YufEav_tYwpd30aHImS7guZTadQp</url>
+      </image>
+      <image id="17">
+        <url>https://lh3.googleusercontent.com/d/1rlop4z0ZQrSrt-1s5zSyrkah_ExngPjz</url>
+      </image>
+      <image id="18">
+        <url>https://lh3.googleusercontent.com/d/1vgQCyIc4LLY-e3_GQ2N0VmuAMznhPyTn</url>
+      </image>
+      <image id="19">
+        <url>https://lh3.googleusercontent.com/d/17mPU_IiDiaubtuT1np94h5026zPvfXzR</url>
+      </image>
+      <image id="20">
+        <url>https://lh3.googleusercontent.com/d/1fNNV1E0_dEBL702qz6jDKwHo0Uzu7qKg</url>
+      </image>
+    </images>
+  </property>
+  <property>
+    <id>4675427</id>
+    <date>2026-12-13 09:00:00</date>
+    <ref>IG-CANNERO_RIVIERA_LAGO_MAGGIORE</ref>
+    <price>150000</price>
+    <currency>EUR</currency>
+    <price_freq>sale</price_freq>
+    <part_ownership>0</part_ownership>
+    <leasehold>0</leasehold>
+    <new_build>0</new_build>
+    <type>Apartment</type>
+    <town>Cannero Riviera</town>
+    <province>Verbano-Cusio-Ossola</province>
+    <country>Italy</country>
+    <location>
+      <latitude>46.0233</latitude>
+      <longitude>8.6869</longitude>
+    </location>
+    <location_detail>Cannero Riviera (VB) - Lago Maggiore</location_detail>
+    <beds>3</beds>
+    <baths>1</baths>
+    <pool>0</pool>
+    <surface_area>
+      <built>90</built>
+      <plot>0</plot>
+    </surface_area>
+    <url>
+      <it>https://www.immobiliaregiancani.it/immobili/cannero-riviera-lago-maggiore/</it>
+      <es>https://www.immobiliaregiancani.it/immobili/cannero-riviera-lago-maggiore/</es>
+      <en>https://www.immobiliaregiancani.it/immobili/cannero-riviera-lago-maggiore/</en>
+    </url>
+    <desc>
+      <it>Benvenuti a Cannero Riviera sul Lago Maggiore: un&apos;incantevole dimora di novanta metri quadri proposta a 150.000 €, dove la quiete del lago e il fascino della natura si fondono in un&apos;esperienza abitativa senza tempo. Spazi rifiniti con cura e un&apos;atmosfera unica, ideali per chi cerca relax o un investimento prestigioso. Scheda tecnica: immobile di tipologia Appartamento con superficie di 90 metri quadri situato in Cannero Riviera (VB) - Lago Maggiore, Cannero Riviera (28821), Piemonte, Italia. — Immobiliare Giancani</it>
+      <es>En venta: Apartamento en Cannero Riviera (Piemonte, Italia), ubicado en Cannero Riviera (VB) - Lago Maggiore (28821), con una superficie total de 90 metri quadri y un precio de 150.000 EUR. Cuenta con 3 dormitorios y 1 baños, con espacios amplios y luminosos. Una excelente oportunidad inmobiliaria tanto para vivir todo el año como para inversión o segunda residencia en Italia. Ofrecemos asesoramiento completo técnico, urbanístico, catastral y notarial en todas las fases de la compraventa hasta la escritura pública. — Immobiliare Giancani</es>
+      <en>For sale: Apartment in Cannero Riviera (Piemonte, Italy), located at Cannero Riviera (VB) - Lago Maggiore (28821), with a total surface area of 90 metri quadri and an asking price of 150.000 EUR. It features 3 bedrooms and 1 bathrooms, offering bright and comfortable living spaces. An ideal real estate opportunity in Italy for year-round living, a holiday home, or a high-value investment. We provide complete technical, cadastral, legal, and notarial assistance to international buyers from initial viewing through the final deed. — Immobiliare Giancani</en>
+    </desc>
+    <images>
+      <image id="1">
+        <url>https://lh3.googleusercontent.com/d/1ySiRhbdekzjRk4wqrmQdYQmb-mM3BtUZ</url>
+      </image>
+      <image id="2">
+        <url>https://lh3.googleusercontent.com/d/1sgwrQfV492iyQBnS0506zzaU02XnGooK</url>
+      </image>
+      <image id="3">
+        <url>https://lh3.googleusercontent.com/d/1HQuROGXZfUYd8efNpnqXrMmq_a417aLD</url>
+      </image>
+      <image id="4">
+        <url>https://lh3.googleusercontent.com/d/1TndjnmyiaCWqse4FqW0HYkcibvxotV5W</url>
+      </image>
+      <image id="5">
+        <url>https://lh3.googleusercontent.com/d/1SYglbVl6-z9V5tgo_kCB2lvr3DwiKrEZ</url>
+      </image>
+      <image id="6">
+        <url>https://lh3.googleusercontent.com/d/1G2PadW72YXjwZ324lPIWkYTJi7HTI3Xi</url>
+      </image>
+      <image id="7">
+        <url>https://lh3.googleusercontent.com/d/1veFBKLEi1KiTsFg3gC9DuNH4Z8TtPgIX</url>
+      </image>
+      <image id="8">
+        <url>https://lh3.googleusercontent.com/d/1sT7bmsa1F1OzBIPBaY2iToyIT0T1gDog</url>
+      </image>
+      <image id="9">
+        <url>https://lh3.googleusercontent.com/d/1RHvU9KC8pQFYd-P_h2P15v8EORrP9Nm3</url>
+      </image>
+      <image id="10">
+        <url>https://lh3.googleusercontent.com/d/1ectCnDxpIZ5SnWWKJCuvtOa6-OAuDjwO</url>
+      </image>
+      <image id="11">
+        <url>https://lh3.googleusercontent.com/d/12EGV-lPPj1ktxrrMRc2gbHLusTOoJ5yi</url>
+      </image>
+      <image id="12">
+        <url>https://lh3.googleusercontent.com/d/1KC6t0_OAcSgC3GIikdhojC74XvPV1OWQ</url>
+      </image>
+      <image id="13">
+        <url>https://lh3.googleusercontent.com/d/1QTy6ZZi6VvU6WO4wMr0dhMieLAvM5Jwa</url>
+      </image>
+      <image id="14">
+        <url>https://lh3.googleusercontent.com/d/1b5JucvkJR2k3Hrn0ycNPJt_4K_wnNwbN</url>
+      </image>
+      <image id="15">
+        <url>https://lh3.googleusercontent.com/d/1ObLMqUP2l2z7_j6C17ZItlkqWbUYGMmH</url>
+      </image>
+    </images>
+  </property>
+  <property>
+    <id>2502000</id>
+    <date>2026-12-13 09:00:00</date>
+    <ref>IG-TERRENO_17_000_MQ_A_35_000</ref>
+    <price>35000</price>
+    <currency>EUR</currency>
+    <price_freq>sale</price_freq>
+    <part_ownership>0</part_ownership>
+    <leasehold>0</leasehold>
+    <new_build>0</new_build>
+    <type>Land</type>
+    <town>Favara</town>
+    <province>Agrigento</province>
+    <country>Italy</country>
+    <location>
+      <latitude>37.3175</latitude>
+      <longitude>13.6589</longitude>
+    </location>
+    <location_detail>Contrada Casena</location_detail>
+    <beds>0</beds>
+    <baths>0</baths>
+    <pool>0</pool>
+    <surface_area>
+      <built>0</built>
+      <plot>17000</plot>
+    </surface_area>
+    <url>
+      <it>https://www.immobiliaregiancani.it/immobili/terreno-17-000-metri-quadri-a-35-000/</it>
+      <es>https://www.immobiliaregiancani.it/immobili/terreno-17-000-metri-quadri-a-35-000/</es>
+      <en>https://www.immobiliaregiancani.it/immobili/terreno-17-000-metri-quadri-a-35-000/</en>
+    </url>
+    <desc>
+      <it>Immaginate di alzare lo sguardo verso il cielo, dove l’aria di Favara si respira a pieni polmoni e il silenzio della natura vi avvolge in un abbraccio protetto. Qui, su questi ampi diciassette mila metri quadri, ogni albero da frutto racconta una storia di radici profonde e di futuro luminoso da costruire. È il vostro spazio per un sogno concreto, tra ulivi secolari e nuovi orizzonti. Dal cielo, in sedici e novanta metri quadri di pura bellezza a Favara Contrata Casena, l&apos;uliveto e il frutteto sussurrano la promessa di un futuro costruito con le proprie mani. Qui, ogni albero e ogni raggio di sole diventa materia prima per la tua abitazione o il tuo parco fotovoltaico, trasformando il paesaggio in un investimento vivente. Un orizzonte senza limiti da plasmare a tua immagine. Immaginate il volo silenzioso del drone che svela quattordicimila metri quadri di terra viva, dove ulivi secolari e mandorli sussurrano la promessa di un futuro radicato nella natura. Qui, a Favara, ogni albero è un invito a costruire la vostra casa dei sogni o a far fiorire un parco fotovoltaico, trasformando la luce del sole in energia per la vita. Un’eredità verde dal valore inestimabile, offerta a soli trentacinquemila euro. Dal drone, il cuore verde di Favara si svela in tutta la sua maestosa estensione, dove l&apos;aria profuma di ulivo e mandorlo. Qui, su diciassettemila metri quadri, non acquistate solo un terreno, ma il possibile: il luogo dove costruirete la vostra casa o dove i raggi del sole si trasformeranno in energia pulita. Un futuro che ha già radici profonde. — Immobiliare Giancani</it>
+      <es>En venta: Terreno en Favara (Sicilia, Italia), ubicado en Contrada Casena (92026), con una superficie total de 17000 metri quadri y un precio de 35.000 EUR. Una excelente oportunidad inmobiliaria tanto para vivir todo el año como para inversión o segunda residencia en Italia. Ofrecemos asesoramiento completo técnico, urbanístico, catastral y notarial en todas las fases de la compraventa hasta la escritura pública. — Immobiliare Giancani</es>
+      <en>For sale: Land plot in Favara (Sicilia, Italy), located at Contrada Casena (92026), with a total surface area of 17000 metri quadri and an asking price of 35.000 EUR. An ideal real estate opportunity in Italy for year-round living, a holiday home, or a high-value investment. We provide complete technical, cadastral, legal, and notarial assistance to international buyers from initial viewing through the final deed. — Immobiliare Giancani</en>
+    </desc>
+    <images>
+      <image id="1">
+        <url>https://lh3.googleusercontent.com/d/1G5wxLG8wt_hDB-MiHG7a4C6chIpW94_T</url>
+      </image>
+      <image id="2">
+        <url>https://lh3.googleusercontent.com/d/1PlWUlSWvp7ns6FDxlmlolKQx_meUsttH</url>
+      </image>
+      <image id="3">
+        <url>https://lh3.googleusercontent.com/d/1XgsRgxUGybUL32mm7qjDZvukYuPUwHGw</url>
+      </image>
+      <image id="4">
+        <url>https://lh3.googleusercontent.com/d/11CyeeBXB7nOIvr-9GezFQbBZ1_ogA4fw</url>
+      </image>
+      <image id="5">
+        <url>https://lh3.googleusercontent.com/d/1YBEqxrNx37-QK9XT101-IWwzZom2wetx</url>
+      </image>
+      <image id="6">
+        <url>https://lh3.googleusercontent.com/d/1xO3T-8-IOghJxCxu8sA5SSbhF80Mm0oU</url>
+      </image>
+      <image id="7">
+        <url>https://lh3.googleusercontent.com/d/1BXSTCufsR7vujJGyCbvLoFwL5tF_Eca9</url>
+      </image>
+      <image id="8">
+        <url>https://lh3.googleusercontent.com/d/1Tr3pxr_mEp1qED42pNXvogMoC_tJ01NZ</url>
+      </image>
+      <image id="9">
+        <url>https://lh3.googleusercontent.com/d/1RNGHFL5SZxm4bSXXjRW3JY8LIyjZNaJz</url>
+      </image>
+      <image id="10">
+        <url>https://lh3.googleusercontent.com/d/1r0JelqiJ8le-743a6I3KvUya2qSaCCuf</url>
+      </image>
+    </images>
+  </property>
+  <property>
+    <id>3825505</id>
+    <date>2026-12-13 09:00:00</date>
+    <ref>IG-VILLA_ZINGARELLO</ref>
+    <price>95000</price>
+    <currency>EUR</currency>
+    <price_freq>sale</price_freq>
+    <part_ownership>0</part_ownership>
+    <leasehold>0</leasehold>
+    <new_build>0</new_build>
+    <type>Villa</type>
+    <town>Agrigento</town>
+    <province>Agrigento</province>
+    <country>Italy</country>
+    <location>
+      <latitude>37.3106</latitude>
+      <longitude>13.5766</longitude>
+    </location>
+    <location_detail>Contrada Zingarello</location_detail>
+    <beds>2</beds>
+    <baths>2</baths>
+    <pool>0</pool>
+    <surface_area>
+      <built>120</built>
+      <plot>0</plot>
+    </surface_area>
+    <url>
+      <it>https://www.immobiliaregiancani.it/immobili/villa-zingarello/</it>
+      <es>https://www.immobiliaregiancani.it/immobili/villa-zingarello/</es>
+      <en>https://www.immobiliaregiancani.it/immobili/villa-zingarello/</en>
+    </url>
+    <desc>
+      <it>Aprite le porte ed entrate in questo suggestivo terrazzo: una magnifica apertura verso l&apos;orizzonte dove respirare libertà e godersi la brezza siciliana. Immaginate la magia di un aperitivo al tramonto sotto le stelle o la quiete di una colazione all&apos;aperto, un plus irrinunciabile che valorizza i 120 metri quadri di questo Villa a Zingarello, proposto a € 95000. Lo sfogo all&apos;aperto che trasforma ogni bella giornata in un momento di vacanza quotidiana. Ammirate l&apos;atmosfera calda e curata di Villa in questo splendido Villa a Zingarello. Un ambiente rifinito e ristrutturato a nuovo con Ceramica, porte in legno e ricco di fascino, studiato per regalarvi emozioni autentiche e massimo comfort all&apos;interno dei suoi 120 metri quadri complessivi, proposto a € 95000. Un&apos;opportunità immobiliare esclusiva presentata con passione e competenza da Immobiliare Giancani — Immobiliare Giancani</it>
+      <es>En venta: Villa en Agrigento (Sicilia, Italia), ubicado en Contrada Zingarello (92100), con una superficie total de 120 metri quadri y un precio de 95.000 EUR. Cuenta con 2 dormitorios y 2 baños, con espacios amplios y luminosos. Una excelente oportunidad inmobiliaria tanto para vivir todo el año como para inversión o segunda residencia en Italia. Ofrecemos asesoramiento completo técnico, urbanístico, catastral y notarial en todas las fases de la compraventa hasta la escritura pública. — Immobiliare Giancani</es>
+      <en>For sale: Villa in Agrigento (Sicilia, Italy), located at Contrada Zingarello (92100), with a total surface area of 120 metri quadri and an asking price of 95.000 EUR. It features 2 bedrooms and 2 bathrooms, offering bright and comfortable living spaces. An ideal real estate opportunity in Italy for year-round living, a holiday home, or a high-value investment. We provide complete technical, cadastral, legal, and notarial assistance to international buyers from initial viewing through the final deed. — Immobiliare Giancani</en>
+    </desc>
+    <images>
+      <image id="1">
+        <url>https://lh3.googleusercontent.com/d/1ZeFvgW36oabdrE0lGUzuTg2kcx8vJgBT</url>
+      </image>
+      <image id="2">
+        <url>https://lh3.googleusercontent.com/d/1zeOZS7u0IrqpowjDcFkzcUpB0L8fDfdz</url>
+      </image>
+      <image id="3">
+        <url>https://lh3.googleusercontent.com/d/1bdWxGipaaxYtWDVtJQj0lCwteIt3WdZ0</url>
+      </image>
+      <image id="4">
+        <url>https://lh3.googleusercontent.com/d/1xPHSBj3M6kMdpHp0Z7oEKFnOXucZT7qp</url>
+      </image>
+      <image id="5">
+        <url>https://lh3.googleusercontent.com/d/1QvKjG4931__KaSvE2f-l6xt7PVjBC50C</url>
+      </image>
+      <image id="6">
+        <url>https://lh3.googleusercontent.com/d/1zVqIQHfQltL7-UWczLGSX4GBV9-DMFET</url>
+      </image>
+      <image id="7">
+        <url>https://lh3.googleusercontent.com/d/1pFzKXACUC5Q3idF1oaeQHx0GSihp8q4w</url>
+      </image>
+    </images>
+  </property>
+  <property>
+    <id>6730211</id>
+    <date>2026-12-13 09:00:00</date>
+    <ref>IG-APPARTAMENTO_2_PIANO_VIA_PAVIA_CON_VISTA_PANORAMICA</ref>
+    <price>38000</price>
+    <currency>EUR</currency>
+    <price_freq>sale</price_freq>
+    <part_ownership>0</part_ownership>
+    <leasehold>0</leasehold>
+    <new_build>0</new_build>
+    <type>Apartment</type>
+    <town>Favara</town>
+    <province>Agrigento</province>
+    <country>Italy</country>
+    <location>
+      <latitude>37.3175</latitude>
+      <longitude>13.6589</longitude>
+    </location>
+    <location_detail>Via Pavia</location_detail>
+    <beds>5</beds>
+    <baths>2</baths>
+    <pool>0</pool>
+    <surface_area>
+      <built>120</built>
+      <plot>0</plot>
+    </surface_area>
+    <url>
+      <it>https://www.immobiliaregiancani.it/immobili/appartamento-2-piano-via-pavia-con-vista-panoramica/</it>
+      <es>https://www.immobiliaregiancani.it/immobili/appartamento-2-piano-via-pavia-con-vista-panoramica/</es>
+      <en>https://www.immobiliaregiancani.it/immobili/appartamento-2-piano-via-pavia-con-vista-panoramica/</en>
+    </url>
+    <desc>
+      <it>Immagina di svegliarti con la luce dorata del mattino che ti accarezza, aprendo le finestre su una vista panoramica che abbraccia tutta Favara. In questi 120 metri quadri, ogni angolo respira serenità, un rifugio curato e luminoso pronto a custodire i tuoi momenti più preziosi. Vivi l’equilibrio perfetto tra comfort e bellezza. Qui la luce del tramonto si espande in un’infinita tavolozza dorata, avvolgendoti con la vista panoramica sulla città di Favara che trasforma ogni sera in un momento di pura contemplazione. Sono centoventi metri quadri di respiro ampio e armonioso, dove lo stato curato e le finiture di qualità accolgono la tua quotidianità con un’eleganza serena e senza tempo. Un rifugio di pace a trentottomila euro, dove il lusso è lo spazio che ti allarga l’anima. Qui a Favara, la luce dorata abbraccia questi 120 metri quadri, offrendo una vista panoramica sulla città che trasforma ogni tramonto in un ricordo indelebile. L&apos;atmosfera, resa viva dai rifacimenti curati, accoglie chi cerca un nido sereno dove il benessere quotidiano incontra il comfort di spazi ampi e luminosi. Un&apos;opportunità unica, firmata da. Immaginate di sintonizzarvi con l&apos;anima di Favara da questo appartamento di 120 metri quadri, dove la luce naturale accarezza spazi curati e parzialmente ristrutturati che emanano una quiete rigenerante. Ogni sguardo si perde nella vista panoramica sulla città, trasformando il quotidiano in uno spettacolo di vita che avvolge il cuore. Un rifugio prezioso, pronto a custodire i vostri sogni. — Immobiliare Giancani</it>
+      <es>En venta: Apartamento en Favara (Sicilia, Italia), ubicado en Via Pavia (92026), con una superficie total de 120 metri quadri y un precio de 38.000 EUR. Cuenta con 5 dormitorios y 2 baños, con espacios amplios y luminosos. Una excelente oportunidad inmobiliaria tanto para vivir todo el año como para inversión o segunda residencia en Italia. Ofrecemos asesoramiento completo técnico, urbanístico, catastral y notarial en todas las fases de la compraventa hasta la escritura pública. — Immobiliare Giancani</es>
+      <en>For sale: Apartment in Favara (Sicilia, Italy), located at Via Pavia (92026), with a total surface area of 120 metri quadri and an asking price of 38.000 EUR. It features 5 bedrooms and 2 bathrooms, offering bright and comfortable living spaces. An ideal real estate opportunity in Italy for year-round living, a holiday home, or a high-value investment. We provide complete technical, cadastral, legal, and notarial assistance to international buyers from initial viewing through the final deed. — Immobiliare Giancani</en>
+    </desc>
+    <images>
+      <image id="1">
+        <url>https://lh3.googleusercontent.com/d/12DCZfaRB3l2LzlKLsLD_idBzD65ipBhM</url>
+      </image>
+      <image id="2">
+        <url>https://lh3.googleusercontent.com/d/1PRIpYU4393BOh59fKf35eAVx0ltt2Wh9</url>
+      </image>
+      <image id="3">
+        <url>https://lh3.googleusercontent.com/d/1fFhSisL6d4mYTFaW_GpBo_b2Iew21-ud</url>
+      </image>
+      <image id="4">
+        <url>https://lh3.googleusercontent.com/d/1gw9c_SoAkCqulv0kxUGsQQ5k6xNuNfE3</url>
+      </image>
+      <image id="5">
+        <url>https://lh3.googleusercontent.com/d/1OOvekrkuqsG5th9ia9idVGm9W7E7MZAw</url>
+      </image>
+      <image id="6">
+        <url>https://lh3.googleusercontent.com/d/1-SFukmXSEvJnXrVyMgAw4TW6wgoqsUu7</url>
+      </image>
+      <image id="7">
+        <url>https://lh3.googleusercontent.com/d/1eKIwXq867oKbMHpqjN0-GY4togfLwjER</url>
+      </image>
+      <image id="8">
+        <url>https://lh3.googleusercontent.com/d/1TBwWfN8GF8eRgfMMcQ3WpWB-K8VsU4mk</url>
+      </image>
+      <image id="9">
+        <url>https://lh3.googleusercontent.com/d/1znoPAkkG0HBVdelsnISuxLYVTk8Kukxv</url>
+      </image>
+      <image id="10">
+        <url>https://lh3.googleusercontent.com/d/1PDIKfB9M-C1zBKsxWS3ExhwUIQHWPdzZ</url>
+      </image>
+      <image id="11">
+        <url>https://lh3.googleusercontent.com/d/1MmtgqMMY4YDtHCyAWwaQMYLeRNInHQ_v</url>
+      </image>
+      <image id="12">
+        <url>https://lh3.googleusercontent.com/d/1P_NmTAzKEKQP6xv7nXF0-YigFfIC47oj</url>
+      </image>
+      <image id="13">
+        <url>https://lh3.googleusercontent.com/d/1SafK80HiFSgXTexkY9ESHIn22cFi1FOS</url>
+      </image>
+      <image id="14">
+        <url>https://lh3.googleusercontent.com/d/1bNq5NmCdFprce6tYp_dgccKJuE8Npg4B</url>
+      </image>
+      <image id="15">
+        <url>https://lh3.googleusercontent.com/d/1Qf-iOfPXjSlQmupYt1_PfzhwVqEKoSKa</url>
+      </image>
+      <image id="16">
+        <url>https://lh3.googleusercontent.com/d/12pqQFv2UqPp8aqfBQbSFD9iE5jfVgjSE</url>
+      </image>
+      <image id="17">
+        <url>https://lh3.googleusercontent.com/d/1RUqwWmz_-zTsCjGV1xGU2_W9I-oucOHx</url>
+      </image>
+      <image id="18">
+        <url>https://lh3.googleusercontent.com/d/1Uvq70QOWz1Gx7eaBI1xgowAgmkWFNB77</url>
+      </image>
+      <image id="19">
+        <url>https://lh3.googleusercontent.com/d/1Iqjf-jz2TcHIb1qdNCJGgXd0ecsyuH7b</url>
+      </image>
+      <image id="20">
+        <url>https://lh3.googleusercontent.com/d/1nItYzESNbNc3NScCA32fgDfNIMoSA6JL</url>
+      </image>
+    </images>
+  </property>
+  <property>
+    <id>4097779</id>
+    <date>2026-12-13 09:00:00</date>
+    <ref>IG-APPARTAMENTO_PRIMO_PIANO_RIFINITO_AD_ARAGONA_CON_BOX_AUTO</ref>
+    <price>85000</price>
+    <currency>EUR</currency>
+    <price_freq>sale</price_freq>
+    <part_ownership>0</part_ownership>
+    <leasehold>0</leasehold>
+    <new_build>0</new_build>
+    <type>Apartment</type>
+    <town>Aragona</town>
+    <province>Agrigento</province>
+    <country>Italy</country>
+    <location>
+      <latitude>37.4067</latitude>
+      <longitude>13.6194</longitude>
+    </location>
+    <location_detail>Aragona</location_detail>
+    <beds>3</beds>
+    <baths>2</baths>
+    <pool>0</pool>
+    <surface_area>
+      <built>120</built>
+      <plot>0</plot>
+    </surface_area>
+    <url>
+      <it>https://www.immobiliaregiancani.it/immobili/appartamento-primo-piano-rifinito-ad-aragona-con-box-auto/</it>
+      <es>https://www.immobiliaregiancani.it/immobili/appartamento-primo-piano-rifinito-ad-aragona-con-box-auto/</es>
+      <en>https://www.immobiliaregiancani.it/immobili/appartamento-primo-piano-rifinito-ad-aragona-con-box-auto/</en>
+    </url>
+    <desc>
+      <it>Immagina di aprire le finestre su Aragona, lasciandoti avvolgere dalla luce calda che accarezza i 120 metri quadri di questo rifugio moderno, dove il comfort di tre camere e due bagni ti accoglie con un silenzio riposante. L’arredo curato e la luminosità del soggiorno diventano il palcoscenico dei tuoi momenti più preziosi, completati dalla praticità esclusiva del box auto su due livelli. Un’oasi di benessere pronta ad accogliere la tua vita. Qui, oltre il vetro, la luce di Aragona danza sui 120 metri quadri di un rifugio perfetto, dove il lusso moderno incontra la calura del sole. Ogni angolo, dai mobili su misura al box auto, racconta una storia di cura maniacale e comfort assoluto. Benvenuti nella vostra nuova vita. Sentite il profumo di una vita rigenerata in questi 120 metri quadri, dove ogni angolo ristrutturato a nuovo accoglie la luce con la nobiltà dei mobili inclusi e la praticità del box auto su due livelli. È qui che il vostro quotidiano si trasforma in un rituale di benessere, tra la convivialità della zona pranzo e la quiete protetta delle tre camere. Benvenuti nel vostro nuovo inizio. Qui, dove la luce di Aragona accarezza ogni angolo, i 120 metri quadri si trasformano in un rifugio di serenità, pronto a ospitare i tuoi momenti più preziosi con finiture nuove e mobili eleganti. L&apos;apertura della cucina diventa il cuore pulsante della casa, profumata di caffè e di convivialità, mentre le ampie camere promettono notti di riposo profondo e rigenerante. Vivi la magia di un lusso accessibile, l&apos;orgoglio di un&apos;abitazione completa e curata in ogni dettaglio. — Immobiliare Giancani</it>
+      <es>En venta: Apartamento en Aragona (Sicilia, Italia), ubicado en Aragona (92021), con una superficie total de 120 metri quadri y un precio de 85.000 EUR. Cuenta con 3 dormitorios y 2 baños, con espacios amplios y luminosos. Una excelente oportunidad inmobiliaria tanto para vivir todo el año como para inversión o segunda residencia en Italia. Ofrecemos asesoramiento completo técnico, urbanístico, catastral y notarial en todas las fases de la compraventa hasta la escritura pública. — Immobiliare Giancani</es>
+      <en>For sale: Apartment in Aragona (Sicilia, Italy), located at Aragona (92021), with a total surface area of 120 metri quadri and an asking price of 85.000 EUR. It features 3 bedrooms and 2 bathrooms, offering bright and comfortable living spaces. An ideal real estate opportunity in Italy for year-round living, a holiday home, or a high-value investment. We provide complete technical, cadastral, legal, and notarial assistance to international buyers from initial viewing through the final deed. — Immobiliare Giancani</en>
+    </desc>
+    <images>
+      <image id="1">
+        <url>https://lh3.googleusercontent.com/d/15uuETuZVsZ1eOoxkv-YMM_8mngBkpHT3</url>
+      </image>
+      <image id="2">
+        <url>https://lh3.googleusercontent.com/d/1wpdhdsPmuHzakMSop_UZ4NLommt9W_N_</url>
+      </image>
+      <image id="3">
+        <url>https://lh3.googleusercontent.com/d/1KAklsEYIarZUWoMzzP60O-pK4ZpSMz7z</url>
+      </image>
+      <image id="4">
+        <url>https://lh3.googleusercontent.com/d/1lkxt1L8-UosPJ-92-dh5y9VLEvv0DPsk</url>
+      </image>
+      <image id="5">
+        <url>https://lh3.googleusercontent.com/d/1XbJq-_PNHZK5i8lHUiDURVTpMru39PgV</url>
+      </image>
+      <image id="6">
+        <url>https://lh3.googleusercontent.com/d/1ThNIQlZJSf1YoX4l6-fT_WF3RrDEwPzi</url>
+      </image>
+      <image id="7">
+        <url>https://lh3.googleusercontent.com/d/13epOOoRlpodfbPmq1wGxgPHaGnZkdIHn</url>
+      </image>
+      <image id="8">
+        <url>https://lh3.googleusercontent.com/d/1bquJZIJxqYFKIpYXdSAv0VuSkagNlbth</url>
+      </image>
+      <image id="9">
+        <url>https://lh3.googleusercontent.com/d/181i6MJReW6tI_MDVuJGl2rLcOwauXtdB</url>
+      </image>
+      <image id="10">
+        <url>https://lh3.googleusercontent.com/d/14I1OjohNtZA5p9Xbj01eknN-Ukvpzu-h</url>
+      </image>
+      <image id="11">
+        <url>https://lh3.googleusercontent.com/d/1pAUFNexFfT7wc_5fj44rWgCop7mUB5Y5</url>
+      </image>
+      <image id="12">
+        <url>https://lh3.googleusercontent.com/d/1xt4nwiVgj_hY_MoOTHfN3e336mriUYXX</url>
+      </image>
+      <image id="13">
+        <url>https://lh3.googleusercontent.com/d/1Mfc01rwE9rN1ROznh8qPYGgd73ab47LJ</url>
+      </image>
+      <image id="14">
+        <url>https://lh3.googleusercontent.com/d/1TreKP88hYr7ReCequmtDpHsvqLc4WU_w</url>
+      </image>
+      <image id="15">
+        <url>https://lh3.googleusercontent.com/d/1hKDXfDHWOy5WHhvt9SNXSj0kjbn85kHA</url>
+      </image>
+      <image id="16">
+        <url>https://lh3.googleusercontent.com/d/1yuqk6hbRz5O-Vo0CDUCQUzZfBjAQEUTD</url>
+      </image>
+      <image id="17">
+        <url>https://lh3.googleusercontent.com/d/1F9leXjwRmlKCD86MOo4Dg3opj4FwDw0L</url>
+      </image>
+      <image id="18">
+        <url>https://lh3.googleusercontent.com/d/1oyEFL3XOxvjEVtS3bV6AQpl1W--RZ798</url>
+      </image>
+      <image id="19">
+        <url>https://lh3.googleusercontent.com/d/1llpMzj5SX-Kqq8omeUVAasXnQY3hB3m3</url>
+      </image>
+      <image id="20">
+        <url>https://lh3.googleusercontent.com/d/1HU_NUYIGbFlFV68Ec6zNcaDwWiMGd7WK</url>
+      </image>
+    </images>
+  </property>
+  <property>
+    <id>8277563</id>
+    <date>2026-12-13 09:00:00</date>
+    <ref>IG-APPARTAMENTO_PIANO_TERRA_FAVARA</ref>
+    <price>48000</price>
+    <currency>EUR</currency>
+    <price_freq>sale</price_freq>
+    <part_ownership>0</part_ownership>
+    <leasehold>0</leasehold>
+    <new_build>0</new_build>
+    <type>Apartment</type>
+    <town>Favara</town>
+    <province>Agrigento</province>
+    <country>Italy</country>
+    <location>
+      <latitude>37.3175</latitude>
+      <longitude>13.6589</longitude>
+    </location>
+    <location_detail>Favara</location_detail>
+    <beds>5</beds>
+    <baths>3</baths>
+    <pool>0</pool>
+    <surface_area>
+      <built>110</built>
+      <plot>0</plot>
+    </surface_area>
+    <url>
+      <it>https://www.immobiliaregiancani.it/immobili/appartamento-piano-terra-favara/</it>
+      <es>https://www.immobiliaregiancani.it/immobili/appartamento-piano-terra-favara/</es>
+      <en>https://www.immobiliaregiancani.it/immobili/appartamento-piano-terra-favara/</en>
+    </url>
+    <desc>
+      <it>Che delizia scoprire la verandina esterna retro, un angolo di intimità che si apre su un piccolo giardinetto privato, perfetto per colazioni all&apos;aria aperta all&apos;interno di questo appartamento di 110 metri quadri a Favara. La struttura, completamente ristrutturata a nuovo e situata al piano rialzato con soli cinque gradini, offre un&apos;abitabilità impeccabile a un prezzo davvero accessibile di € 48000. Benvenuti nella verandina esterna retro, un angolo di serenità che si apre su un piccolo giardinetto e sulla cisterna idrica, perfetto per godersi l&apos;aria aperta in questo appartamento di 110 metri quadri a Favara. La ristrutturazione a nuovo ha valorizzato ogni dettaglio, rendendo questo spazio un&apos;oasi di relax accessibile a soli 5 gradini dal piano rialzato, il tutto a un prezzo di assoluto interesse di 48.000 euro. Benvenuti nella camera da letto, un angolo di pace all&apos;interno di questo splendido appartamento di 110 metri quadri a Favara. La luminosità naturale e la finitura impeccabile riflettono la cura del dettaglio di questa proprietà ristrutturata a nuovo, pronta per essere abitata. Benvenuti nella camera da letto che si apre sul balcone retro, dove la luce naturale e la vista sul piccolo giardinetto creano un&apos;oasi di tranquillità unica a Favara. In questo appartamento di 110 metri quadri, rifinito e ristrutturato a nuovo, ogni dettaglio è studiato per il vostro comfort, offrendo un&apos;atmosfera calda e accogliente al piano rialzato. — Immobiliare Giancani</it>
+      <es>En venta: Apartamento en Favara (Sicilia, Italia), ubicado en Favara (92026), con una superficie total de 110 metri quadri y un precio de 48.000 EUR. Cuenta con 5 dormitorios y 3 baños, con espacios amplios y luminosos. Una excelente oportunidad inmobiliaria tanto para vivir todo el año como para inversión o segunda residencia en Italia. Ofrecemos asesoramiento completo técnico, urbanístico, catastral y notarial en todas las fases de la compraventa hasta la escritura pública. — Immobiliare Giancani</es>
+      <en>For sale: Apartment in Favara (Sicilia, Italy), located at Favara (92026), with a total surface area of 110 metri quadri and an asking price of 48.000 EUR. It features 5 bedrooms and 3 bathrooms, offering bright and comfortable living spaces. An ideal real estate opportunity in Italy for year-round living, a holiday home, or a high-value investment. We provide complete technical, cadastral, legal, and notarial assistance to international buyers from initial viewing through the final deed. — Immobiliare Giancani</en>
+    </desc>
+    <images>
+      <image id="1">
+        <url>https://lh3.googleusercontent.com/d/1erOi3npN_czkA8yDBpz6Us4es3QbwoWy</url>
+      </image>
+      <image id="2">
+        <url>https://lh3.googleusercontent.com/d/1M3Bt-YWUmOWwlcm-HGFP2adrBJ_kmCTF</url>
+      </image>
+      <image id="3">
+        <url>https://lh3.googleusercontent.com/d/1l8J5VhCrKTWUtG0mnfPnq0k4N8F4sIi3</url>
+      </image>
+      <image id="4">
+        <url>https://lh3.googleusercontent.com/d/13gtIcZNYjmF9S3rz3NRstzau_7LoLvi4</url>
+      </image>
+      <image id="5">
+        <url>https://lh3.googleusercontent.com/d/10ZhNsWnIFqH6XJbvBk5_0naYiYi6ZStb</url>
+      </image>
+      <image id="6">
+        <url>https://lh3.googleusercontent.com/d/1johqEjLD9YVqkCa_CWtmhrNwUxOy1smO</url>
+      </image>
+      <image id="7">
+        <url>https://lh3.googleusercontent.com/d/1v8mAKdQKK2N82yJetrb21As9qMM9Y4ge</url>
+      </image>
+      <image id="8">
+        <url>https://lh3.googleusercontent.com/d/1TO2StwGtmcaL8YGweBXO8gvKvuZvsa5q</url>
+      </image>
+      <image id="9">
+        <url>https://lh3.googleusercontent.com/d/1_N4_n6-VmLFly-lI-PWaLClftjtJ6cOn</url>
+      </image>
+      <image id="10">
+        <url>https://lh3.googleusercontent.com/d/1QOfT7jfqK5i-3-rsrN-uemuKuY40iNlT</url>
+      </image>
+      <image id="11">
+        <url>https://lh3.googleusercontent.com/d/1uD55tgKy1ssMeam7sPFrFK53qQUBYf2F</url>
+      </image>
+      <image id="12">
+        <url>https://lh3.googleusercontent.com/d/1ssLWO3FvuiRCCnGo2Xm8VswBlJYczG2O</url>
+      </image>
+      <image id="13">
+        <url>https://lh3.googleusercontent.com/d/1ByK3GpDOXZ4OXag-8tQ7E7YeYpVPMliA</url>
+      </image>
+      <image id="14">
+        <url>https://lh3.googleusercontent.com/d/1Nlc0b6X38us4cLu2OBisk0Y7YkayI7Ud</url>
+      </image>
+      <image id="15">
+        <url>https://lh3.googleusercontent.com/d/1N8dLAy6n3v9WQbGTMXWIBYyaGYyKxpVa</url>
+      </image>
+      <image id="16">
+        <url>https://lh3.googleusercontent.com/d/1ihtFrb4DDEFUway0iW7SZheevVhFc36K</url>
+      </image>
+      <image id="17">
+        <url>https://lh3.googleusercontent.com/d/1NZ6vWFVAJWSUnfPp6yCb0OHIvbco-JXx</url>
+      </image>
+      <image id="18">
+        <url>https://lh3.googleusercontent.com/d/1Wwzo9vhG-0V7lkEzqsyqgofbjfYctDgk</url>
+      </image>
+      <image id="19">
+        <url>https://lh3.googleusercontent.com/d/1uhHsN2Z8BTouJRZhFa-I43RtTQlpiCnV</url>
+      </image>
+      <image id="20">
+        <url>https://lh3.googleusercontent.com/d/1BUfSkiOeKDv0WMbrRHQHBhrbZq3cJan_</url>
+      </image>
+    </images>
+  </property>
+  <property>
+    <id>5020005</id>
+    <date>2026-12-13 09:00:00</date>
+    <ref>IG-TERRENO_EDIFICABILE_CON_PROGETTO_APPROVATO</ref>
+    <price>55000</price>
+    <currency>EUR</currency>
+    <price_freq>sale</price_freq>
+    <part_ownership>0</part_ownership>
+    <leasehold>0</leasehold>
+    <new_build>0</new_build>
+    <type>Land</type>
+    <town>Favara</town>
+    <province>Agrigento</province>
+    <country>Italy</country>
+    <location>
+      <latitude>37.3175</latitude>
+      <longitude>13.6589</longitude>
+    </location>
+    <location_detail>Favara</location_detail>
+    <beds>0</beds>
+    <baths>0</baths>
+    <pool>0</pool>
+    <surface_area>
+      <built>0</built>
+      <plot>5000</plot>
+    </surface_area>
+    <url>
+      <it>https://www.immobiliaregiancani.it/immobili/terreno-edificabile-con-progetto-approvato/</it>
+      <es>https://www.immobiliaregiancani.it/immobili/terreno-edificabile-con-progetto-approvato/</es>
+      <en>https://www.immobiliaregiancani.it/immobili/terreno-edificabile-con-progetto-approvato/</en>
+    </url>
+    <desc>
+      <it>Benvenuti in questo esclusivo lotto di 5000 metri quadri a Favara, dove il progetto approvato per 90 metri quadri di abitazione con verande si fonde con una vista mare panoramica sul Priolo. Un&apos;opportunità unica per personalizzare la vostra residenza al grezzo, disponibile a soli 55.000 euro. Benvenuti in questo splendido lotto di 5000 metri quadri a Favara, dove un progetto approvato vi offre la libertà di costruire 90 metri quadri di abitazione con verande, godendo di una vista mare panoramica sul Priolo. Un&apos;opportunità esclusiva al prezzo di 55.000 euro per realizzare il vostro sogno su un terreno al grezzo, pronto a essere personalizzato secondo i vostri gusti. Benvenuti su questo splendido lotto di 5000 metri quadri a Favara, dove la luce del sole illumina la vista panoramica sul mare e sul Priolo. Qui troverete un progetto approvato per una residenza di 90 metri quadri con verande, perfetto per chi desidera personalizzare i propri spazi. Un&apos;opportunità esclusiva a soli 55.000 euro. Benvenuti in questa straordinaria occasione a Favara, dove un lotto di 5000 metri quadri si apre su una vista mare panoramica mozzafiato sul panorama di Priolo. Qui il progetto approvato vi aspetta con 90 metri quadri di abitazione e verande, pronti a essere personalizzati al grezzo per realizzare la casa dei vostri sogni. Un investimento esclusivo a soli 55.000 euro, firmato. — Immobiliare Giancani</it>
+      <es>En venta: Terreno en Favara (Sicilia, Italia), ubicado en Favara (92026), con una superficie total de 5000 metri quadri y un precio de 55.000 EUR. Una excelente oportunidad inmobiliaria tanto para vivir todo el año como para inversión o segunda residencia en Italia. Ofrecemos asesoramiento completo técnico, urbanístico, catastral y notarial en todas las fases de la compraventa hasta la escritura pública. — Immobiliare Giancani</es>
+      <en>For sale: Land plot in Favara (Sicilia, Italy), located at Favara (92026), with a total surface area of 5000 metri quadri and an asking price of 55.000 EUR. An ideal real estate opportunity in Italy for year-round living, a holiday home, or a high-value investment. We provide complete technical, cadastral, legal, and notarial assistance to international buyers from initial viewing through the final deed. — Immobiliare Giancani</en>
+    </desc>
+    <images>
+      <image id="1">
+        <url>https://lh3.googleusercontent.com/d/1shPX-w59-rbvHK4x5QjEGQgPcQuXVkPL</url>
+      </image>
+      <image id="2">
+        <url>https://lh3.googleusercontent.com/d/1K9NKP3DONMDQM1xD-TMevWuynpv2xTC2</url>
+      </image>
+      <image id="3">
+        <url>https://lh3.googleusercontent.com/d/1B3Oz5A5MMqOKvWp7GVfQ7ikmpAiMaVuJ</url>
+      </image>
+      <image id="4">
+        <url>https://lh3.googleusercontent.com/d/1pYlL_8t98BIu4LBvyVL3dE-c5OOg8uzy</url>
+      </image>
+      <image id="5">
+        <url>https://lh3.googleusercontent.com/d/1eEhx21BtJdwbv95M0k-lwwl-HuVwpKgS</url>
+      </image>
+      <image id="6">
+        <url>https://lh3.googleusercontent.com/d/1-1QAaDzLz_MIjm6aI3iimUGbttpQdvZ5</url>
+      </image>
+      <image id="7">
+        <url>https://lh3.googleusercontent.com/d/1obdFTENtoKNZrhdxMogDdBxUGiKVIdM0</url>
+      </image>
+      <image id="8">
+        <url>https://lh3.googleusercontent.com/d/1Q_jG6BBwNA_Qhw4og0HOKQFSgUWlUBSX</url>
+      </image>
+      <image id="9">
+        <url>https://lh3.googleusercontent.com/d/1QnPqiThFxuVvGUlJ126e7D5sCyoSnqhZ</url>
+      </image>
+      <image id="10">
+        <url>https://lh3.googleusercontent.com/d/16v-ggmchi0ZZG8uyqX436pEDbu0bdqY0</url>
+      </image>
+      <image id="11">
+        <url>https://lh3.googleusercontent.com/d/1W6q789O-qvTldXybi_V_k4ibK2WJaH83</url>
+      </image>
+      <image id="12">
+        <url>https://lh3.googleusercontent.com/d/16Bbg7yRZKrikdLtojP8XWOR72IE8le26</url>
+      </image>
+      <image id="13">
+        <url>https://lh3.googleusercontent.com/d/1t2OXg7xizK-zIezgFj-RpI319PfvoS1v</url>
+      </image>
+      <image id="14">
+        <url>https://lh3.googleusercontent.com/d/1MJZW7_NLWCIwCSTxMtSM1RbqmGDW3LBt</url>
+      </image>
+      <image id="15">
+        <url>https://lh3.googleusercontent.com/d/1Dk6yqpRd_RhAkJcmCyy5u0ZOJEr3ZdlW</url>
+      </image>
+    </images>
+  </property>
+</root>

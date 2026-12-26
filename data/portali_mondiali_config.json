@@ -1,0 +1,775 @@
+{
+  "agency": "Immobiliare Giancani",
+  "website": "https://www.immobiliaregiancani.it",
+  "updated_at": "2026-12-04",
+  "countries": [
+    {
+      "iso_numeric": "380",
+      "iso_a3": "ITA",
+      "name_it": "Italia",
+      "coords": [
+        12.5674,
+        41.8719
+      ],
+      "color": "#10b981",
+      "portals": [
+        {
+          "name": "Immobiliare Giancani (Sito Ufficiale)",
+          "url": "https://www.immobiliaregiancani.it",
+          "type": "Sito Ufficiale & Feed XML",
+          "status": "Attivo"
+        },
+        {
+          "name": "OffroCasa.com",
+          "url": "https://www.offrocasa.com",
+          "type": "Portale Nazionale (Feed XML)",
+          "status": "Attivo"
+        },
+        {
+          "name": "BancaDelleCase.it",
+          "url": "https://www.bancadellecase.it",
+          "type": "Portale Nazionale (Feed XML)",
+          "status": "Attivo"
+        },
+        {
+          "name": "Caasa.it",
+          "url": "https://www.caasa.it",
+          "type": "Motore Immobiliare (Sitemap XML)",
+          "status": "Attivo"
+        },
+        {
+          "name": "PCase.it",
+          "url": "https://www.pcase.it/",
+          "type": "Portale Nazionale (Richiesta Feed XML Inviata)",
+          "status": "In Valutazione"
+        },
+        {
+          "name": "Globimmo Italia",
+          "url": "https://www.globimmo.net/it/agency/1171176/search",
+          "type": "Portale Europeo (Feed Kyero XML Attivo)",
+          "status": "Attivo"
+        },
+        {
+          "name": "Realigro Italia",
+          "url": "https://www.realigro.it/",
+          "type": "Portale Immobiliare Internazionale (Account Attivo)",
+          "status": "Attivo"
+        }
+      ]
+    },
+    {
+      "iso_numeric": "724",
+      "iso_a3": "ESP",
+      "name_it": "Spagna",
+      "coords": [
+        -3.7492,
+        40.4637
+      ],
+      "color": "#f59e0b",
+      "portals": [
+        {
+          "name": "PropertyList.es — Vetrina Ufficiale Immobiliare Giancani",
+          "url": "https://immobiliare-giancani.estate-agency.co",
+          "type": "Network MLS Spagna (Feed Kyero XML)",
+          "status": "Attivo"
+        },
+        {
+          "name": "FreeMLS.es",
+          "url": "https://www.freemls.es/members/",
+          "type": "Rete Agenzie Spagna",
+          "status": "Attivo"
+        },
+        {
+          "name": "ArKadia España",
+          "url": "https://www.arkadia.com/es-es/",
+          "type": "Portale Internazionale Spagna",
+          "status": "Attivo"
+        }
+      ]
+    },
+    {
+      "iso_numeric": "528",
+      "iso_a3": "NLD",
+      "name_it": "Paesi Bassi (Europa)",
+      "coords": [
+        5.2913,
+        52.1326
+      ],
+      "color": "#06b6d4",
+      "portals": [
+        {
+          "name": "Onora Capital — Vetrina Ufficiale (11 Immobili)",
+          "url": "https://onoracapital.com/developers/a4cc34e3-fb2e-4b5a-a03b-ce8273c1a42f",
+          "type": "Marketplace Internazionale (Feed Kyero XML Attivo)",
+          "status": "Attivo"
+        }
+      ]
+    },
+    {
+      "iso_numeric": "840",
+      "iso_a3": "USA",
+      "name_it": "Stati Uniti & Globale",
+      "coords": [
+        -98.5795,
+        39.8283
+      ],
+      "color": "#8b5cf6",
+      "portals": [
+        {
+          "name": "Listanza Global (Profilo Agenzia)",
+          "url": "https://international.listanza.com/it-it/su/listing/su_31546",
+          "type": "Portale Internazionale (Feed Trovit XML Inviato)",
+          "status": "Attivo"
+        }
+      ]
+    },
+    {
+      "iso_numeric": "620",
+      "iso_a3": "PRT",
+      "name_it": "Portogallo",
+      "coords": [
+        -8.2245,
+        39.3999
+      ],
+      "color": "#ef4444",
+      "portals": [
+        {
+          "name": "Agentiz Portugal",
+          "url": "https://agentiz.pt/pt/u/wd5m",
+          "type": "Portale Immobiliare Portogallo (Feed XML)",
+          "status": "Attivo"
+        },
+        {
+          "name": "CasaCerta.pt (Partner CRM)",
+          "url": "https://casacerta.pt/adsmanager/api-parceiros",
+          "type": "Portale Portogallo (API Partner)",
+          "status": "Non Idoneo (Solo Portogallo)"
+        },
+        {
+          "name": "Waa2 Portugal",
+          "url": "https://www.waa2.pt/",
+          "type": "Aggregatore Portogallo (Richiesta XML Inviata)",
+          "status": "Attivo"
+        }
+      ]
+    },
+    {
+      "iso_numeric": "250",
+      "iso_a3": "FRA",
+      "name_it": "Francia",
+      "coords": [
+        2.2137,
+        46.2276
+      ],
+      "color": "#3b82f6",
+      "portals": [
+        {
+          "name": "Agentiz France",
+          "url": "https://agentiz.fr/fr/u/wd5m",
+          "type": "Portale Immobiliare Francia (Feed XML in Revisione)",
+          "status": "In Revisione"
+        }
+      ]
+    },
+    {
+      "iso_numeric": "276",
+      "iso_a3": "DEU",
+      "name_it": "Germania",
+      "coords": [
+        10.4515,
+        51.1657
+      ],
+      "color": "#eab308",
+      "portals": [
+        {
+          "name": "Agentiz Deutschland",
+          "url": "https://agentiz.de/de/u/wd5m",
+          "type": "Portale Immobiliare Germania (Feed XML in Revisione)",
+          "status": "In Revisione"
+        },
+        {
+          "name": "blueHOMES (Auslandsimmobilien)",
+          "url": "https://www.bluehomes.com/",
+          "type": "Portale Germania Immobili all'Estero (Partnerbox Attiva)",
+          "status": "Attivo"
+        },
+        {
+          "name": "ImmoKV.de (Immobiliare Giancani)",
+          "url": "https://www.immokv.de/makler/immobilienanbieter-900531",
+          "type": "Portale Germania (Feed OpenImmo FTPS Attivo)",
+          "status": "Attivo"
+        }
+      ]
+    },
+    {
+      "iso_numeric": "826",
+      "iso_a3": "GBR",
+      "name_it": "Regno Unito",
+      "coords": [
+        -3.436,
+        55.3781
+      ],
+      "color": "#ec4899",
+      "portals": [
+        {
+          "name": "Agentiz UK",
+          "url": "https://agentiz.co.uk/en/u/wd5m",
+          "type": "Portale Immobiliare Regno Unito (Feed XML in Revisione)",
+          "status": "In Revisione"
+        }
+      ]
+    },
+    {
+      "iso_numeric": "756",
+      "iso_a3": "CHE",
+      "name_it": "Svizzera",
+      "coords": [
+        8.2275,
+        46.8182
+      ],
+      "color": "#14b8a6",
+      "portals": [
+        {
+          "name": "Agentiz Svizzera",
+          "url": "https://agentiz.ch/de/u/wd5m",
+          "type": "Portale Immobiliare Svizzera (Feed XML in Revisione)",
+          "status": "In Revisione"
+        }
+      ]
+    },
+    {
+      "iso_numeric": "156",
+      "iso_a3": "CHN",
+      "name_it": "Cina",
+      "coords": [
+        104.1954,
+        35.8617
+      ],
+      "color": "#dc2626",
+      "portals": [
+        {
+          "name": "Agentiz China (中文)",
+          "url": "https://cn.agentiz.com/zh/u/wd5m",
+          "type": "Rete Internazionale Agentiz Cina (Feed XML in Revisione)",
+          "status": "In Revisione"
+        }
+      ]
+    },
+    {
+      "iso_numeric": "040",
+      "iso_a3": "AUT",
+      "name_it": "Austria",
+      "coords": [
+        14.5501,
+        47.5162
+      ],
+      "color": "#e11d48",
+      "portals": [
+        {
+          "name": "Agentiz Österreich",
+          "url": "https://at.agentiz.com/de/u/wd5m",
+          "type": "Rete Internazionale Agentiz Austria (Feed XML in Revisione)",
+          "status": "In Revisione"
+        }
+      ]
+    },
+    {
+      "iso_numeric": "056",
+      "iso_a3": "BEL",
+      "name_it": "Belgio",
+      "coords": [
+        4.4699,
+        50.5039
+      ],
+      "color": "#d97706",
+      "portals": [
+        {
+          "name": "Agentiz Belgique / België",
+          "url": "https://be.agentiz.com/fr/u/wd5m",
+          "type": "Rete Internazionale Agentiz Belgio (Feed XML in Revisione)",
+          "status": "In Revisione"
+        }
+      ]
+    },
+    {
+      "iso_numeric": "616",
+      "iso_a3": "POL",
+      "name_it": "Polonia",
+      "coords": [
+        19.1451,
+        51.9194
+      ],
+      "color": "#f43f5e",
+      "portals": [
+        {
+          "name": "Agentiz Polska",
+          "url": "https://pl.agentiz.com/pl/u/wd5m",
+          "type": "Rete Internazionale Agentiz Polonia (Feed XML in Revisione)",
+          "status": "In Revisione"
+        }
+      ]
+    },
+    {
+      "iso_numeric": "300",
+      "iso_a3": "GRC",
+      "name_it": "Grecia",
+      "coords": [
+        21.8243,
+        39.0742
+      ],
+      "color": "#0284c7",
+      "portals": [
+        {
+          "name": "Agentiz Greece",
+          "url": "https://gr.agentiz.com/en/u/wd5m",
+          "type": "Rete Internazionale Agentiz Grecia (Feed XML in Revisione)",
+          "status": "In Revisione"
+        }
+      ]
+    },
+    {
+      "iso_numeric": "372",
+      "iso_a3": "IRL",
+      "name_it": "Irlanda",
+      "coords": [
+        -8.2439,
+        53.4129
+      ],
+      "color": "#16a34a",
+      "portals": [
+        {
+          "name": "Agentiz Ireland",
+          "url": "https://ie.agentiz.com/en/u/wd5m",
+          "type": "Rete Internazionale Agentiz Irlanda (Feed XML in Revisione)",
+          "status": "In Revisione"
+        }
+      ]
+    },
+    {
+      "iso_numeric": "752",
+      "iso_a3": "SWE",
+      "name_it": "Svezia",
+      "coords": [
+        18.6435,
+        60.1282
+      ],
+      "color": "#2563eb",
+      "portals": [
+        {
+          "name": "Agentiz Sverige",
+          "url": "https://se.agentiz.com/en/u/wd5m",
+          "type": "Rete Internazionale Agentiz Svezia (Feed XML in Revisione)",
+          "status": "In Revisione"
+        }
+      ]
+    },
+    {
+      "iso_numeric": "208",
+      "iso_a3": "DNK",
+      "name_it": "Danimarca",
+      "coords": [
+        9.5018,
+        56.2639
+      ],
+      "color": "#be123c",
+      "portals": [
+        {
+          "name": "Agentiz Danmark",
+          "url": "https://dk.agentiz.com/da/u/wd5m",
+          "type": "Rete Internazionale Agentiz Danimarca (Feed XML in Revisione)",
+          "status": "In Revisione"
+        }
+      ]
+    },
+    {
+      "iso_numeric": "124",
+      "iso_a3": "CAN",
+      "name_it": "Canada",
+      "coords": [
+        -106.3468,
+        56.1304
+      ],
+      "color": "#b91c1c",
+      "portals": [
+        {
+          "name": "Agentiz Canada",
+          "url": "https://ca.agentiz.com/en/u/wd5m",
+          "type": "Rete Internazionale Agentiz Canada (Feed XML in Revisione)",
+          "status": "In Revisione"
+        }
+      ]
+    },
+    {
+      "iso_numeric": "036",
+      "iso_a3": "AUS",
+      "name_it": "Australia",
+      "coords": [
+        133.7751,
+        -25.2744
+      ],
+      "color": "#0d9488",
+      "portals": [
+        {
+          "name": "Agentiz Australia",
+          "url": "https://au.agentiz.com/en/u/wd5m",
+          "type": "Rete Internazionale Agentiz Australia (Feed XML in Revisione)",
+          "status": "In Revisione"
+        }
+      ]
+    },
+    {
+      "iso_numeric": "784",
+      "iso_a3": "ARE",
+      "name_it": "Emirati Arabi Uniti",
+      "coords": [
+        53.8478,
+        23.4241
+      ],
+      "color": "#ca8a04",
+      "portals": [
+        {
+          "name": "Agentiz UAE",
+          "url": "https://ae.agentiz.com/ar/u/wd5m",
+          "type": "Rete Internazionale Agentiz Dubai/UAE (Feed XML in Revisione)",
+          "status": "In Revisione"
+        }
+      ]
+    },
+    {
+      "iso_numeric": "076",
+      "iso_a3": "BRA",
+      "name_it": "Brasile",
+      "coords": [
+        -51.9253,
+        -14.235
+      ],
+      "color": "#15803d",
+      "portals": [
+        {
+          "name": "Agentiz Brasil",
+          "url": "https://br.agentiz.com/pt/u/wd5m",
+          "type": "Rete Internazionale Agentiz Brasile (Feed XML in Revisione)",
+          "status": "In Revisione"
+        }
+      ]
+    },
+    {
+      "iso_numeric": "643",
+      "iso_a3": "RUS",
+      "name_it": "Russia",
+      "coords": [
+        105.3188,
+        61.524
+      ],
+      "color": "#ef4444",
+      "portals": [
+        {
+          "name": "Agentiz (Lingua Russa)",
+          "url": "https://www.agentiz.com/ru/overview",
+          "type": "Rete Internazionale Agentiz (Lingua Russa)",
+          "status": "In Revisione"
+        },
+        {
+          "name": "Globimmo (Lingua Russa)",
+          "url": "https://www.globimmo.net/ru/",
+          "type": "Portale Europeo (Lingua Russa)",
+          "status": "Attivo"
+        },
+        {
+          "name": "ArKadia (Lingua Russa)",
+          "url": "https://www.arkadia.com/ru-ru/",
+          "type": "Portale Internazionale (Lingua Russa)",
+          "status": "Attivo"
+        }
+      ]
+    },
+    {
+      "iso_numeric": "578",
+      "iso_a3": "NOR",
+      "name_it": "Norvegia",
+      "coords": [
+        8.4689,
+        60.472
+      ],
+      "color": "#1d4ed8",
+      "portals": [
+        {
+          "name": "Agentiz Norge",
+          "url": "https://no.agentiz.com/en/u/wd5m",
+          "type": "Rete Europea Agentiz Norvegia (Feed XML in Revisione)",
+          "status": "In Revisione"
+        }
+      ]
+    },
+    {
+      "iso_numeric": "246",
+      "iso_a3": "FIN",
+      "name_it": "Finlandia",
+      "coords": [
+        25.7482,
+        61.9241
+      ],
+      "color": "#0284c7",
+      "portals": [
+        {
+          "name": "Agentiz Finland",
+          "url": "https://fi.agentiz.com/en/u/wd5m",
+          "type": "Rete Europea Agentiz Finlandia (Feed XML in Revisione)",
+          "status": "In Revisione"
+        }
+      ]
+    },
+    {
+      "iso_numeric": "203",
+      "iso_a3": "CZE",
+      "name_it": "Repubblica Ceca",
+      "coords": [
+        15.473,
+        49.8175
+      ],
+      "color": "#0ea5e9",
+      "portals": [
+        {
+          "name": "Agentiz Česko",
+          "url": "https://cz.agentiz.com/cs/u/wd5m",
+          "type": "Rete Europea Agentiz Repubblica Ceca (Feed XML in Revisione)",
+          "status": "In Revisione"
+        }
+      ]
+    },
+    {
+      "iso_numeric": "348",
+      "iso_a3": "HUN",
+      "name_it": "Ungheria",
+      "coords": [
+        19.5033,
+        47.1625
+      ],
+      "color": "#16a34a",
+      "portals": [
+        {
+          "name": "Agentiz Magyarország",
+          "url": "https://hu.agentiz.com/hu/u/wd5m",
+          "type": "Rete Europea Agentiz Ungheria (Feed XML in Revisione)",
+          "status": "In Revisione"
+        }
+      ]
+    },
+    {
+      "iso_numeric": "642",
+      "iso_a3": "ROU",
+      "name_it": "Romania",
+      "coords": [
+        24.9668,
+        45.9432
+      ],
+      "color": "#eab308",
+      "portals": [
+        {
+          "name": "Agentiz România",
+          "url": "https://ro.agentiz.com/en/u/wd5m",
+          "type": "Rete Europea Agentiz Romania (Feed XML in Revisione)",
+          "status": "In Revisione"
+        }
+      ]
+    },
+    {
+      "iso_numeric": "100",
+      "iso_a3": "BGR",
+      "name_it": "Bulgaria",
+      "coords": [
+        25.4858,
+        42.7339
+      ],
+      "color": "#059669",
+      "portals": [
+        {
+          "name": "Agentiz Bulgaria",
+          "url": "https://bg.agentiz.com/bg/u/wd5m",
+          "type": "Rete Europea Agentiz Bulgaria (Feed XML in Revisione)",
+          "status": "In Revisione"
+        }
+      ]
+    },
+    {
+      "iso_numeric": "191",
+      "iso_a3": "HRV",
+      "name_it": "Croazia",
+      "coords": [
+        15.2,
+        45.1
+      ],
+      "color": "#dc2626",
+      "portals": [
+        {
+          "name": "Agentiz Hrvatska",
+          "url": "https://hr.agentiz.com/hr/u/wd5m",
+          "type": "Rete Europea Agentiz Croazia (Feed XML in Revisione)",
+          "status": "In Revisione"
+        }
+      ]
+    },
+    {
+      "iso_numeric": "703",
+      "iso_a3": "SVK",
+      "name_it": "Slovacchia",
+      "coords": [
+        19.699,
+        48.669
+      ],
+      "color": "#2563eb",
+      "portals": [
+        {
+          "name": "Agentiz Slovensko",
+          "url": "https://sk.agentiz.com/sk/u/wd5m",
+          "type": "Rete Europea Agentiz Slovacchia (Feed XML in Revisione)",
+          "status": "In Revisione"
+        }
+      ]
+    },
+    {
+      "iso_numeric": "470",
+      "iso_a3": "MLT",
+      "name_it": "Malta",
+      "coords": [
+        14.3754,
+        35.9375
+      ],
+      "color": "#e11d48",
+      "portals": [
+        {
+          "name": "Agentiz Malta",
+          "url": "https://mt.agentiz.com/mt/u/wd5m",
+          "type": "Rete Europea Agentiz Malta (Feed XML in Revisione)",
+          "status": "In Revisione"
+        }
+      ]
+    },
+    {
+      "iso_numeric": "196",
+      "iso_a3": "CYP",
+      "name_it": "Cipro",
+      "coords": [
+        33.4299,
+        35.1264
+      ],
+      "color": "#f97316",
+      "portals": [
+        {
+          "name": "Agentiz Cyprus",
+          "url": "https://cy.agentiz.com/en/u/wd5m",
+          "type": "Rete Europea Agentiz Cipro (Feed XML in Revisione)",
+          "status": "In Revisione"
+        }
+      ]
+    },
+    {
+      "iso_numeric": "442",
+      "iso_a3": "LUX",
+      "name_it": "Lussemburgo",
+      "coords": [
+        6.1296,
+        49.8153
+      ],
+      "color": "#06b6d4",
+      "portals": [
+        {
+          "name": "Agentiz Luxembourg",
+          "url": "https://lu.agentiz.com/fr/u/wd5m",
+          "type": "Rete Europea Agentiz Lussemburgo (Feed XML in Revisione)",
+          "status": "In Revisione"
+        }
+      ]
+    },
+    {
+      "iso_numeric": "705",
+      "iso_a3": "SVN",
+      "name_it": "Slovenia",
+      "coords": [
+        14.9955,
+        46.1512
+      ],
+      "color": "#10b981",
+      "portals": [
+        {
+          "name": "Agentiz Slovenija",
+          "url": "https://si.agentiz.com/en/u/wd5m",
+          "type": "Rete Europea Agentiz Slovenia (Feed XML in Revisione)",
+          "status": "In Revisione"
+        }
+      ]
+    },
+    {
+      "iso_numeric": "233",
+      "iso_a3": "EST",
+      "name_it": "Estonia",
+      "coords": [
+        25.0136,
+        58.5953
+      ],
+      "color": "#3b82f6",
+      "portals": [
+        {
+          "name": "Agentiz Estonia",
+          "url": "https://ee.agentiz.com/en/u/wd5m",
+          "type": "Rete Europea Agentiz Estonia (Feed XML in Revisione)",
+          "status": "In Revisione"
+        }
+      ]
+    },
+    {
+      "iso_numeric": "428",
+      "iso_a3": "LVA",
+      "name_it": "Lettonia",
+      "coords": [
+        24.6032,
+        56.8796
+      ],
+      "color": "#9333ea",
+      "portals": [
+        {
+          "name": "Agentiz Latvia",
+          "url": "https://lv.agentiz.com/en/u/wd5m",
+          "type": "Rete Europea Agentiz Lettonia (Feed XML in Revisione)",
+          "status": "In Revisione"
+        }
+      ]
+    },
+    {
+      "iso_numeric": "440",
+      "iso_a3": "LTU",
+      "name_it": "Lituania",
+      "coords": [
+        23.8813,
+        55.1694
+      ],
+      "color": "#f59e0b",
+      "portals": [
+        {
+          "name": "Agentiz Lithuania",
+          "url": "https://lt.agentiz.com/en/u/wd5m",
+          "type": "Rete Europea Agentiz Lituania (Feed XML in Revisione)",
+          "status": "In Revisione"
+        }
+      ]
+    },
+    {
+      "iso_numeric": "792",
+      "iso_a3": "TUR",
+      "name_it": "Turchia",
+      "coords": [
+        35.2433,
+        38.9637
+      ],
+      "color": "#e11d48",
+      "portals": [
+        {
+          "name": "Agentiz Türkiye",
+          "url": "https://tr.agentiz.com/tr/u/wd5m",
+          "type": "Rete Internazionale Agentiz Turchia (Feed XML in Revisione)",
+          "status": "In Revisione"
+        }
+      ]
+    }
+  ]
+}

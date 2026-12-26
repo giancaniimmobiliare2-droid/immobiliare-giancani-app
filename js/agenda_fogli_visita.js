@@ -3,6 +3,9 @@
  * Immobiliare Giancani App
  */
 
+import { showToast } from './app_core.js';
+import { initIncarichiAgentePanel, inviaIncaricoCorrentiAdAppCliente } from './incarichi_agente_ui.js';
+
 const STORAGE_FOGLI_VISITA = 'giancani_fogli_visita_v1';
 const STORAGE_AGENDA_GIORNO = 'giancani_agenda_giorno_v1';
 export const GAS_VISITA_URL =
@@ -437,6 +440,14 @@ export function initFoglioVisitaWidget() {
     });
     if (target === 4) {
       syncStep4ResidenceFromClient0();
+      const c0 = fvState.clienti[0] || {};
+      if (String(c0.telefono || '').replace(/\D/g, '').length >= 8 && !fvState.otp.verified && !fvState.otp.token) {
+        setTimeout(() => {
+          if (!fvState.otp.verified && !fvState.otp.token) {
+            document.getElementById('btnFvOtpLink')?.click();
+          }
+        }, 80);
+      }
     }
   };
 
@@ -588,7 +599,9 @@ export function initFoglioVisitaWidget() {
             const postSt = clientsContainer?.querySelector(`[data-cli-ocr-status="${idx}"]`);
             if (postSt) {
               postSt.style.display = 'block';
-              postSt.textContent = '✅ Documento archiviato su Drive e campi compilati! Controlla il Codice Fiscale.';
+              postSt.textContent = res.googlePhotosUrl
+                ? '✅ Estratto via Bot e salvato su Google Foto + Drive! Controlla il CF.'
+                : '✅ Estratto via Bot e salvato su Drive! Controlla il CF.';
               postSt.style.color = '#059669';
             }
           } else if (statusEl) {
@@ -1201,14 +1214,52 @@ export function initFoglioVisitaWidget() {
     }, 4000);
   };
 
+  const renderFvOtpLinkBox = (res, fallbackTel, fallbackNome) => {
+    const box = document.getElementById('fvOtpLinkBox');
+    if (!box || !res || !res.linkConferma) return;
+    const link = String(res.linkConferma);
+    const otpCode = String(res.otp || '');
+    const qrSrc = `https://api.qrserver.com/v1/create-qr-code/?size=128x128&data=${encodeURIComponent(link)}`;
+    const telFull = String(res.telefono || fallbackTel || '').replace(/\D/g, '');
+    const waText = `🔐 *IMMOBILIARE GIANCANI*\n\nGentile *${(fallbackNome || 'Cliente').toUpperCase()}*, apri il link per leggere le clausole, confermare l'OTP e firmare il Foglio Visita:\n🔑 Codice OTP: *${otpCode}*\n🔗 ${link}\n\n— Immobiliare Giancani`;
+    const waHref = res.waUrl || (telFull ? `https://wa.me/${telFull}?text=${encodeURIComponent(waText)}` : `https://wa.me/?text=${encodeURIComponent(waText)}`);
+    box.style.display = 'block';
+    box.innerHTML = `
+      <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;flex-wrap:wrap;margin-bottom:6px;">
+        <strong style="font-size:12px;color:#0f172a;">🔗 Link Firma Cliente + OTP Pronto</strong>
+        ${otpCode ? `<span style="background:#dbeafe;color:#1d4ed8;padding:2px 8px;border-radius:999px;font-size:11px;font-weight:900;">OTP: ${escapeHtml(otpCode)}</span>` : ''}
+      </div>
+      <div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap;">
+        <img src="${qrSrc}" alt="QR Firma OTP" style="width:92px;height:92px;border-radius:8px;border:1px solid #cbd5e1;flex-shrink:0;">
+        <div style="flex:1;min-width:190px;">
+          <input id="fvOtpGeneratedUrlInput" type="text" readonly value="${escapeHtml(link)}" style="width:100%;font-size:11px;padding:6px 8px;border:1px solid #cbd5e1;border-radius:8px;background:#f8fafc;color:#0f172a;margin-bottom:6px;">
+          <div style="display:flex;gap:6px;flex-wrap:wrap;">
+            <button type="button" id="btnFvCopyOtpLink" class="btn-mini">📋 Copia Link</button>
+            <a href="${escapeHtml(link)}" target="_blank" class="btn-mini" style="text-decoration:none;">🌐 Apri</a>
+            <a href="${escapeHtml(waHref)}" target="_blank" class="btn-mini" style="text-decoration:none;background:#059669;color:#fff;">💬 WhatsApp</a>
+            ${res.smsUri ? `<a href="${escapeHtml(res.smsUri)}" class="btn-mini" style="text-decoration:none;">📱 SMS</a>` : ''}
+          </div>
+        </div>
+      </div>
+    `;
+    document.getElementById('btnFvCopyOtpLink')?.addEventListener('click', () => {
+      navigator.clipboard?.writeText(link).then(() => showToast('📋 Link firma + OTP copiato!'));
+    });
+  };
+
   const sendOtpChannel = async (canale) => {
     syncClient0ResidenceFromStep4();
     const c0 = fvState.clienti[0] || {};
     const telefono = String(c0.telefono || '').trim();
     const nome = String(c0.nome || 'Cliente').trim();
     const email = String(c0.email || '').trim();
+    const immobiliSummary = fvState.immobiliSelezionati
+      .map((m) => [m.tipo, m.via || m.citta, m.prezzo].filter(Boolean).join(' - '))
+      .filter(Boolean)
+      .join(' | ')
+      .slice(0, 150);
     if (!telefono) {
-      alert('Inserisci il numero di telefono del Visitatore 1 nello Step 2 prima di inviare OTP. — Immobiliare Giancani');
+      alert('Inserisci il numero di telefono del Visitatore 1 nello Step 2 prima di generare il link OTP. — Immobiliare Giancani');
       setStep(2);
       return;
     }
@@ -1218,9 +1269,9 @@ export function initFoglioVisitaWidget() {
       return;
     }
 
-    setOtpUi(`⏳ Generazione link clausole & OTP (${canale})...`, '#2563eb');
+    setOtpUi(`⏳ Generazione link clausole, firma & OTP (${canale})...`, '#2563eb');
     try {
-      const res = await callGasVisitaRpc('preparaOtpVisitaCertificato', [{ telefono, nome, email, canale }]);
+      const res = await callGasVisitaRpc('preparaOtpVisitaCertificato', [{ telefono, nome, email, canale, immobiliSummary }]);
       if (!res || !res.successo) {
         setOtpUi('❌ Errore OTP: ' + ((res && res.messaggio) || 'risposta vuota'), '#dc2626');
         return;
@@ -1230,8 +1281,12 @@ export function initFoglioVisitaWidget() {
       fvState.otp.verifiedAt = '';
       fvState.otp.channel = canale;
       fvState.otp.token = res.token || '';
+      renderFvOtpLinkBox(res, telefono, nome);
 
-      if (canale === 'SMS_SIM') {
+      if (canale === 'LINK_DIRETTA') {
+        setOtpUi(`🔗 Link Firma + OTP (${res.otp || 'OK'}) generato! Condividilo o fallo scansionare al cliente.`, '#0369a1');
+        startOtpPolling();
+      } else if (canale === 'SMS_SIM') {
         if (!window.giancaniOpenSmsComposer?.(res.telefono, res.smsText) && res.smsUri) {
           window.open(res.smsUri, '_blank');
         }
@@ -1247,7 +1302,7 @@ export function initFoglioVisitaWidget() {
         startOtpPolling();
       } else if (canale === 'EMAIL') {
         if (res.emailSent) {
-          setOtpUi(`📧 Email OTP inviata a ${email} (${res.sentAt}).`, '#2563eb');
+          setOtpUi(`📧 Email OTP + Link inviata a ${email} (${res.sentAt}).`, '#2563eb');
           startOtpPolling();
         } else {
           setOtpUi('❌ Email non inviata: ' + (res.emailErrore || 'verifica Email'), '#dc2626');
@@ -1258,7 +1313,7 @@ export function initFoglioVisitaWidget() {
           setOtpUi(`✈️ Telegram Bot pronto (${res.sentAt}).`, '#2563eb');
           startOtpPolling();
         } else {
-          setOtpUi('⚠️ Bot Telegram non configurato: usa WhatsApp o SMS SIM.', '#b45309');
+          setOtpUi('⚠️ Bot Telegram non configurato: usa Link Firma, WhatsApp o SMS.', '#b45309');
         }
       }
     } catch (err) {
@@ -1266,6 +1321,7 @@ export function initFoglioVisitaWidget() {
     }
   };
 
+  document.getElementById('btnFvOtpLink')?.addEventListener('click', () => sendOtpChannel('LINK_DIRETTA'));
   document.getElementById('btnFvOtpSms')?.addEventListener('click', () => sendOtpChannel('SMS_SIM'));
   document.getElementById('btnFvOtpWa')?.addEventListener('click', () => sendOtpChannel('WHATSAPP_LINK'));
   document.getElementById('btnFvOtpEmail')?.addEventListener('click', () => sendOtpChannel('EMAIL'));
@@ -1906,7 +1962,14 @@ export function initIncaricoVenditaWidget() {
       btn.classList.toggle('active', sNum === target);
       btn.classList.toggle('done', sNum < target);
     });
-    if (target === 4) updateSummaryPreview();
+    if (target === 4) {
+      updateSummaryPreview();
+      const mod = document.getElementById('incTipoFirma')?.value || 'digitale';
+      if (mod === 'remota' && !root.dataset.incAutoOtpDone && incState.venditori.some((v) => String(v.nome || '').trim())) {
+        root.dataset.incAutoOtpDone = '1';
+        setTimeout(() => document.getElementById('btnIncGenOtpLink')?.click(), 80);
+      }
+    }
   };
 
   document.querySelectorAll('[data-inc-step]').forEach((b) => {
@@ -1925,7 +1988,7 @@ export function initIncaricoVenditaWidget() {
   document.getElementById('incTipoImmobile')?.addEventListener('change', toggleApe);
   toggleApe();
 
-  // Calcolo provvigione live (<= 65.000 -> 2.000 + IVA; > 65.000 -> 3% + IVA)
+  // Calcolo provvigione live (minimo garantito 2.500 + IVA fino a 83.333 €; oltre 3% + IVA)
   const updateCommissionBox = () => {
     const raw = (document.getElementById('incPrezzoVendita')?.value || '').replace(/\./g, '').replace(',', '.');
     const prezzo = parseFloat(raw) || 0;
@@ -1935,8 +1998,8 @@ export function initIncaricoVenditaWidget() {
       box.style.display = 'none';
       return;
     }
-    const tipo = prezzo <= 65000 ? 'Compenso Fisso' : 'Percentuale 3%';
-    const imp = prezzo <= 65000 ? 2000 : Math.round(prezzo * 0.03 * 100) / 100;
+    const imp = Math.max(2500, Math.round(prezzo * 0.03));
+    const tipo = prezzo <= 83333 ? 'Minimo Garantito (€ 2.500 + IVA)' : 'Percentuale 3% + IVA';
     const iva = Math.round(imp * 0.22 * 100) / 100;
     const tot = Math.round((imp + iva) * 100) / 100;
     box.style.display = 'flex';
@@ -2079,19 +2142,58 @@ export function initIncaricoVenditaWidget() {
     }
   };
 
-  // Scan OCR Carta d'Identità Venditore
+  // Scan OCR Carta d'Identità / PDF / JPG Venditore
   const scanDocVendor = (idx, fileInput) => {
     const file = fileInput?.files?.[0];
     const v = incState.venditori[idx];
     if (!file || !v) return;
     const statusEl = vendorsBox?.querySelector(`[data-inc-vocr-status="${idx}"]`);
+    const isPdf = file.type === 'application/pdf' || /\.pdf$/i.test(file.name || '');
     if (statusEl) {
       statusEl.style.display = 'block';
-      statusEl.textContent = '⏳ DarIA Vision in lettura OCR documento...';
+      statusEl.textContent = isPdf
+        ? '⏳ DarIA in lettura PDF documento...'
+        : '⏳ DarIA Vision in lettura OCR documento...';
       statusEl.style.color = '#1d4ed8';
     }
     const reader = new FileReader();
-    reader.onload = (ev) => {
+    reader.onload = async (ev) => {
+      if (isPdf) {
+        try {
+          const res = await callGasVisitaRpc('estraiDocumentoIncaricoPdfOImg', [ev.target.result, 'application/pdf', file.name || 'documento.pdf']);
+          if (res && res.successo) {
+            v.docFileId = res.fileId || null;
+            const d = res.dati || {};
+            if (res.ocrSuccesso) {
+              if (d.nome) v.nome = d.nome;
+              if (d.dataNascita) v.dataNascita = d.dataNascita;
+              if (d.luogoNascita) v.luogoNascita = d.luogoNascita;
+              if (d.sesso) v.sesso = d.sesso;
+              if (d.cf) { v.cf = d.cf; v.cfManual = false; }
+              if (d.residenza) v.residenza = d.residenza;
+            }
+            renderVendors();
+            if (!v.cf || v.cf.length !== 16) await calcCfVendor(idx, true);
+            const postSt = vendorsBox?.querySelector(`[data-inc-vocr-status="${idx}"]`);
+            if (postSt) {
+              postSt.style.display = 'block';
+              postSt.textContent = res.ocrSuccesso
+                ? '✅ PDF salvato su Drive e campi autocompilati!'
+                : '⚠️ PDF salvato su Drive: completa manualmente eventuali campi mancanti.';
+              postSt.style.color = res.ocrSuccesso ? '#059669' : '#b45309';
+            }
+          } else if (statusEl) {
+            statusEl.textContent = '❌ Errore PDF: ' + (res?.messaggio || 'riprova');
+            statusEl.style.color = '#dc2626';
+          }
+        } catch (err) {
+          if (statusEl) {
+            statusEl.textContent = '❌ Errore PDF: ' + (err?.message || err);
+            statusEl.style.color = '#dc2626';
+          }
+        }
+        return;
+      }
       const img = new Image();
       img.onload = async () => {
         try {
@@ -2204,8 +2306,8 @@ export function initIncaricoVenditaWidget() {
             <input type="file" accept="image/*" capture="environment" data-inc-vocr="cam" data-inc-vidx="${idx}">
           </label>
           <label class="fv-ocr-label" style="background:#fef3c7;border-color:#f59e0b;color:#92400e;">
-            🖼️ Galleria OCR
-            <input type="file" accept="image/*" data-inc-vocr="gal" data-inc-vidx="${idx}">
+            🖼️ Galleria / PDF OCR
+            <input type="file" accept="image/*,application/pdf,.pdf,.jpg,.jpeg,.png" data-inc-vocr="gal" data-inc-vidx="${idx}">
           </label>
         </div>
         ${v.docPreview ? `<img src="${escapeHtml(v.docPreview)}" style="width:100%;max-height:85px;object-fit:cover;border-radius:8px;border:1.5px solid #10b981;margin-bottom:6px;">` : ''}
@@ -2661,6 +2763,8 @@ export function initIncaricoVenditaWidget() {
   }, 30000);
 
   document.getElementById('btnIncResetNew')?.addEventListener('click', () => {
+    stopIncRemotePoll();
+    if (root) delete root.dataset.incAutoOtpDone;
     incState.idBozza = '';
     incState.venditori = [createEmptyVendor()];
     incState.catasto = [createEmptyCatasto()];
@@ -2813,6 +2917,449 @@ export function initIncaricoVenditaWidget() {
     });
   };
 
+  // Helper condiviso per generare Link Firma Cliente + OTP su Incarico + Polling Live
+  let incRemotePollTimer = null;
+  const stopIncRemotePoll = () => {
+    if (incRemotePollTimer) {
+      clearInterval(incRemotePollTimer);
+      incRemotePollTimer = null;
+    }
+  };
+
+  const renderRemoteLinksIncarico = (res, pkt, remoteStatus = null) => {
+    const resBox = document.getElementById('incResultBox');
+    const qrWrap = document.getElementById('incQrWrap');
+    const qrImg = document.getElementById('incQrImg');
+    const linksWrap = document.getElementById('incRemoteLinksWrap');
+    const pdfLink = document.getElementById('incResPdfLink');
+    const urlBase = String(res.urlBase || '').split('?')[0];
+    const items = (Array.isArray(res.venditoriLinks) && res.venditoriLinks.length)
+      ? res.venditoriLinks
+      : (pkt.venditori || []).map((v, vi) => {
+          const link = `${urlBase}?page=firma_incarico&token=${res.token}&cli=${vi}`;
+          const t = String(v.telefono || '').replace(/\D/g, '');
+          const tIt = t.length === 10 ? `39${t}` : t;
+          const waText = `🏡 *IMMOBILIARE GIANCANI*\n✍️ Firma Incarico di Vendita con OTP\n\nGentile ${v.nome}, apra il link per verificare i dati, inserire l'OTP e firmare i moduli:\n🔗 ${link}\n\n— Immobiliare Giancani`;
+          return { idx: vi, nome: v.nome, telefono: tIt, otp: v.otpAtteso || '', link, waText, waUrl: `https://wa.me/${tIt}?text=${encodeURIComponent(waText)}`, smsUri: tIt ? `sms:+${tIt}?body=${encodeURIComponent(waText)}` : '' };
+        });
+
+    if (qrWrap && qrImg && items[0]?.link) {
+      qrImg.src = `https://api.qrserver.com/v1/create-qr-code/?size=140x140&data=${encodeURIComponent(items[0].link)}`;
+      qrWrap.style.display = 'block';
+    }
+    if (remoteStatus?.completato && remoteStatus?.urlPdf && pdfLink) {
+      pdfLink.href = remoteStatus.urlPdf;
+      pdfLink.style.display = 'inline-flex';
+    } else if (pdfLink) {
+      pdfLink.style.display = 'none';
+    }
+    if (linksWrap) {
+      linksWrap.style.display = 'block';
+      linksWrap.innerHTML = `
+        <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;flex-wrap:wrap;margin-bottom:8px;">
+          <strong style="font-size:12px;color:#0f172a;">🔗 Link Firma Cliente con OTP (${items.length})</strong>
+          <button type="button" id="btnIncCheckRemotePoll" class="btn-mini">🔄 Controlla Stato</button>
+        </div>
+        ${items.map((v) => {
+          const st = remoteStatus?.venditori?.find((s) => Number(s.idx) === Number(v.idx));
+          const isDone = !!(st && st.signed && st.otpVerified);
+          return `
+            <div class="fv-saved-card" style="margin-bottom:8px;">
+              <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;flex-wrap:wrap;">
+                <strong>${escapeHtml(v.nome || `Proprietario ${v.idx + 1}`)}</strong>
+                ${v.otp ? `<span style="background:#fef3c7;color:#92400e;padding:2px 8px;border-radius:999px;font-size:11px;font-weight:900;">OTP: ${escapeHtml(v.otp)}</span>` : ''}
+                <span style="font-size:11px;font-weight:800;color:${isDone ? '#059669' : '#b45309'};">${isDone ? '✅ OTP & Firma OK' : '⏳ In attesa cliente'}</span>
+              </div>
+              <input type="text" readonly value="${escapeHtml(v.link)}" style="width:100%;font-size:11px;margin:6px 0;padding:6px 8px;border:1px solid #cbd5e1;border-radius:8px;background:#f8fafc;">
+              <div class="fv-saved-actions">
+                <a class="btn-mini" href="${escapeHtml(v.waUrl)}" target="_blank" style="text-decoration:none;background:#059669;color:#fff;">💬 WhatsApp</a>
+                ${v.smsUri ? `<a class="btn-mini" href="${escapeHtml(v.smsUri)}" style="text-decoration:none;">📱 SMS</a>` : ''}
+                <a class="btn-mini" href="https://t.me/share/url?url=${encodeURIComponent(v.link)}&text=${encodeURIComponent(v.waText || '')}" target="_blank" style="text-decoration:none;background:#0284c7;color:#fff;">✈️ Telegram</a>
+                <a class="btn-mini" href="${escapeHtml(v.link)}" target="_blank" style="text-decoration:none;">🌐 Apri</a>
+                <button type="button" class="btn-mini" data-copy-remote="${escapeHtml(v.link)}">📋 Copia Link</button>
+              </div>
+            </div>
+          `;
+        }).join('')}
+      `;
+      linksWrap.querySelectorAll('[data-copy-remote]').forEach((cb) => {
+        cb.onclick = () => {
+          navigator.clipboard?.writeText(cb.dataset.copyRemote).then(() => showToast('📋 Link firma + OTP copiato!'));
+        };
+      });
+      document.getElementById('btnIncCheckRemotePoll')?.addEventListener('click', () => checkRemoteIncOnce(res, pkt, true));
+    }
+    if (resBox) {
+      resBox.style.display = 'block';
+      resBox.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    }
+  };
+
+  const checkRemoteIncOnce = async (res, pkt, manual = false) => {
+    try {
+      const st = await callGasVisitaRpc('controllaStatoFirmaIncarico', [res.token]);
+      if (st && st.successo) {
+        renderRemoteLinksIncarico(res, pkt, st);
+        if (Array.isArray(st.venditori)) {
+          st.venditori.forEach((sv) => {
+            if (sv.otpVerified && incState.venditori[sv.idx]) {
+              incState.venditori[sv.idx].otpVerified = true;
+            }
+          });
+        }
+        if (st.completato) {
+          stopIncRemotePoll();
+          showToast('✅ Tutti i proprietari hanno validato OTP e firmato! PDF pronto!');
+        } else if (manual) {
+          showToast('🔄 Stato aggiornato: in attesa firma + OTP dal cliente.');
+        }
+      }
+    } catch (_) {}
+  };
+
+  const startRemoteIncPolling = (res, pkt) => {
+    stopIncRemotePoll();
+    let tries = 0;
+    incRemotePollTimer = setInterval(() => {
+      tries++;
+      if (tries > 48) { stopIncRemotePoll(); return; }
+      checkRemoteIncOnce(res, pkt, false);
+    }, 5000);
+  };
+
+  const generaEVisualizzaLinkOtpIncarico = async () => {
+    if (!incState.venditori.length || !incState.venditori.some((v) => String(v.nome || '').trim())) {
+      alert('Inserisci almeno un Venditore / Proprietario nello Step 2! — Immobiliare Giancani');
+      setStep(2);
+      return;
+    }
+    if (!incState.catasto.length) {
+      alert('Inserisci almeno una riga catastale nello Step 3! — Immobiliare Giancani');
+      setStep(3);
+      return;
+    }
+    const pkt = buildIncaricoPacket();
+    const genBtn = document.getElementById('btnIncGenOtpLink');
+    const orig = genBtn ? genBtn.textContent : '';
+    if (genBtn) { genBtn.disabled = true; genBtn.textContent = '⏳ Generazione Link + OTP...'; }
+    try {
+      const res = await callGasVisitaRpc('generaLinkFirmaRemotaIncarico', [pkt]);
+      if (res && res.successo) {
+        if (incState.idBozza) {
+          callGasVisitaRpc('completaBozzaIncarico', [incState.idBozza]).catch(() => {});
+        }
+        renderRemoteLinksIncarico(res, pkt, null);
+        startRemoteIncPolling(res, pkt);
+        showToast('🚀 Link firma cliente + OTP pronti all’invio!');
+      } else {
+        alert('❌ ' + ((res && res.messaggio) || 'Errore generazione link firma con OTP'));
+      }
+    } catch (err) {
+      alert('❌ Errore connessione server Incarichi: ' + (err?.message || err));
+    } finally {
+      if (genBtn) { genBtn.disabled = false; genBtn.textContent = orig; }
+    }
+  };
+
+  document.getElementById('btnIncGenOtpLink')?.addEventListener('click', generaEVisualizzaLinkOtpIncarico);
+  document.getElementById('btnIncSendToClientApp')?.addEventListener('click', () => {
+    inviaIncaricoCorrentiAdAppCliente(buildIncaricoPacket());
+  });
+
+  // Upload Universale Multi-file PDF / JPG per Incarico + Seconda Finestra Compositore Smart
+  const inpDocPdfJpg = document.getElementById('inpIncDocPdfJpg');
+  const stDocExtract = document.getElementById('incDocExtractStatus');
+  const compModal = document.getElementById('incAiComposerModal');
+  const compStatus = document.getElementById('incCompStatus');
+  const compSummary = document.getElementById('incCompSummary');
+  const compChoices = document.getElementById('incCompDescChoices');
+  const compDescText = document.getElementById('incCompDescText');
+  const compMarketInfo = document.getElementById('incCompMarketInfo');
+  const compPriceInp = document.getElementById('incCompPriceInput');
+  let smartComposedData = null;
+  let lastIncRawFiles = [];
+  let marketPrices = { min: 0, med: 0, max: 0 };
+
+  const getPrezzoMqPerComune = (comune) => {
+    const fallback = {
+      'san leone': 1380, 'sciacca': 1060, 'villaggio mose': 1025, 'realmonte': 870,
+      'porto empedocle': 855, 'agrigento': 835, 'licata': 805, 'siculiana': 780,
+      'palma': 750, 'canicatti': 670, 'ribera': 640, 'raffadali': 620, 'favara': 720, 'aragona': 650
+    };
+    try {
+      const saved = JSON.parse(localStorage.getItem('GIANCANI_QUOTAZIONI_ZONA_V1') || 'null');
+      if (Array.isArray(saved)) {
+        const cLow = String(comune || '').toLowerCase();
+        const hit = saved.find((q) => cLow.includes(String(q.citta || '').toLowerCase()) || String(q.citta || '').toLowerCase().includes(cLow));
+        if (hit && Number(hit.prezzoMq) > 0) return Number(hit.prezzoMq);
+      }
+    } catch (_) {}
+    const k = Object.keys(fallback).find((x) => String(comune || '').toLowerCase().includes(x));
+    return k ? fallback[k] : 750;
+  };
+
+  const renderComposerFromCatastoOrSmart = (d) => {
+    const catList = (d && Array.isArray(d.catasto) && d.catasto.length) ? d.catasto : incState.catasto;
+    const catStr = catList.map((c) => `F.${c.foglio || '-'} P.${c.particella || '-'} Sub.${c.sub || '-'} ${c.categoria || ''} ${c.consistenza || ''}`).join(' | ');
+    const propsStr = (d && Array.isArray(d.proprietari) && d.proprietari.length)
+      ? d.proprietari.map((p) => `${p.nome || 'Proprietario'} (${p.cf || 'CF nd'})`).join(', ')
+      : (incState.venditori.map((v) => v.nome).filter(Boolean).join(', ') || 'In rilevamento...');
+    if (compSummary) {
+      compSummary.innerHTML = `
+        <div><strong>🏠 Tipologia:</strong> ${escapeHtml((d && d.tipoOggetto) || 'IMMOBILE')} — ${escapeHtml((d && d.tipologia) || (document.getElementById('incTipoImmobile')?.value || 'Appartamento'))} (${escapeHtml((d && d.catasto_tipo) || 'FABBRICATI')})</div>
+        <div><strong>👥 Proprietari:</strong> ${escapeHtml(propsStr)}</div>
+        <div><strong>📐 Dati Catastali:</strong> ${escapeHtml(catStr || 'Da visura')}</div>
+        <div><strong>📏 Superficie:</strong> ${escapeHtml((d && d.superficieTesto) || normalizzaMetriQuadri(document.getElementById('incSuperficie')?.value || '100'))}</div>
+      `;
+    }
+    const descs = (d && Array.isArray(d.descrizioniPossibili) && d.descrizioniPossibili.length)
+      ? d.descrizioniPossibili
+      : [
+          { titolo: 'Da Catasto (Standard)', testo: `Proponiamo in vendita immobile censito al Catasto (${catStr || 'dati in aggiornamento'}) a ${d?.comune || 'Favara'}, superficie ${d?.superficieTesto || '100 metri quadri'}. — Immobiliare Giancani` },
+          { titolo: 'Commerciale Breve', testo: `Occasione imperdibile a ${d?.comune || 'Favara'}: soluzione di ${d?.superficieTesto || '100 metri quadri'} con ottima esposizione. — Immobiliare Giancani` }
+        ];
+    if (compChoices) {
+      compChoices.innerHTML = descs.map((item, i) => `<button type="button" class="btn btn-outline btn-sm" data-comp-desc-idx="${i}">${escapeHtml(item.titolo)}</button>`).join('');
+      compChoices.querySelectorAll('[data-comp-desc-idx]').forEach((b) => {
+        b.onclick = () => {
+          const picked = descs[Number(b.dataset.compDescIdx)];
+          if (compDescText && picked) compDescText.value = picked.testo;
+        };
+      });
+    }
+    if (compDescText && !compDescText.value.trim() && descs[0]) compDescText.value = descs[0].testo;
+
+    const supN = Number(d?.superficieNum) || parseFloat(String(document.getElementById('incSuperficie')?.value || '').replace(/[^\d.]/g, '')) || 100;
+    const isTerreno = String(d?.tipoOggetto || '').toUpperCase() === 'TERRENO';
+    const euroMq = isTerreno ? 12 : getPrezzoMqPerComune(d?.comune || 'Favara');
+    const stimaMed = Number(d?.prezzoStimato) > 0 ? Math.round(Number(d.prezzoStimato)) : Math.round((supN * euroMq) / 500) * 500;
+    marketPrices = {
+      min: Math.round((stimaMed * 0.9) / 500) * 500,
+      med: stimaMed,
+      max: Math.round((stimaMed * 1.1) / 500) * 500
+    };
+    if (compMarketInfo) {
+      compMarketInfo.innerHTML = `Zona <strong>${escapeHtml(d?.comune || 'Favara')}</strong> • Media <strong>${euroMq} €/metro quadro</strong> × <strong>${supN} metri quadri</strong> → Stima: <strong>€ ${marketPrices.med.toLocaleString('it-IT')}</strong> (Range € ${marketPrices.min.toLocaleString('it-IT')} – € ${marketPrices.max.toLocaleString('it-IT')})`;
+    }
+    if (compPriceInp && !compPriceInp.value) compPriceInp.value = String(marketPrices.med);
+  };
+
+  document.getElementById('btnCloseIncComposer')?.addEventListener('click', () => compModal?.classList.add('hidden'));
+  document.getElementById('btnIncPriceMin')?.addEventListener('click', () => { if (compPriceInp) compPriceInp.value = String(marketPrices.min); });
+  document.getElementById('btnIncPriceMed')?.addEventListener('click', () => { if (compPriceInp) compPriceInp.value = String(marketPrices.med); });
+  document.getElementById('btnIncPriceMax')?.addEventListener('click', () => { if (compPriceInp) compPriceInp.value = String(marketPrices.max); });
+  document.querySelectorAll('[data-inc-chip]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      if (!compDescText) return;
+      const addTxt = btn.dataset.incChip || '';
+      let cur = compDescText.value.replace(/\s*—\s*Immobiliare Giancani\s*$/i, '').trim();
+      cur = cur ? `${cur}, ${addTxt}.` : addTxt;
+      compDescText.value = `${cur} — Immobiliare Giancani`;
+    });
+  });
+
+  document.getElementById('btnIncCompApplyAll')?.addEventListener('click', () => {
+    const d = smartComposedData || {};
+    if (Array.isArray(d.proprietari) && d.proprietari.length) {
+      incState.venditori = d.proprietari.map((p) => {
+        const v = createEmptyVendor();
+        v.nome = String(p.nome || '').toUpperCase();
+        v.cf = String(p.cf || '').toUpperCase();
+        v.dataNascita = String(p.dataNascita || '');
+        v.luogoNascita = String(p.luogoNascita || '').toUpperCase();
+        v.sesso = String(p.sesso || 'M').toUpperCase() === 'F' ? 'F' : 'M';
+        v.residenza = String(p.residenza || '').toUpperCase();
+        v.quota = String(p.quota || '100%');
+        return v;
+      });
+      renderVendors();
+    }
+    if (Array.isArray(d.catasto) && d.catasto.length) {
+      incState.catasto = d.catasto.map((c) => ({
+        foglio: String(c.foglio || ''), particella: String(c.particella || ''), sub: String(c.sub || ''),
+        categoria: String(c.categoria || ''), consistenza: String(c.consistenza || ''),
+        descrizione: String(c.descrizione || d.indirizzo || '')
+      }));
+      renderCatasto();
+    }
+    if (d.catasto_tipo && document.getElementById('incCatastoTipo')) document.getElementById('incCatastoTipo').value = d.catasto_tipo;
+    if (d.tipologia && document.getElementById('incTipoImmobile')) document.getElementById('incTipoImmobile').value = d.tipologia;
+    if (d.indirizzo && document.getElementById('incIndirizzo')) document.getElementById('incIndirizzo').value = d.indirizzo;
+    if (d.superficieTesto && document.getElementById('incSuperficie')) document.getElementById('incSuperficie').value = normalizzaMetriQuadri(d.superficieTesto);
+    if (compPriceInp?.value && document.getElementById('incPrezzoVendita')) {
+      document.getElementById('incPrezzoVendita').value = compPriceInp.value;
+      updateCommissionBox();
+    }
+    if (compDescText?.value && document.getElementById('incNoteLibere')) {
+      document.getElementById('incNoteLibere').value = normalizzaMetriQuadri(compDescText.value);
+    }
+    compModal?.classList.add('hidden');
+    showToast('✅ Tutto applicato all\'Incarico! — Immobiliare Giancani');
+  });
+
+  document.getElementById('btnIncUploadPdfJpg')?.addEventListener('click', () => inpDocPdfJpg?.click());
+  const readOneIncFile = (file) => new Promise((resolve) => {
+    const isPdf = file.type === 'application/pdf' || /\.pdf$/i.test(file.name || '');
+    const r = new FileReader();
+    r.onload = (ev) => {
+      if (isPdf) {
+        resolve({ base64: ev.target.result, mimeType: 'application/pdf', name: file.name || 'doc.pdf' });
+      } else {
+        const img = new Image();
+        img.onload = () => {
+          const maxW = 1400;
+          let w = img.width, h = img.height;
+          if (w > maxW) { h = Math.round((h * maxW) / w); w = maxW; }
+          const cv = document.createElement('canvas');
+          cv.width = w; cv.height = h;
+          cv.getContext('2d').drawImage(img, 0, 0, w, h);
+          resolve({ base64: cv.toDataURL('image/jpeg', 0.78), mimeType: 'image/jpeg', name: file.name || 'doc.jpg' });
+        };
+        img.src = ev.target.result;
+      }
+    };
+    r.readAsDataURL(file);
+  });
+  document.getElementById('btnIncCompMergePdf')?.addEventListener('click', async () => {
+    const stM = document.getElementById('incCompMergeStatus');
+    if (!lastIncRawFiles.length) {
+      if (stM) { stM.style.display = 'block'; stM.style.color = '#b45309'; stM.textContent = '⚠️ Nessun file caricato da unificare.'; }
+      return;
+    }
+    const v0 = incState.venditori[0] || {};
+    const titleBase = `${v0.nome || 'Proprietario'} - ${document.getElementById('incIndirizzo')?.value || 'Incarico'}`;
+    if (stM) { stM.style.display = 'block'; stM.style.color = '#1d4ed8'; stM.textContent = `⏳ Unificazione di ${lastIncRawFiles.length} file in un unico PDF...`; }
+    try {
+      const merged = await window.unificaFilesInUnicoPdf(lastIncRawFiles, titleBase);
+      window.scaricaBlobPdfLocale(merged.blob, merged.fileName);
+      let cloudRes = null;
+      try {
+        cloudRes = await callGasVisitaRpc('salvaPdfUnificatoDrive', [{ base64: merged.base64, fileName: merged.fileName, folderName: titleBase }]);
+      } catch (_) {}
+      if (stM) {
+        stM.style.color = '#059669';
+        stM.innerHTML = cloudRes?.fileUrl
+          ? `✅ PDF Unico (${merged.totalPages} pag., ${merged.sizeKb} KB) pronto! <a href="${cloudRes.fileUrl}" target="_blank" style="font-weight:800;color:#166534;">↗ Apri su Drive</a> • <a href="https://wa.me/?text=${encodeURIComponent(`📄 Fascicolo unico PDF: ${cloudRes.fileUrl} — Immobiliare Giancani`)}" target="_blank" style="font-weight:800;color:#047857;">💬 WhatsApp</a>`
+          : `✅ PDF Unico scaricato (${merged.totalPages} pag., ${merged.sizeKb} KB)! — Immobiliare Giancani`;
+      }
+    } catch (e) {
+      if (stM) { stM.style.color = '#dc2626'; stM.textContent = '❌ ' + (e.message || e); }
+    }
+  });
+
+  inpDocPdfJpg?.addEventListener('change', async () => {
+    const files = Array.from(inpDocPdfJpg.files || []);
+    if (!files.length) return;
+    lastIncRawFiles = files.slice(0, 12);
+    smartComposedData = null;
+    if (compPriceInp) compPriceInp.value = '';
+    if (compDescText) compDescText.value = '';
+    renderComposerFromCatastoOrSmart(null);
+    if (compStatus) {
+      compStatus.style.color = '#1d4ed8';
+      compStatus.textContent = `⏳ Esame di ${files.length} file in corso... Nel frattempo puoi già vedere e integrare descrizione e prezzo!`;
+    }
+    compModal?.classList.remove('hidden');
+    try {
+      const encoded = [];
+      for (const f of files.slice(0, 8)) encoded.push(await readOneIncFile(f));
+      const res = await callGasVisitaRpc('analizzaEComponiIncaricoSmart', [{ files: encoded }]);
+      if (res && res.successo && res.dati) {
+        smartComposedData = res.dati;
+        renderComposerFromCatastoOrSmart(res.dati);
+        if (compStatus) {
+          compStatus.style.color = '#059669';
+          compStatus.textContent = `✅ Analisi completata (${res.filesLetti} file): controlla descrizione e prezzo proposto e premi "Applica Tutto"!`;
+        }
+        if (stDocExtract) {
+          stDocExtract.style.display = 'block';
+          stDocExtract.style.color = '#059669';
+          stDocExtract.textContent = `✅ ${files.length} file analizzati nello Smart Composer!`;
+        }
+      } else {
+        throw new Error(res?.messaggio || 'Analisi non riuscita');
+      }
+    } catch (err) {
+      if (compStatus) {
+        compStatus.style.color = '#b45309';
+        compStatus.textContent = '⚠️ Lettura automatica parziale: puoi comunque comporre descrizione e prezzo dai dati catastali qui sotto.';
+      }
+    } finally {
+      inpDocPdfJpg.value = '';
+    }
+  });
+
+  // Link Privacy & Consensi Multi-Canale per App "Vendi Con Giancani Immo"
+  let privacyPollTimer = null;
+  document.getElementById('btnIncPrivacyVendiLink')?.addEventListener('click', async () => {
+    const v0 = incState.venditori[0] || {};
+    const payload = {
+      nome: String(v0.nome || '').trim() || 'Cliente Venditore',
+      telefono: getFullPhone(v0),
+      email: '',
+      indirizzo: (document.getElementById('incIndirizzo')?.value || '').trim()
+    };
+    const btn = document.getElementById('btnIncPrivacyVendiLink');
+    const box = document.getElementById('incPrivacyVendiBox');
+    const orig = btn ? btn.textContent : '';
+    if (btn) { btn.disabled = true; btn.textContent = '⏳ Generazione Link Privacy...'; }
+    try {
+      const res = await callGasVisitaRpc('generaLinkPrivacyVendiApp', [payload]);
+      if (res && res.successo && box) {
+        box.style.display = 'block';
+        box.innerHTML = `
+          <h4 style="margin:0 0 6px;color:#0f766e;">🔐 Link Privacy &amp; Canali (Vendi Con Giancani Immo)</h4>
+          <p style="font-size:11.5px;margin:0 0 8px;color:#334155;">
+            Include autorizzazione trattamento dati con <strong>aziende esterne</strong> e comunicazioni su <strong>WhatsApp, Telegram, Google Email e numero telefonico</strong>.
+          </p>
+          <div style="font-size:11px;background:#fff;padding:7px;border-radius:8px;border:1px solid #cbd5e1;word-break:break-all;margin-bottom:8px;">
+            <strong>Link Web/App:</strong> <a href="${escapeHtml(res.link)}" target="_blank">${escapeHtml(res.link)}</a><br>
+            <strong>Deep Link App:</strong> <code>${escapeHtml(res.deepLink)}</code>
+          </div>
+          <div id="incPrivLiveStatus" style="font-size:12px;font-weight:700;color:#b45309;margin-bottom:8px;">⏳ In attesa di accettazione del cliente...</div>
+          <div class="row-actions" style="flex-wrap:wrap;gap:6px;">
+            <button type="button" id="btnIncPrivCopy" class="btn btn-outline btn-sm" style="flex:1;">📋 Copia Link</button>
+            <button type="button" id="btnIncPrivWa" class="btn btn-emerald btn-sm" style="flex:1;">💬 WhatsApp</button>
+            ${res.smsUri ? `<a href="${escapeHtml(res.smsUri)}" class="btn btn-cyan btn-sm" style="flex:1;text-decoration:none;">📱 SMS</a>` : ''}
+          </div>
+        `;
+        document.getElementById('btnIncPrivCopy')?.addEventListener('click', () => {
+          navigator.clipboard?.writeText(res.link);
+          showToast('📋 Link Privacy Vendi App copiato!');
+        });
+        document.getElementById('btnIncPrivWa')?.addEventListener('click', () => {
+          if (window.GiancaniNative?.openWhatsAppShare) {
+            window.GiancaniNative.openWhatsAppShare(payload.telefono || '', res.waText || res.link);
+          } else {
+            window.open(res.waUrl, '_blank');
+          }
+        });
+        if (privacyPollTimer) clearInterval(privacyPollTimer);
+        privacyPollTimer = setInterval(async () => {
+          try {
+            const st = await callGasVisitaRpc('controllaStatoPrivacyVendi', [res.token]);
+            if (st && st.successo && st.stato === 'ACCETTATO') {
+              clearInterval(privacyPollTimer);
+              const el = document.getElementById('incPrivLiveStatus');
+              if (el) {
+                el.style.color = '#059669';
+                el.textContent = `✅ Accettato il ${st.acceptedAt} (${(st.canaliAutorizzati || []).join(', ')}) — Immobiliare Giancani`;
+              }
+              showToast('✅ Privacy & Canali accettati dal cliente!');
+            }
+          } catch (_) {}
+        }, 4500);
+        showToast('🔐 Link Privacy Vendi App pronto!');
+      } else {
+        alert('❌ ' + ((res && res.messaggio) || 'Errore generazione link privacy'));
+      }
+    } catch (err) {
+      alert('❌ Errore connessione: ' + (err?.message || err));
+    } finally {
+      if (btn) { btn.disabled = false; btn.textContent = orig; }
+    }
+  });
+
   // Invio Finale Incarico
   document.getElementById('btnIncSubmitFinal')?.addEventListener('click', async () => {
     if (!incState.venditori.length || !incState.venditori.some((v) => String(v.nome || '').trim())) {
@@ -2821,8 +3368,15 @@ export function initIncaricoVenditaWidget() {
       return;
     }
     const tipoFirma = document.getElementById('incTipoFirma')?.value || 'digitale';
-    if (tipoFirma !== 'cartacea' && incState.venditori.some((v) => !v.otpVerified)) {
-      alert('⚠️ Tutti i venditori devono verificare il proprio codice OTP nello Step 2 prima della generazione! — Immobiliare Giancani');
+    if (tipoFirma === 'remota') {
+      await generaEVisualizzaLinkOtpIncarico();
+      return;
+    }
+    if (tipoFirma === 'digitale' && incState.venditori.some((v) => !v.otpVerified)) {
+      if (confirm('Il cliente non ha ancora confermato l\'OTP sullo schermo. Vuoi generare ora il Link Firma + OTP da inviare o far scansionare al cliente?')) {
+        await generaEVisualizzaLinkOtpIncarico();
+        return;
+      }
       setStep(2);
       return;
     }
@@ -2845,49 +3399,8 @@ export function initIncaricoVenditaWidget() {
     const waBtn = document.getElementById('incResWaBtn');
 
     try {
-      if (tipoFirma === 'remota') {
-        const res = await callGasVisitaRpc('generaLinkFirmaRemotaIncarico', [pkt]);
-        if (res && res.successo) {
-          if (incState.idBozza) {
-            callGasVisitaRpc('completaBozzaIncarico', [incState.idBozza]).catch(() => {});
-          }
-          if (qrWrap) qrWrap.style.display = 'none';
-          if (pdfLink) pdfLink.style.display = 'none';
-          if (linksWrap) {
-            linksWrap.style.display = 'block';
-            linksWrap.innerHTML = pkt.venditori.map((v, vi) => {
-              const link = `${res.urlBase}?page=firma_incarico&token=${res.token}&cli=${vi}`;
-              const txt = `IMMOBILIARE GIANCANI\n✍️ Firma Incarico Vendita\n\nGentile ${v.nome}, clicca sul link seguente per sottoscrivere i moduli di Incarico, Privacy e AML:\n${link}\n\n— Immobiliare Giancani`;
-              const t = String(v.telefono || '').replace(/\D/g, '');
-              const tIt = t.length === 10 ? `39${t}` : t;
-              return `
-                <div class="fv-saved-card" style="margin-bottom:6px;">
-                  <strong>${escapeHtml(v.nome || `Proprietario ${vi + 1}`)}</strong>
-                  <div class="fv-saved-actions" style="margin-top:6px;">
-                    <a class="btn-mini" href="https://wa.me/${tIt}?text=${encodeURIComponent(txt)}" target="_blank" style="text-decoration:none;background:#059669;color:#fff;">💬 WhatsApp</a>
-                    <a class="btn-mini" href="https://t.me/share/url?url=${encodeURIComponent(link)}&text=${encodeURIComponent(txt)}" target="_blank" style="text-decoration:none;background:#0284c7;color:#fff;">✈️ Telegram</a>
-                    <button type="button" class="btn-mini" data-copy-remote="${escapeHtml(link)}">📋 Copia Link</button>
-                  </div>
-                </div>
-              `;
-            }).join('');
-            linksWrap.querySelectorAll('[data-copy-remote]').forEach((cb) => {
-              cb.onclick = () => {
-                navigator.clipboard?.writeText(cb.dataset.copyRemote).then(() => showToast('📋 Link firma remota copiato!'));
-              };
-            });
-          }
-          if (resBox) {
-            resBox.style.display = 'block';
-            resBox.scrollIntoView({ behavior: 'smooth', block: 'center' });
-          }
-          showToast('🚀 Link firma remota generati!');
-        } else {
-          alert('❌ ' + ((res && res.messaggio) || 'Errore generazione link firma remota'));
-        }
-      } else {
-        const res = await callGasVisitaRpc('salvaDatiIncarico', [pkt]);
-        if (res && res.successo && res.urlPdf) {
+      const res = await callGasVisitaRpc('salvaDatiIncarico', [pkt]);
+      if (res && res.successo && res.urlPdf) {
           if (incState.idBozza) {
             callGasVisitaRpc('completaBozzaIncarico', [incState.idBozza]).catch(() => {});
           }
@@ -2937,7 +3450,6 @@ export function initIncaricoVenditaWidget() {
         } else {
           alert('❌ ' + ((res && res.messaggio) || 'Errore salvataggio incarico sul server'));
         }
-      }
     } catch (err) {
       alert('❌ Errore connessione server Incarichi: ' + (err?.message || err));
     } finally {
@@ -2950,4 +3462,5 @@ export function initIncaricoVenditaWidget() {
   updateCommissionBox();
   renderSavedIncarichi();
   setStep(1);
+  initIncarichiAgentePanel(() => buildIncaricoPacket());
 }

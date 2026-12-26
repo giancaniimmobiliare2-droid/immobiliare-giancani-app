@@ -1,10 +1,11 @@
-const CACHE_NAME = 'giancani-studio-pwa-v64';
+const CACHE_NAME = 'giancani-studio-pwa-v65';
 const ASSETS = [
   './',
   './index.html',
   './favara_maps.html',
   './manifest.json',
   './css/app.css',
+  './css/home_scompartimenti.css',
   './css/favara_maps.css',
   './js/vendor/leaflet/leaflet.js',
   './js/vendor/leaflet/leaflet.css',

@@ -1,6 +1,6 @@
 {
-  "name": "Immobiliare Giancani App",
-  "short_name": "Giancani App",
+  "name": "Immobiliare Giancani Master",
+  "short_name": "Giancani Master",
   "description": "Immobiliare Giancani App — Studio montaggio video a ritmo di musica, Clip Centrale, Drive & Fogli Sheet.",
   "start_url": "./index.html",
   "scope": "./",

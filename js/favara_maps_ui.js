@@ -213,6 +213,8 @@
                 </div>
               </div>
             </div>
+            <button type="button" id="gmBtnGpsNow" class="gm-btn gm-btn-gps" title="Rileva dove ti trovi adesso sul posto col GPS e apri tutti i dati dell'immobile">📍 Dove Sono</button>
+            <button type="button" id="gmBtnMultiMode" class="gm-btn" title="Seleziona più particelle insieme toccandole sulla mappa">✅ Più Particelle (<span id="gmCntMulti">0</span>)</button>
             <button type="button" id="gmBtnCatastoStyle" class="gm-btn gm-btn-catasto active-catasto" title="Vedi Fogli, tutte le Particelle e i Numeri Particella stile mappa catastale">📜 Fogli &amp; Particelle</button>
             <button type="button" id="gmBtnApriPrivati" class="gm-btn gm-btn-privati" title="Mostra solo gli immobili di Venditori Privati su mappa">👤 Apri Privati (<span id="gmCntPrivTop">…</span>)</button>
             <button type="button" id="gmBtnMenuAgenzie" class="gm-btn gm-btn-agenzie" title="Apri Menu e Sotto-menu delle Agenzie Immobiliari con prezzi e tipologie">🏢 Agenzie (<span id="gmCntAgTop">…</span>)</button>
@@ -226,6 +228,7 @@
             <button type="button" id="gmBtnExportCsv" class="gm-btn gm-btn-gold" title="Esporta telefoni e note salvati su mappa">💾 Esporta CSV</button>
           </div>
           <div class="gm-chips-row">
+            <button type="button" class="gm-chip" id="gmChipGpsLive">🛰️ Seguimi LIVE</button>
             <button type="button" class="gm-chip on-amber" id="gmChipNumeriPart">🔢 Numeri Particelle ON</button>
             <button type="button" class="gm-chip on" data-gm-layer="owners">🏠 Proprietari (<span id="gmCntOwners">…</span>)</button>
             <button type="button" class="gm-chip on-amber" data-gm-layer="cacciatori">📢 Tutti Annunci (<span id="gmCntCacc">…</span>)</button>
@@ -292,6 +295,7 @@
     let selectedParcelKey = '';
     let selectedHighlightLayer = null;
     let currentActiveParcelGeom = null;
+    let extTools = null;
     let mode = 'normal'; // 'normal' | 'pin' | 'zone' | 'measure'
     let zoneStart = null;
     let zoneRect = null;
@@ -544,6 +548,12 @@
           });
         };
       }
+      $('#gmPanelBody').querySelectorAll('[data-add-multi]').forEach((btn) => {
+        btn.onclick = () => {
+          if (!extTools?.multi || !currentActiveParcelProp) return;
+          extTools.multi.toggleParcel(currentActiveParcelProp, currentActiveParcelGeom ? currentActiveParcelGeom.geom : null);
+        };
+      });
       $('#gmPanelBody').querySelectorAll('[data-toggle-sum]').forEach((btn) => {
         btn.onclick = () => {
           const [f, p] = btn.dataset.toggleSum.split('_');
@@ -626,7 +636,9 @@
       renderParcelNumbersInView();
     }
 
+    let currentActiveParcelProp = null;
     function showParcelPanel(props, geom = null, extraBannerHtml = '') {
+      currentActiveParcelProp = props;
       currentActiveParcelGeom = geom ? { f: props.f, p: props.p, geom } : null;
       highlightSelectedParcel(props, geom);
       const isInSum = summedParcels.has(`${props.f}_${props.p}`);
@@ -649,6 +661,7 @@
           ${buildPinActionsHtml(lat, lon, `Immobile Favara Fg.${f} Part.${p}`)}
           <div style="margin-top:6px;display:flex;gap:6px;flex-wrap:wrap;">
             <button type="button" class="gm-act-btn" data-load-foglio="${esc(f)}">🗺️ Tutte le particelle Foglio ${esc(f)}</button>
+            <button type="button" class="gm-act-btn" style="background:#f5f3ff;border-color:#7c3aed;color:#5b21b6;" data-add-multi="${esc(f)}_${esc(p)}">${extTools?.multi?.isSelected(f, p) ? '✅ Già in Più Particelle (Rimuovi)' : '✅ Seleziona insieme ad altre'}</button>
             <button type="button" class="gm-act-btn gm-btn-muse" data-toggle-sum="${esc(f)}_${esc(p)}" data-mq="${esc(props.mq || 0)}">${isInSum ? '✅ Rimuovi dalla Somma metri quadri' : '➕ Aggiungi a Somma metri quadri'}</button>
           </div>
         </div>
@@ -993,6 +1006,7 @@
         }).addTo(parcelNumbersGroup);
         mk.on('click', (ev) => {
           if (mode === 'pin') { L.DomEvent.stopPropagation(ev); showPinPanel(ev.latlng.lat, ev.latlng.lng); return; }
+          if (mode === 'multi' && extTools?.multi) { L.DomEvent.stopPropagation(ev); extTools.multi.toggleParcel(pr, feat.geometry); return; }
           if (mode === 'measure') { L.DomEvent.stopPropagation(ev); measurePoints.push(ev.latlng); redrawMeasureShape(); return; }
           L.DomEvent.stopPropagation(ev);
           placeDraggablePupino(pr.lat, pr.lon);
@@ -1028,6 +1042,7 @@
             lyr.bindTooltip(`Fg.${pr.f} · Part. ${pr.p} (${pr.mq} metri quadri)`, { sticky: true });
             lyr.on('click', (ev) => {
               if (mode === 'pin') { L.DomEvent.stopPropagation(ev); showPinPanel(ev.latlng.lat, ev.latlng.lng); return; }
+              if (mode === 'multi' && extTools?.multi) { L.DomEvent.stopPropagation(ev); extTools.multi.toggleParcel(pr, feat.geometry); return; }
               if (mode === 'measure') { L.DomEvent.stopPropagation(ev); measurePoints.push(ev.latlng); redrawMeasureShape(); return; }
               if (mode !== 'normal') return;
               L.DomEvent.stopPropagation(ev);
@@ -1266,6 +1281,7 @@
           lyr.bindTooltip(`Fg.${pr.f} P.${pr.p} — ${first}`, { sticky: true });
           lyr.on('click', (ev) => {
             if (mode === 'pin') { L.DomEvent.stopPropagation(ev); showPinPanel(ev.latlng.lat, ev.latlng.lng); return; }
+            if (mode === 'multi' && extTools?.multi) { L.DomEvent.stopPropagation(ev); extTools.multi.toggleParcel(pr, feat.geometry); return; }
             if (mode === 'measure') { L.DomEvent.stopPropagation(ev); measurePoints.push(ev.latlng); redrawMeasureShape(); return; }
             if (mode !== 'normal') return;
             L.DomEvent.stopPropagation(ev);
@@ -1437,10 +1453,11 @@
     function setMode(next) {
       mode = (mode === next) ? 'normal' : next;
       $('#gmBtnPinMode').classList.toggle('active-pin', mode === 'pin');
+      $('#gmBtnMultiMode')?.classList.toggle('active-multi', mode === 'multi');
       $('#gmBtnZoneMode').classList.toggle('active-zone', mode === 'zone');
       $('#gmBtnMeasureMode').classList.toggle('active-measure', mode === 'measure');
       const mapEl = $('#gmMapEl');
-      mapEl.classList.toggle('pin-cursor', mode === 'pin');
+      mapEl.classList.toggle('pin-cursor', mode === 'pin' || mode === 'multi');
       mapEl.classList.toggle('zone-cursor', mode === 'zone');
       mapEl.classList.toggle('measure-cursor', mode === 'measure');
       const banner = $('#gmModeBanner');
@@ -1452,6 +1469,11 @@
         banner.style.display = 'block';
         banner.textContent = '▭ Trascina sul rettangolo per selezionare tutti gli immobili della zona';
         map.dragging.disable();
+      } else if (mode === 'multi') {
+        banner.style.display = 'block';
+        banner.textContent = '✅ Modalità Più Particelle: tocca tutte le particelle o i numeri che vuoi unire!';
+        map.dragging.enable();
+        if (extTools?.multi) extTools.multi.renderMultiPanel();
       } else if (mode === 'measure') {
         banner.style.display = 'block';
         banner.textContent = '📐 Tocca i vertici sulla mappa per misurare metri quadri e perimetro';
@@ -1464,6 +1486,7 @@
       }
     }
     $('#gmBtnPinMode').onclick = () => setMode('pin');
+    if ($('#gmBtnMultiMode')) $('#gmBtnMultiMode').onclick = () => setMode('multi');
     $('#gmBtnMeasureMode').onclick = () => setMode('measure');
     $('#gmBtnZoneMode').onclick = () => setMode('zone');
     $('#gmBtnMeasureUndo').onclick = () => { measurePoints.pop(); redrawMeasureShape(); };
@@ -1514,8 +1537,15 @@
     $('#gmChipResetAds').onclick = () => { setAgencyFilter('ALL', false); map.setView(FAVARA_CENTER, 13); };
     $('#gmChipResetView').onclick = () => map.setView(FAVARA_CENTER, 13);
 
-    map.on('click', (ev) => {
+    map.on('click', async (ev) => {
       if (mode === 'pin') showPinPanel(ev.latlng.lat, ev.latlng.lng);
+      else if (mode === 'multi' && extTools?.multi) {
+        const hit = await findExactParcelAtLatLon(ev.latlng.lat, ev.latlng.lng);
+        if (hit && hit.feat) {
+          await loadFoglioTile(hit.fg, false, true);
+          extTools.multi.toggleParcel(hit.feat.properties, hit.feat.geometry);
+        }
+      }
       else if (mode === 'measure') { measurePoints.push(ev.latlng); redrawMeasureShape(); }
     });
     map.on('mousedown', (ev) => {
@@ -1684,6 +1714,12 @@
       renderFogliLayer();
       renderOwnersLayer();
       renderCacciatoriLayer();
+      if (window.attachFavaraOnSiteAndMulti) {
+        extTools = window.attachFavaraOnSiteAndMulti({
+          map, $, openPanel, showPinPanel, bindDynamicPanelEvents,
+          locateAndOpenParcel, esc, normMq, formatAreaMq,
+        });
+      }
       setTimeout(() => map.invalidateSize(), 250);
     } catch (err) {
       openPanel('Errore Caricamento Mappa', `<div class="gm-card">Impossibile caricare i dati catastali: ${esc(err.message)}</div>`);

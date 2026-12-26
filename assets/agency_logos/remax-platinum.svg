@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
+  <circle cx="32" cy="32" r="29" fill="#ffffff" stroke="#003da5" stroke-width="4"/>
+  <path d="M10 24 Q32 8 54 24 L54 28 Q32 14 10 28 Z" fill="#dc1c2e"/>
+  <path d="M10 38 Q32 52 54 38 L54 42 Q32 56 10 42 Z" fill="#003da5"/>
+  <text x="32" y="36.5" text-anchor="middle" font-family="Arial,sans-serif" font-weight="900" font-size="13.5" fill="#003da5">RE/MAX</text>
+</svg>

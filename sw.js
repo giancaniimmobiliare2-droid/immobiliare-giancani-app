@@ -1,9 +1,14 @@
-const CACHE_NAME = 'giancani-studio-pwa-v39';
+const CACHE_NAME = 'giancani-studio-pwa-v64';
 const ASSETS = [
   './',
   './index.html',
+  './favara_maps.html',
   './manifest.json',
   './css/app.css',
+  './css/favara_maps.css',
+  './js/vendor/leaflet/leaflet.js',
+  './js/vendor/leaflet/leaflet.css',
+  './js/favara_maps_ui.js',
   './js/storage.js',
   './js/gemini_client.js',
   './js/beat_detector.js',
@@ -11,6 +16,7 @@ const ASSETS = [
   './js/generator_engine.js',
   './js/crm_venditori_acquirenti.js',
   './js/agenda_fogli_visita.js',
+  './js/incarichi_agente_ui.js',
   './js/app_core.js',
   './js/venditori_ui.js',
   './js/acquirenti_ui.js',
@@ -20,6 +26,9 @@ const ASSETS = [
   './js/video_diretta_ui.js',
   './js/xml_portali_viewer.js',
   './js/video_immobile_window.js',
+  './js/reels_subtitles_ui.js',
+  './js/reels_subtitles_editor.js',
+  './js/reels_subtitles_export.js',
   './js/app.js',
   './assets/icon-192.png',
   './assets/icon-512.png',
@@ -38,7 +47,20 @@ const ASSETS = [
   './data/sitemap-caasa.xml',
   './data/annunci_portali_sheet.json',
   './data/portali_mondiali_config.json',
-  './data/SHEET_ANNUNCI_PORTALI.html'
+  './data/SHEET_ANNUNCI_PORTALI.html',
+  './data/favara_fogli_bounds.geojson',
+  './data/favara_particelle_owners.geojson',
+  './data/favara_search_index.json',
+  './data/favara_cacciatori_osm.json',
+  './data/favara_rubrica_locale.json',
+  './data/favara_agenzie_stats.json',
+  './assets/agency_logos/privato.svg',
+  './assets/agency_logos/remax-platinum.svg',
+  './assets/agency_logos/aste-florio.png',
+  './assets/agency_logos/rete-aste.png',
+  './assets/agency_logos/agrigento-mediazioni.svg',
+  './assets/agency_logos/altra-agenzia.svg',
+  './assets/agency_logos/immobiliare-giancani.svg'
 ];
 
 self.addEventListener('install', (event) => {

@@ -1,0 +1,121 @@
+{
+  "totale_annunci_puliti": 96,
+  "spam_escluso": 0,
+  "privati": {
+    "slug": "privato",
+    "name": "Venditori Privati",
+    "logo": "./assets/agency_logos/privato.svg",
+    "color": "#059669",
+    "count": 11,
+    "affitti_count": 2,
+    "prezzo_min": 25000,
+    "prezzo_max": 220000,
+    "prezzo_medio": 109125,
+    "tipologie": {
+      "Appartamento": 7,
+      "Villa": 2,
+      "Casa / Fabbricato Indipendente": 2
+    }
+  },
+  "agenzie": [
+    {
+      "slug": "remax-platinum",
+      "name": "RE/MAX Platinum",
+      "logo": "./assets/agency_logos/remax-platinum.svg",
+      "color": "#003da5",
+      "count": 67,
+      "ribassi": 1,
+      "affitti_count": 0,
+      "prezzo_min": 4000,
+      "prezzo_max": 480000,
+      "prezzo_medio": 97957,
+      "tipologie": {
+        "Appartamento": 42,
+        "Casa / Fabbricato Indipendente": 19,
+        "Villa": 4,
+        "Attico / Mansarda": 2
+      },
+      "branches": {
+        "Sede Ragusa Via U. La Malfa": 37,
+        "RE MAX Platinum 6": 30
+      }
+    },
+    {
+      "slug": "aste-florio",
+      "name": "Aste Florio",
+      "logo": "./assets/agency_logos/aste-florio.png",
+      "color": "#7c3aed",
+      "count": 12,
+      "ribassi": 0,
+      "affitti_count": 0,
+      "prezzo_min": 10820,
+      "prezzo_max": 596250,
+      "prezzo_medio": 97405,
+      "tipologie": {
+        "Immobile in Asta": 8,
+        "Terreno / Grande Immobile (Asta)": 4
+      },
+      "branches": {
+        "Aste Florio": 12
+      }
+    },
+    {
+      "slug": "altra-agenzia",
+      "name": "Altre Agenzie (da verificare)",
+      "logo": "./assets/agency_logos/altra-agenzia.svg",
+      "color": "#475569",
+      "count": 2,
+      "ribassi": 0,
+      "affitti_count": 0,
+      "prezzo_min": 10000,
+      "prezzo_max": 170000,
+      "prezzo_medio": 90000,
+      "tipologie": {
+        "Villa": 1,
+        "Appartamento": 1
+      },
+      "branches": {
+        "Proponiamo In Vendita": 1,
+        "Rifinire": 1
+      }
+    },
+    {
+      "slug": "rete-aste",
+      "name": "Rete Aste",
+      "logo": "./assets/agency_logos/rete-aste.png",
+      "color": "#0284c7",
+      "count": 2,
+      "ribassi": 0,
+      "affitti_count": 0,
+      "prezzo_min": 12884,
+      "prezzo_max": 795005,
+      "prezzo_medio": 403944,
+      "tipologie": {
+        "Appartamento": 2
+      },
+      "branches": {
+        "Rete Aste": 2
+      }
+    },
+    {
+      "slug": "agrigento-mediazioni",
+      "name": "Agrigento Mediazioni",
+      "logo": "./assets/agency_logos/agrigento-mediazioni.svg",
+      "color": "#b45309",
+      "count": 2,
+      "ribassi": 0,
+      "affitti_count": 0,
+      "prezzo_min": 49000,
+      "prezzo_max": 110000,
+      "prezzo_medio": 79500,
+      "tipologie": {
+        "Appartamento": 2
+      },
+      "branches": {
+        "AGRIGENTO MEDIAZIONI d.i.": 2
+      }
+    }
+  ],
+  "totale_agenzie_immobili": 85,
+  "branding": "— Immobiliare Giancani"
+}

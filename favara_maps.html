@@ -1,0 +1,21 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <title>Immobiliare Giancani Maps — Catasto Favara (D514)</title>
+  <link rel="stylesheet" href="./js/vendor/leaflet/leaflet.css">
+  <link rel="stylesheet" href="./css/favara_maps.css?v=2">
+  <style>
+    html, body { margin: 0; padding: 0; height: 100%; font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif; }
+  </style>
+</head>
+<body>
+  <div id="favaraMapsStandalone"></div>
+  <script src="./js/vendor/leaflet/leaflet.js"></script>
+  <script src="./js/favara_maps_ui.js?v=2"></script>
+  <script>
+    window.initFavaraMapsUI('favaraMapsStandalone', { dataBase: './data', standalone: true });
+  </script>
+</body>
+</html>

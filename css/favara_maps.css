@@ -1,0 +1,455 @@
+/* Immobiliare Giancani Maps — Favara (D514) OpenStreetMap UI */
+.gm-wrap {
+  display: flex;
+  flex-direction: column;
+  height: calc(100vh - 118px);
+  min-height: 540px;
+  background: #f8fafc;
+  border-radius: 16px;
+  overflow: hidden;
+  border: 1.5px solid #cbd5e1;
+  box-shadow: 0 8px 28px rgba(15, 23, 42, 0.08);
+  position: relative;
+}
+.gm-wrap.gm-standalone {
+  height: 100vh;
+  border-radius: 0;
+  border: none;
+}
+
+.gm-topbar {
+  background: linear-gradient(135deg, #0f172a 0%, #1b365d 100%);
+  color: #fff;
+  padding: 10px 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  z-index: 600;
+}
+.gm-top-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.gm-brand {
+  font-size: 13.5px;
+  font-weight: 900;
+  color: #fbbf24;
+  white-space: nowrap;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.gm-search-box {
+  position: relative;
+  flex: 1;
+  min-width: 190px;
+}
+.gm-search-box input {
+  width: 100%;
+  padding: 7px 12px;
+  border-radius: 999px;
+  border: 1px solid rgba(255, 255, 255, 0.25);
+  background: #fff;
+  color: #0f172a;
+  font-size: 12.5px;
+  outline: none;
+}
+.gm-search-results {
+  position: absolute;
+  top: 106%;
+  left: 0;
+  right: 0;
+  background: #fff;
+  color: #0f172a;
+  border: 1px solid #cbd5e1;
+  border-radius: 12px;
+  max-height: 290px;
+  overflow-y: auto;
+  box-shadow: 0 12px 30px rgba(15, 23, 42, 0.22);
+  z-index: 1200;
+  display: none;
+}
+.gm-search-item {
+  padding: 8px 12px;
+  border-bottom: 1px solid #f1f5f9;
+  cursor: pointer;
+  font-size: 12px;
+}
+.gm-search-item:hover { background: #eff6ff; }
+.gm-search-item strong { color: #1b365d; }
+
+.gm-btn {
+  padding: 6px 10px;
+  border-radius: 10px;
+  border: 1px solid rgba(255, 255, 255, 0.28);
+  background: rgba(255, 255, 255, 0.14);
+  color: #fff;
+  font-size: 11.5px;
+  font-weight: 800;
+  cursor: pointer;
+  white-space: nowrap;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  transition: all 0.15s ease;
+}
+.gm-btn:hover { background: rgba(255, 255, 255, 0.26); }
+.gm-btn.active-pin {
+  background: #dc2626;
+  border-color: #fca5a5;
+  box-shadow: 0 0 0 2px rgba(248, 113, 113, 0.45);
+}
+.gm-btn.active-zone {
+  background: #d97706;
+  border-color: #fcd34d;
+  box-shadow: 0 0 0 2px rgba(251, 191, 36, 0.45);
+}
+.gm-btn-gold {
+  background: #f59e0b;
+  color: #0f172a;
+  border-color: #fbbf24;
+}
+.gm-btn-gold:hover { background: #fbbf24; }
+
+.gm-chips-row {
+  display: flex;
+  gap: 6px;
+  overflow-x: auto;
+  padding-bottom: 2px;
+}
+.gm-chip {
+  padding: 4px 10px;
+  border-radius: 999px;
+  font-size: 11px;
+  font-weight: 700;
+  background: rgba(255, 255, 255, 0.12);
+  color: #e2e8f0;
+  border: 1px solid rgba(255, 255, 255, 0.2);
+  cursor: pointer;
+  white-space: nowrap;
+}
+.gm-chip.on {
+  background: #10b981;
+  color: #fff;
+  border-color: #6ee7b7;
+}
+.gm-chip.on-amber {
+  background: #f59e0b;
+  color: #0f172a;
+  border-color: #fde68a;
+}
+
+.gm-body {
+  position: relative;
+  flex: 1;
+  display: flex;
+  overflow: hidden;
+}
+.gm-map {
+  flex: 1;
+  width: 100%;
+  height: 100%;
+  z-index: 10;
+}
+.gm-map.pin-cursor { cursor: crosshair !important; }
+.gm-map.zone-cursor { cursor: cell !important; }
+
+.gm-mode-banner {
+  position: absolute;
+  top: 10px;
+  left: 50%;
+  transform: translateX(-50%);
+  background: rgba(15, 23, 42, 0.92);
+  color: #fef08a;
+  border: 1.5px solid #f59e0b;
+  padding: 6px 14px;
+  border-radius: 999px;
+  font-size: 12px;
+  font-weight: 800;
+  z-index: 520;
+  display: none;
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.28);
+  white-space: nowrap;
+}
+
+.gm-legend {
+  position: absolute;
+  bottom: 14px;
+  left: 10px;
+  background: rgba(255, 255, 255, 0.94);
+  border: 1px solid #cbd5e1;
+  border-radius: 12px;
+  padding: 7px 10px;
+  font-size: 10.5px;
+  color: #1e293b;
+  z-index: 500;
+  box-shadow: 0 4px 12px rgba(15, 23, 42, 0.14);
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+.gm-leg-row { display: flex; align-items: center; gap: 6px; }
+.gm-dot { width: 11px; height: 11px; border-radius: 3px; display: inline-block; }
+
+.gm-panel {
+  position: absolute;
+  top: 10px;
+  right: 10px;
+  bottom: 10px;
+  width: min(410px, calc(100% - 20px));
+  background: #fff;
+  border: 1.5px solid #cbd5e1;
+  border-radius: 16px;
+  box-shadow: 0 16px 40px rgba(15, 23, 42, 0.24);
+  z-index: 700;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  transform: translateX(115%);
+  transition: transform 0.22s ease;
+}
+.gm-panel.open { transform: translateX(0); }
+
+.gm-panel-head {
+  background: linear-gradient(135deg, #1b365d, #0f172a);
+  color: #fff;
+  padding: 11px 14px;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+}
+.gm-panel-head strong { font-size: 13.5px; color: #fde68a; }
+.gm-panel-close {
+  background: rgba(255, 255, 255, 0.18);
+  border: none;
+  color: #fff;
+  border-radius: 8px;
+  padding: 4px 9px;
+  cursor: pointer;
+  font-weight: 800;
+}
+.gm-panel-body {
+  padding: 12px;
+  overflow-y: auto;
+  flex: 1;
+  font-size: 12px;
+  color: #1e293b;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.gm-card {
+  border: 1px solid #e2e8f0;
+  border-radius: 12px;
+  padding: 10px;
+  background: #f8fafc;
+}
+.gm-card-title {
+  font-weight: 800;
+  color: #1b365d;
+  font-size: 12.5px;
+  margin-bottom: 6px;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 6px;
+}
+.gm-badge {
+  display: inline-block;
+  padding: 2px 7px;
+  border-radius: 999px;
+  font-size: 10px;
+  font-weight: 800;
+}
+.gm-badge-green { background: #d1fae5; color: #065f46; }
+.gm-badge-amber { background: #fef3c7; color: #92400e; }
+.gm-badge-red { background: #fee2e2; color: #991b1b; }
+.gm-badge-blue { background: #dbeafe; color: #1e40af; }
+
+.gm-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 6px;
+}
+.gm-act-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 5px 9px;
+  border-radius: 8px;
+  font-size: 11px;
+  font-weight: 700;
+  text-decoration: none;
+  border: 1px solid #cbd5e1;
+  background: #fff;
+  color: #0f172a;
+  cursor: pointer;
+}
+.gm-act-btn:hover { background: #eff6ff; border-color: #93c5fd; }
+.gm-act-gmaps { background: #dc2626; color: #fff; border-color: #dc2626; }
+.gm-act-tg { background: #0284c7; color: #fff; border-color: #0284c7; }
+.gm-act-wa { background: #16a34a; color: #fff; border-color: #16a34a; }
+.gm-act-fb { background: #1877f2; color: #fff; border-color: #1877f2; }
+
+.gm-edit-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 6px;
+  margin-top: 6px;
+}
+.gm-edit-grid input, .gm-edit-note {
+  width: 100%;
+  padding: 6px 8px;
+  border: 1px solid #cbd5e1;
+  border-radius: 8px;
+  font-size: 11.5px;
+  background: #fff;
+}
+.gm-homonym {
+  margin-top: 6px;
+  padding: 6px 8px;
+  border-radius: 8px;
+  background: #fffbeb;
+  border: 1px solid #fcd34d;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 6px;
+  font-size: 11px;
+}
+.gm-foglio-label {
+  background: rgba(27, 54, 93, 0.84);
+  color: #fef08a;
+  border: 1px solid rgba(255, 255, 255, 0.5);
+  border-radius: 6px;
+  padding: 1px 5px;
+  font-size: 10px;
+  font-weight: 900;
+  white-space: nowrap;
+  text-align: center;
+}
+.gm-brand-footer {
+  text-align: center;
+  font-weight: 800;
+  font-size: 11px;
+  color: #1b365d;
+  padding: 8px 0 2px;
+}
+/* Nuovi marker con Logo Privato vs Logo Agenzia */
+.gm-logo-pin {
+  width: 34px;
+  height: 34px;
+  border-radius: 50%;
+  background: #fff;
+  border: 2.5px solid #1b365d;
+  box-shadow: 0 3px 10px rgba(15, 23, 42, 0.35);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+  transition: transform 0.14s ease;
+}
+.gm-logo-pin:hover { transform: scale(1.18); z-index: 900 !important; }
+.gm-logo-pin img { width: 100%; height: 100%; object-fit: cover; border-radius: 50%; }
+.gm-logo-pin.is-privato {
+  width: 38px;
+  height: 38px;
+  border: 3px solid #059669;
+  box-shadow: 0 4px 14px rgba(5, 150, 105, 0.52);
+}
+
+/* Pulsanti dedicati Privati / Agenzie */
+.gm-btn-privati {
+  background: #059669;
+  border-color: #6ee7b7;
+  color: #fff;
+}
+.gm-btn-privati:hover { background: #047857; }
+.gm-btn-privati.active-privati {
+  background: #047857;
+  box-shadow: 0 0 0 2px #6ee7b7;
+}
+.gm-btn-agenzie {
+  background: #1d4ed8;
+  border-color: #93c5fd;
+  color: #fff;
+}
+.gm-btn-agenzie:hover { background: #1e40af; }
+.gm-btn-muse {
+  background: linear-gradient(135deg, #7c3aed, #db2777);
+  color: #fff;
+  border-color: #7c3aed;
+}
+
+/* Menu / Sotto-menu Agenzie Immobiliari */
+.gm-ag-card {
+  border: 1.5px solid #cbd5e1;
+  border-radius: 12px;
+  padding: 9px;
+  background: #fff;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.gm-ag-head {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  cursor: pointer;
+}
+.gm-ag-logo {
+  width: 36px;
+  height: 36px;
+  border-radius: 50%;
+  object-fit: cover;
+  border: 2px solid #cbd5e1;
+  flex-shrink: 0;
+  background: #fff;
+}
+.gm-ag-sub {
+  display: none;
+  border-top: 1px dashed #cbd5e1;
+  padding-top: 7px;
+  font-size: 11px;
+  color: #334155;
+  flex-direction: column;
+  gap: 5px;
+}
+.gm-ag-sub.open { display: flex; }
+.gm-tip-pills { display: flex; flex-wrap: wrap; gap: 4px; }
+.gm-tip-pill {
+  background: #eff6ff;
+  color: #1e3a8a;
+  border: 1px solid #bfdbfe;
+  border-radius: 999px;
+  padding: 2px 7px;
+  font-size: 10px;
+  font-weight: 700;
+}
+.gm-price-grid {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 5px;
+  background: #f8fafc;
+  padding: 6px;
+  border-radius: 8px;
+  text-align: center;
+}
+.gm-price-grid strong { display: block; color: #0f172a; font-size: 11px; }
+.gm-price-grid span { font-size: 9.5px; color: #64748b; }
+@media (max-width: 680px) {
+  .gm-panel {
+    top: auto;
+    left: 6px;
+    right: 6px;
+    bottom: 6px;
+    width: auto;
+    height: 62%;
+    transform: translateY(115%);
+  }
+  .gm-panel.open { transform: translateY(0); }
+}

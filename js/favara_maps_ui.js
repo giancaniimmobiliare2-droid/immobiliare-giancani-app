@@ -70,6 +70,67 @@
     return `${val.toLocaleString('it-IT')} metri quadri${ha}`;
   }
 
+  const PUPINO_SVG = `<svg viewBox="0 0 36 44" width="32" height="38" xmlns="http://www.w3.org/2000/svg">
+    <ellipse cx="18" cy="40.5" rx="9" ry="2.8" fill="rgba(0,0,0,0.32)"/>
+    <circle cx="18" cy="8.5" r="6" fill="#fbbf24" stroke="#78350f" stroke-width="2"/>
+    <path d="M11 18 C11 15.2 25 15.2 25 18 L27 28 L23 28 L22 22 L21.5 39 L18.3 39 L18 28 L17.7 39 L14.5 39 L14 22 L13 28 L9 28 Z" fill="#f59e0b" stroke="#78350f" stroke-width="1.8" stroke-linejoin="round"/>
+  </svg>`;
+
+  const PUPINO_BTN_SVG = `<svg viewBox="0 0 24 24" width="19" height="19" xmlns="http://www.w3.org/2000/svg">
+    <circle cx="12" cy="5" r="3.4" fill="#78350f"/>
+    <path d="M7.5 11 C7.5 9.2 16.5 9.2 16.5 11 L17.8 16.5 L15.2 16.5 L14.5 13 L14.2 22 L12.3 22 L12 16.5 L11.7 22 L9.8 22 L9.5 13 L8.8 16.5 L6.2 16.5 Z" fill="#78350f"/>
+  </svg>`;
+
+  function pointInRing(lon, lat, ring) {
+    let inside = false;
+    for (let i = 0, j = ring.length - 1; i < ring.length; j = i++) {
+      const xi = ring[i][0], yi = ring[i][1];
+      const xj = ring[j][0], yj = ring[j][1];
+      const intersect = ((yi > lat) !== (yj > lat)) && (lon < (xj - xi) * (lat - yi) / ((yj - yi) || 1e-12) + xi);
+      if (intersect) inside = !inside;
+    }
+    return inside;
+  }
+
+  function pointInGeometry(lat, lon, geom) {
+    if (!geom || !geom.coordinates) return false;
+    if (geom.type === 'Polygon') {
+      if (!pointInRing(lon, lat, geom.coordinates[0])) return false;
+      for (let h = 1; h < geom.coordinates.length; h++) {
+        if (pointInRing(lon, lat, geom.coordinates[h])) return false;
+      }
+      return true;
+    }
+    if (geom.type === 'MultiPolygon') {
+      for (const poly of geom.coordinates) {
+        if (poly && poly[0] && pointInRing(lon, lat, poly[0])) {
+          let inHole = false;
+          for (let h = 1; h < poly.length; h++) {
+            if (pointInRing(lon, lat, poly[h])) { inHole = true; break; }
+          }
+          if (!inHole) return true;
+        }
+      }
+    }
+    return false;
+  }
+
+  function parseSmartCadastralQuery(raw) {
+    const s = String(raw || '').trim();
+    if (!s) return null;
+    // Pattern esplicito: "foglio 11 particella 318 sub 25" o "fg 8 part 338"
+    const mExp = s.match(/(?:foglio|fg\.?|f\.?)\s*(\d{1,3})(?:[\s,;/\-]*(?:particella|part\.?|p\.lla|p\.?|mappale)?\s*(\d{1,5}))?(?:[\s,;/\-]*(?:subalterno|sub\.?|s\.?)\s*(\d{1,4}))?/i);
+    if (mExp && !/^(?:via|viale|piazza|corso|contrada|c\.da|largo|vicolo)\b/i.test(s)) {
+      return { foglio: String(Number(mExp[1])).padStart(4, '0'), particella: mExp[2] ? String(Number(mExp[2])) : '', sub: mExp[3] ? String(Number(mExp[3])) : '' };
+    }
+    // Pattern numerico compatto: "11 318", "11/318/25", "8-338"
+    const mNum = s.match(/^(\d{1,2})[\s/\-,;]+(\d{1,5})(?:[\s/\-,;]+(\d{1,4}))?$/);
+    if (mNum && Number(mNum[1]) >= 1 && Number(mNum[1]) <= 80) {
+      return { foglio: String(Number(mNum[1])).padStart(4, '0'), particella: String(Number(mNum[2])), sub: mNum[3] ? String(Number(mNum[3])) : '' };
+    }
+    return null;
+  }
+
   function parseVcf(text) {
     const out = [];
     const cards = text.split(/BEGIN:VCARD/i);
@@ -117,12 +178,45 @@
           <div class="gm-top-row">
             <div class="gm-brand">🗺️ Giancani Maps <span style="font-weight:600;color:#cbd5e1;font-size:11px;">Favara (D514)</span></div>
             <div class="gm-search-box">
-              <input id="gmSearchInp" type="search" placeholder="Cerca Foglio, Particella, Cognome, CF, Via o Telefono...">
+              <input id="gmSearchInp" type="search" placeholder="Scrivi Via, Foglio/Particella/Sub o Cognome e clicca il Pupino →">
+              <button type="button" id="gmBtnSearchPupino" class="gm-search-pupino-btn" title="Trova immobile col Pupino per Via, Foglio, Particella e Sub">
+                ${PUPINO_BTN_SVG}
+              </button>
               <div id="gmSearchResults" class="gm-search-results"></div>
+              <div id="gmPupinoPopover" class="gm-pupino-popover">
+                <div style="display:flex;justify-content:space-between;align-items:center;">
+                  <strong style="font-size:12.5px;color:#92400e;">🧍‍♂️ Trova Immobile col Pupino</strong>
+                  <button type="button" id="gmClosePupinoPop" style="border:none;background:#f1f5f9;border-radius:6px;padding:2px 7px;cursor:pointer;font-weight:800;">✕</button>
+                </div>
+                <div>
+                  <label>🛣️ Cerca per Via / Piazza / Contrada a Favara</label>
+                  <input id="gmPopVia" type="text" placeholder="Es. Viale Aldo Moro 15, Via Empedocle 38...">
+                </div>
+                <div style="text-align:center;font-size:10px;color:#64748b;font-weight:800;">— OPPURE DATI CATASTALI ESATTI —</div>
+                <div class="gm-pupino-row3">
+                  <div>
+                    <label>📜 Foglio (1-80)</label>
+                    <input id="gmPopFoglio" type="number" min="1" max="80" placeholder="Es. 11">
+                  </div>
+                  <div>
+                    <label>🔢 Particella</label>
+                    <input id="gmPopPart" type="text" placeholder="Es. 318">
+                  </div>
+                  <div>
+                    <label>🏢 Sub</label>
+                    <input id="gmPopSub" type="text" placeholder="Opz.">
+                  </div>
+                </div>
+                <div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:2px;">
+                  <button type="button" id="gmPopGoBtn" class="gm-act-btn" style="flex:1.4;justify-content:center;background:linear-gradient(135deg,#f59e0b,#d97706);color:#0f172a;border-color:#b45309;font-weight:900;padding:7px 10px;">🧍‍♂️ Vai all'Immobile &amp; Vedi Dati</button>
+                  <button type="button" id="gmPopDropMapBtn" class="gm-act-btn" style="flex:1;justify-content:center;background:#1b365d;color:#fff;border-color:#1b365d;">👆 Posa su Mappa</button>
+                </div>
+              </div>
             </div>
+            <button type="button" id="gmBtnCatastoStyle" class="gm-btn gm-btn-catasto active-catasto" title="Vedi Fogli, tutte le Particelle e i Numeri Particella stile mappa catastale">📜 Fogli &amp; Particelle</button>
             <button type="button" id="gmBtnApriPrivati" class="gm-btn gm-btn-privati" title="Mostra solo gli immobili di Venditori Privati su mappa">👤 Apri Privati (<span id="gmCntPrivTop">…</span>)</button>
             <button type="button" id="gmBtnMenuAgenzie" class="gm-btn gm-btn-agenzie" title="Apri Menu e Sotto-menu delle Agenzie Immobiliari con prezzi e tipologie">🏢 Agenzie (<span id="gmCntAgTop">…</span>)</button>
-            <button type="button" id="gmBtnPinMode" class="gm-btn" title="Seleziona punto per mettere il pin Google Maps e inviarlo al cellulare">📍 Pin Google Maps</button>
+            <button type="button" id="gmBtnPinMode" class="gm-btn" title="Attiva e tocca la mappa per posare il Pupino e ottenere indicazioni e dati particella">🧍‍♂️ Posa Pupino</button>
             <button type="button" id="gmBtnMeasureMode" class="gm-btn" title="Disegna un poligono o una linea per misurare metri quadri e perimetro">📐 Misura metri quadri</button>
             <button type="button" id="gmBtnZoneMode" class="gm-btn" title="Trascina un rettangolo per vedere tutti gli immobili nella zona">▭ Seleziona Zona</button>
             <label class="gm-btn" title="Importa rubrica .vcf o .csv per suggerimenti omonimi 'Forse è questo'">
@@ -132,14 +226,16 @@
             <button type="button" id="gmBtnExportCsv" class="gm-btn gm-btn-gold" title="Esporta telefoni e note salvati su mappa">💾 Esporta CSV</button>
           </div>
           <div class="gm-chips-row">
+            <button type="button" class="gm-chip on-amber" id="gmChipNumeriPart">🔢 Numeri Particelle ON</button>
             <button type="button" class="gm-chip on" data-gm-layer="owners">🏠 Proprietari (<span id="gmCntOwners">…</span>)</button>
             <button type="button" class="gm-chip on-amber" data-gm-layer="cacciatori">📢 Tutti Annunci (<span id="gmCntCacc">…</span>)</button>
             <button type="button" class="gm-chip on" data-gm-layer="fogli">🗺️ 80 Fogli Mappa</button>
-            <button type="button" class="gm-chip" id="gmChipResetAds">🔄 Mostra Tutte Agenzie + Privati</button>
-            <button type="button" class="gm-chip" data-gm-filter="tel">📞 Solo con Telefono</button>
-            <button type="button" class="gm-chip" data-gm-filter="pub">🏛️ Atti Pubblici Comune</button>
-            <button type="button" class="gm-chip" data-gm-filter="sub">🏢 Con Subalterno</button>
+            <button type="button" class="gm-chip" id="gmChipResetAds">🔄 Tutte Agenzie + Privati</button>
+            <button type="button" class="gm-chip" data-gm-filter="tel">📞 Con Telefono</button>
+            <button type="button" class="gm-chip" data-gm-filter="pub">🏛️ Atti Pubblici</button>
+            <button type="button" class="gm-chip" data-gm-filter="sub">🏢 Con Sub</button>
             <button type="button" class="gm-chip" id="gmChipResetView">🎯 Centro Favara</button>
+            <button type="button" class="gm-chip" id="gmChipGuida" style="background:#fef3c7;color:#92400e;border-color:#f59e0b;">❓ Come si usa</button>
           </div>
         </div>
         <div class="gm-body">
@@ -176,6 +272,8 @@
       </div>
     `;
 
+    const $ = (sel) => root.querySelector(sel);
+
     // Stato
     let edits = loadJsonLS(EDITS_KEY, {});
     let userRubrica = loadJsonLS(RUBRICA_KEY, []);
@@ -187,8 +285,13 @@
     let agenzieStats = null;
     let activeAgencyFilter = 'ALL'; // 'ALL' | 'privato' | '<agency-slug>'
     let tileCache = {};
-    let loadedFoglioLayer = null;
+    let loadedFogliLayers = new Map(); // fgCode -> L.GeoJSON
     let activeFoglioCode = null;
+    let showParcelNumbers = true;
+    let catastoAutoLoad = true;
+    let selectedParcelKey = '';
+    let selectedHighlightLayer = null;
+    let currentActiveParcelGeom = null;
     let mode = 'normal'; // 'normal' | 'pin' | 'zone' | 'measure'
     let zoneStart = null;
     let zoneRect = null;
@@ -216,6 +319,8 @@
     const ownersLayer = L.layerGroup().addTo(map);
     const caccLayer = L.layerGroup().addTo(map);
     const extraParcelGroup = L.layerGroup().addTo(map);
+    const parcelNumbersGroup = L.layerGroup().addTo(map);
+    const selectedParcelGroup = L.layerGroup().addTo(map);
     const measureGroup = L.layerGroup().addTo(map);
     sumHighlightLayer = L.layerGroup().addTo(map);
 
@@ -300,7 +405,6 @@
       updateMeasureHud();
     }
 
-    const $ = (sel) => root.querySelector(sel);
     const openPanel = (title, html) => {
       $('#gmPanelTitle').textContent = title;
       $('#gmPanelBody').innerHTML = html;
@@ -366,17 +470,19 @@
 
     function buildPinActionsHtml(lat, lon, label) {
       const gmaps = `https://www.google.com/maps?q=${lat},${lon}`;
-      const gdir = `https://www.google.com/maps/dir/?api=1&destination=${lat},${lon}`;
-      const msg = `${label}\nPosizione Google Maps: ${gmaps}\n— Immobiliare Giancani`;
-      const tg = `https://t.me/share/url?url=${encodeURIComponent(gmaps)}&text=${encodeURIComponent(msg)}`;
+      const gdir = `https://www.google.com/maps/dir/?api=1&destination=${lat},${lon}&travelmode=driving`;
+      const gsv = `https://www.google.com/maps/@?api=1&map_action=pano&viewpoint=${lat},${lon}`;
+      const msg = `${label}\nIndicazioni Google Maps: ${gdir}\n— Immobiliare Giancani`;
+      const tg = `https://t.me/share/url?url=${encodeURIComponent(gdir)}&text=${encodeURIComponent(msg)}`;
       const wa = `https://wa.me/?text=${encodeURIComponent(msg)}`;
       return `
         <div class="gm-actions">
-          <a class="gm-act-btn gm-act-gmaps" href="${gmaps}" target="_blank" rel="noopener">📍 Google Maps</a>
-          <a class="gm-act-btn" href="${gdir}" target="_blank" rel="noopener">🧭 Naviga</a>
-          <a class="gm-act-btn gm-act-tg" href="${tg}" target="_blank" rel="noopener">✈️ Telegram</a>
+          <a class="gm-act-btn gm-act-gmaps" href="${gdir}" target="_blank" rel="noopener">🧭 Indicazioni (Vai lì)</a>
+          <a class="gm-act-btn" style="background:#fef3c7;border-color:#f59e0b;color:#78350f;" href="${gsv}" target="_blank" rel="noopener">🧍‍♂️ Street View</a>
+          <a class="gm-act-btn" href="${gmaps}" target="_blank" rel="noopener">📍 Google Maps</a>
+          <a class="gm-act-btn gm-act-tg" href="${tg}" target="_blank" rel="noopener">✈️ Invia Cellulare (TG)</a>
           <a class="gm-act-btn gm-act-wa" href="${wa}" target="_blank" rel="noopener">💬 WhatsApp</a>
-          <button type="button" class="gm-act-btn" data-copy-coord="${lat},${lon}">📋 Copia GPS</button>
+          <button type="button" class="gm-act-btn" data-copy-coord="${lat},${lon}">📋 GPS</button>
         </div>
       `;
     }
@@ -413,15 +519,31 @@
       });
       $('#gmPanelBody').querySelectorAll('[data-open-parcel]').forEach((btn) => {
         btn.onclick = () => {
-          const f = btn.dataset.openParcel.split('_')[0];
-          const p = btn.dataset.openParcel.split('_')[1];
-          const found = searchIdx.particelle.find((x) => x.f === f && x.p === p);
-          if (found) showParcelPanel(found);
+          const [f, p] = btn.dataset.openParcel.split('_');
+          locateAndOpenParcel(f, p, '', true);
         };
       });
       $('#gmPanelBody').querySelectorAll('[data-load-foglio]').forEach((btn) => {
-        btn.onclick = () => loadFoglioTile(btn.dataset.loadFoglio, true);
+        btn.onclick = () => loadFoglioTile(btn.dataset.loadFoglio, true, true);
       });
+      $('#gmPanelBody').querySelectorAll('[data-pick-foglio-explorer]').forEach((btn) => {
+        btn.onclick = () => showFogliExplorerPanel(btn.dataset.pickFoglioExplorer);
+      });
+      $('#gmPanelBody').querySelectorAll('[data-goto-fp]').forEach((btn) => {
+        btn.onclick = () => {
+          const [fg, pt] = btn.dataset.gotoFp.split('_');
+          locateAndOpenParcel(fg, pt, '', true);
+        };
+      });
+      const inpFilterPart = $('#gmPanelBody').querySelector('#gmExplorerPartInp');
+      if (inpFilterPart) {
+        inpFilterPart.oninput = () => {
+          const q = inpFilterPart.value.trim().toLowerCase();
+          $('#gmPanelBody').querySelectorAll('[data-part-chip]').forEach((el) => {
+            el.style.display = (!q || el.dataset.partChip.toLowerCase().startsWith(q)) ? 'inline-flex' : 'none';
+          });
+        };
+      }
       $('#gmPanelBody').querySelectorAll('[data-toggle-sum]').forEach((btn) => {
         btn.onclick = () => {
           const [f, p] = btn.dataset.toggleSum.split('_');
@@ -429,7 +551,7 @@
           const props = { f, p, mq: Number(btn.dataset.mq || 0) };
           addParcelToSum(props, feat && feat.f === f && feat.p === p ? feat.geom : null);
           const isIn = summedParcels.has(`${f}_${p}`);
-          btn.textContent = isIn ? '✅ Rimuovi dalla Somma m²' : '➕ Aggiungi a Somma m²';
+          btn.textContent = isIn ? '✅ Rimuovi dalla Somma metri quadri' : '➕ Aggiungi a Somma metri quadri';
         };
       });
       $('#gmPanelBody').querySelectorAll('[data-ask-muse]').forEach((btn) => {
@@ -493,9 +615,20 @@
       bindDynamicPanelEvents();
     }
 
-    let currentActiveParcelGeom = null;
-    function showParcelPanel(props, geom = null) {
+    function highlightSelectedParcel(props, geom) {
+      selectedParcelKey = `${props.f}_${props.p}`;
+      selectedParcelGroup.clearLayers();
+      if (geom) {
+        L.geoJSON({ type: 'Feature', geometry: geom, properties: {} }, {
+          style: { color: '#f59e0b', weight: 4, fillColor: '#fde047', fillOpacity: 0.34 },
+        }).addTo(selectedParcelGroup);
+      }
+      renderParcelNumbersInView();
+    }
+
+    function showParcelPanel(props, geom = null, extraBannerHtml = '') {
       currentActiveParcelGeom = geom ? { f: props.f, p: props.p, geom } : null;
+      highlightSelectedParcel(props, geom);
       const isInSum = summedParcels.has(`${props.f}_${props.p}`);
       const f = props.f;
       const p = props.p;
@@ -505,7 +638,7 @@
       const atti = props.at || [];
       const nearby = findNearbyListings(lat, lon, f);
 
-      let html = `
+      let html = extraBannerHtml + `
         <div class="gm-card">
           <div class="gm-card-title">
             <span>🏛️ Favara (D514) — Foglio ${esc(f)} · Part. ${esc(p)}</span>
@@ -516,7 +649,7 @@
           ${buildPinActionsHtml(lat, lon, `Immobile Favara Fg.${f} Part.${p}`)}
           <div style="margin-top:6px;display:flex;gap:6px;flex-wrap:wrap;">
             <button type="button" class="gm-act-btn" data-load-foglio="${esc(f)}">🗺️ Tutte le particelle Foglio ${esc(f)}</button>
-            <button type="button" class="gm-act-btn gm-btn-muse" data-toggle-sum="${esc(f)}_${esc(p)}" data-mq="${esc(props.mq || 0)}">${isInSum ? '✅ Rimuovi dalla Somma m²' : '➕ Aggiungi a Somma m²'}</button>
+            <button type="button" class="gm-act-btn gm-btn-muse" data-toggle-sum="${esc(f)}_${esc(p)}" data-mq="${esc(props.mq || 0)}">${isInSum ? '✅ Rimuovi dalla Somma metri quadri' : '➕ Aggiungi a Somma metri quadri'}</button>
           </div>
         </div>
       `;
@@ -629,15 +762,100 @@
       `;
     }
 
-    function showPinPanel(lat, lon) {
+    async function fetchFoglioGeo(fgCode) {
+      const fg = String(fgCode).padStart(4, '0');
+      if (!tileCache[fg]) {
+        const res = await fetch(`${dataBase}/favara_fogli_tiles/foglio_${fg}.geojson`);
+        if (!res.ok) return null;
+        tileCache[fg] = await res.json();
+      }
+      return tileCache[fg];
+    }
+
+    async function findExactParcelAtLatLon(lat, lon) {
+      if (!fogliData) return null;
+      // 1. Cerca i fogli il cui poligono/hull contiene il punto o i 2 fogli più vicini
+      const candidates = [];
+      for (const feat of (fogliData.features || [])) {
+        const fg = feat.properties.f;
+        if (pointInGeometry(lat, lon, feat.geometry)) {
+          candidates.unshift(fg);
+        } else {
+          const d = haversineMeters(lat, lon, feat.properties.lat, feat.properties.lon);
+          if (d < 2200) candidates.push(fg);
+        }
+      }
+      const toCheck = [...new Set(candidates)].slice(0, 3);
+      for (const fg of toCheck) {
+        const geo = await fetchFoglioGeo(fg);
+        if (!geo) continue;
+        for (const feat of (geo.features || [])) {
+          if (pointInGeometry(lat, lon, feat.geometry)) {
+            return { fg, feat };
+          }
+        }
+      }
+      return null;
+    }
+
+    async function reverseGeocodeOSM(lat, lon) {
+      try {
+        const r = await fetch(`https://nominatim.openstreetmap.org/reverse?format=json&lat=${lat}&lon=${lon}&zoom=18&addressdetails=1`, {
+          headers: { 'Accept-Language': 'it' },
+        });
+        if (!r.ok) return '';
+        const d = await r.json();
+        const a = d.address || {};
+        const road = a.road || a.pedestrian || a.suburb || a.neighbourhood || a.hamlet || '';
+        const num = a.house_number ? ` ${a.house_number}` : '';
+        return road ? `${road}${num}, Favara` : (d.display_name || '').split(',').slice(0, 2).join(',');
+      } catch {
+        return '';
+      }
+    }
+
+    function placeDraggablePupino(lat, lon) {
       if (pinMarker) map.removeLayer(pinMarker);
       pinMarker = L.marker([lat, lon], {
+        draggable: true,
         icon: L.divIcon({
           className: '',
-          html: '<div style="font-size:28px;line-height:28px;transform:translate(-50%,-95%);filter:drop-shadow(0 3px 6px rgba(0,0,0,0.4));">📍</div>',
-          iconSize: [28, 28],
+          html: `<div class="gm-pupino-marker" title="Trascina il Pupino su qualsiasi immobile o particella">${PUPINO_SVG}</div>`,
+          iconSize: [40, 46],
+          iconAnchor: [20, 42],
         }),
       }).addTo(map);
+      pinMarker.on('dragend', () => {
+        const pos = pinMarker.getLatLng();
+        showPinPanel(pos.lat, pos.lng);
+      });
+    }
+
+    async function showPinPanel(lat, lon, customHeader = '') {
+      placeDraggablePupino(lat, lon);
+      openPanel('🧍‍♂️ Pupino — Analisi Immobile & Indicazioni...', '<div class="gm-card">⏳ Identificazione particella catastale esatta e indirizzo stradale in corso...</div>');
+
+      const [hit, streetAddr] = await Promise.all([
+        findExactParcelAtLatLon(lat, lon),
+        reverseGeocodeOSM(lat, lon),
+      ]);
+
+      if (hit && hit.feat) {
+        await loadFoglioTile(hit.fg, false, false);
+        const pr = hit.feat.properties;
+        const banner = `
+          <div class="gm-card" style="background:linear-gradient(135deg,#fffbeb,#fef3c7);border:1.5px solid #f59e0b;">
+            <div class="gm-card-title">
+              <span style="color:#92400e;">🧍‍♂️ ${esc(customHeader || 'Pupino posizionato sulla Particella!')}</span>
+              <span class="gm-badge gm-badge-amber"> trascinabile</span>
+            </div>
+            ${streetAddr ? `<div style="font-size:11.5px;color:#0f172a;margin-bottom:3px;">🛣️ <strong>Indirizzo:</strong> ${esc(streetAddr)}</div>` : ''}
+            <div style="font-size:11px;color:#78350f;">🎯 Particella rilevata sotto il Pupino: <strong>Foglio ${esc(pr.f)} · Particella ${esc(pr.p)}</strong> (${normMq(pr.mq)} metri quadri). Puoi anche trascinare il Pupino col dito/mouse su un'altra casa!</div>
+          </div>
+        `;
+        showParcelPanel(pr, hit.feat.geometry, banner);
+        return;
+      }
 
       let nearestFg = '';
       let minD = Infinity;
@@ -645,20 +863,65 @@
         const d = haversineMeters(lat, lon, fm.lat, fm.lon);
         if (d < minD) { minD = d; nearestFg = fm.f; }
       }
+      if (fogliData) {
+        for (const feat of (fogliData.features || [])) {
+          if (pointInGeometry(lat, lon, feat.geometry)) { nearestFg = feat.properties.f; break; }
+        }
+      }
+      let adjParcels = [];
+      if (nearestFg) {
+        const nearGeo = await loadFoglioTile(nearestFg, false, true);
+        if (nearGeo && nearGeo.features) {
+          adjParcels = nearGeo.features
+            .map((ft) => {
+              const pr = ft.properties;
+              let bestD = (pr.lat != null) ? haversineMeters(lat, lon, pr.lat, pr.lon) : 99999;
+              const ring = ft.geometry?.type === 'Polygon' ? ft.geometry.coordinates?.[0]
+                : (ft.geometry?.type === 'MultiPolygon' ? ft.geometry.coordinates?.[0]?.[0] : null);
+              if (ring) {
+                for (let i = 0; i < ring.length; i += Math.max(1, Math.floor(ring.length / 24))) {
+                  const vd = haversineMeters(lat, lon, ring[i][1], ring[i][0]);
+                  if (vd < bestD) bestD = vd;
+                }
+              }
+              return { pr, dist: Math.round(bestD) };
+            })
+            .filter((x) => x.dist <= 85)
+            .sort((a, b2) => a.dist - b2.dist)
+            .slice(0, 6);
+        }
+      }
       const nearAds = findNearbyListings(lat, lon, nearestFg, 450);
-      const html = `
-        <div class="gm-card">
-          <div class="gm-card-title"><span>📍 Pin Google Maps Selezionato</span><span class="gm-badge gm-badge-red">GPS</span></div>
-          <div><strong>Latitudine:</strong> <code>${lat.toFixed(6)}</code></div>
-          <div><strong>Longitudine:</strong> <code>${lon.toFixed(6)}</code></div>
-          <div><strong>Foglio più vicino:</strong> ${esc(nearestFg)}</div>
-          ${buildPinActionsHtml(lat, lon, `Posizione Favara (Fg. ${nearestFg})`)}
+      const adjHtml = adjParcels.length ? `
+        <div class="gm-card" style="background:#f0fdf4;border-color:#10b981;">
+          <div class="gm-card-title">
+            <span style="color:#065f46;">🏠 Particelle adiacenti sulla Via (Foglio ${Number(nearestFg)})</span>
+            <span class="gm-badge gm-badge-green">${adjParcels.length} vicine</span>
+          </div>
+          <div style="font-size:11px;color:#065f46;margin-bottom:6px;">Il punto cade sulla sede stradale: ecco gli immobili/particelle subito a lato (clicca un numero o trascina il Pupino giallo sopra l'edificio esatto!):</div>
+          <div style="display:flex;flex-direction:column;gap:5px;">
+            ${adjParcels.map(({ pr, dist }) => {
+              const ownTxt = (pr.ow && pr.ow.length) ? ` — <strong>${esc(pr.ow[0].cognome)} ${esc(pr.ow[0].nome)}</strong>` : '';
+              return `<button type="button" class="gm-act-btn" style="justify-content:space-between;text-align:left;padding:6px 9px;${pr.o > 0 ? 'background:#dcfce7;border-color:#059669;' : ''}" data-goto-fp="${esc(pr.f)}_${esc(pr.p)}"><span>📜 Fg. ${Number(pr.f)} · <strong>Part. ${esc(pr.p)}</strong> (${normMq(pr.mq)} metri quadri)${ownTxt}</span><span class="gm-badge gm-badge-amber">${dist} m</span></button>`;
+            }).join('')}
+          </div>
         </div>
+      ` : '';
+      const html = `
+        <div class="gm-card" style="background:#fffbeb;border-color:#f59e0b;">
+          <div class="gm-card-title"><span>🧍‍♂️ ${esc(customHeader || 'Pupino Posizionato')}</span><span class="gm-badge gm-badge-amber">GPS</span></div>
+          ${streetAddr ? `<div><strong>🛣️ Indirizzo rilevato:</strong> ${esc(streetAddr)}</div>` : ''}
+          <div><strong>Coordinate:</strong> <code>${lat.toFixed(6)}, ${lon.toFixed(6)}</code></div>
+          <div><strong>Foglio Catastale caricato:</strong> Foglio ${Number(nearestFg || 0)} (numeri particelle visibili su mappa)</div>
+          ${buildPinActionsHtml(lat, lon, streetAddr || `Posizione Favara (Fg. ${nearestFg})`)}
+          <div style="margin-top:6px;"><button type="button" class="gm-act-btn" data-pick-foglio-explorer="${esc(nearestFg)}">📜 Elenco completo Foglio ${Number(nearestFg || 0)}</button></div>
+        </div>
+        ${adjHtml}
         <div style="font-weight:900;color:#92400e;font-size:12px;">📢 Annunci Cacciatori vicini (${nearAds.length})</div>
         ${nearAds.map((x) => renderAdCard(x.ad, x.dist)).join('') || '<div class="gm-card">Nessun annuncio entro 450 metri.</div>'}
         <div class="gm-brand-footer">— Immobiliare Giancani</div>
       `;
-      openPanel('📍 Pin Google Maps — Favara', html);
+      openPanel('🧍‍♂️ Pupino & Indicazioni — Favara', html);
       bindDynamicPanelEvents();
     }
 
@@ -696,34 +959,291 @@
       bindDynamicPanelEvents();
     }
 
-    async function loadFoglioTile(fgCode, fit = false) {
-      if (loadedFoglioLayer) { extraParcelGroup.removeLayer(loadedFoglioLayer); loadedFoglioLayer = null; }
-      activeFoglioCode = fgCode;
-      if (!tileCache[fgCode]) {
-        const res = await fetch(`${dataBase}/favara_fogli_tiles/foglio_${fgCode}.geojson`);
-        if (!res.ok) return;
-        tileCache[fgCode] = await res.json();
-      }
-      loadedFoglioLayer = L.geoJSON(tileCache[fgCode], {
-        style: (feat) => {
+    function renderParcelNumbersInView() {
+      parcelNumbersGroup.clearLayers();
+      if (!showParcelNumbers) return;
+      const z = map.getZoom();
+      if (z < 16) return;
+      const bounds = map.getBounds();
+      const center = bounds.getCenter();
+      const candidates = [];
+
+      for (const fg of loadedFogliLayers.keys()) {
+        const geo = tileCache[fg];
+        if (!geo) continue;
+        for (const feat of (geo.features || [])) {
           const pr = feat.properties;
-          if (pr.a) return { color: '#991b1b', weight: 1.8, fillColor: '#dc2626', fillOpacity: 0.42 };
-          if (pr.o > 0) return { color: '#065f46', weight: 1.6, fillColor: '#10b981', fillOpacity: 0.36 };
-          return { color: '#475569', weight: 0.9, fillColor: '#94a3b8', fillOpacity: 0.14 };
-        },
-        onEachFeature: (feat, lyr) => {
-          lyr.on('click', (ev) => {
-            if (mode === 'pin') { L.DomEvent.stopPropagation(ev); showPinPanel(ev.latlng.lat, ev.latlng.lng); return; }
-            if (mode === 'measure') { L.DomEvent.stopPropagation(ev); measurePoints.push(ev.latlng); redrawMeasureShape(); return; }
-            if (mode !== 'normal') return;
-            L.DomEvent.stopPropagation(ev);
-            showParcelPanel(feat.properties, feat.geometry);
-          });
-        },
-      }).addTo(extraParcelGroup);
-      if (fit && loadedFoglioLayer.getBounds().isValid()) {
-        map.fitBounds(loadedFoglioLayer.getBounds(), { padding: [24, 24] });
+          if (pr.lat == null || pr.lon == null) continue;
+          if (!bounds.contains([pr.lat, pr.lon])) continue;
+          const dist = Math.abs(pr.lat - center.lat) + Math.abs(pr.lon - center.lng);
+          candidates.push({ feat, pr, dist });
+        }
       }
+      candidates.sort((a, b) => a.dist - b.dist);
+      const maxLabels = z >= 18 ? 360 : (z === 17 ? 220 : 120);
+      for (const { feat, pr } of candidates.slice(0, maxLabels)) {
+        const isSel = selectedParcelKey === `${pr.f}_${pr.p}`;
+        const cls = `gm-parcel-num ${pr.o > 0 ? 'has-owner' : ''} ${isSel ? 'is-selected' : ''}`;
+        const mk = L.marker([pr.lat, pr.lon], {
+          icon: L.divIcon({
+            className: '',
+            html: `<span class="${cls}" title="Foglio ${esc(pr.f)} · Particella ${esc(pr.p)}">${esc(pr.p)}</span>`,
+            iconSize: [0, 0],
+          }),
+        }).addTo(parcelNumbersGroup);
+        mk.on('click', (ev) => {
+          if (mode === 'pin') { L.DomEvent.stopPropagation(ev); showPinPanel(ev.latlng.lat, ev.latlng.lng); return; }
+          if (mode === 'measure') { L.DomEvent.stopPropagation(ev); measurePoints.push(ev.latlng); redrawMeasureShape(); return; }
+          L.DomEvent.stopPropagation(ev);
+          placeDraggablePupino(pr.lat, pr.lon);
+          showParcelPanel(pr, feat.geometry);
+        });
+      }
+    }
+
+    async function loadFoglioTile(fgCode, fit = false, keepOthers = false) {
+      const fg = String(fgCode).padStart(4, '0');
+      if (!keepOthers) {
+        for (const [k, lyr] of loadedFogliLayers.entries()) {
+          if (k !== fg) {
+            extraParcelGroup.removeLayer(lyr);
+            loadedFogliLayers.delete(k);
+          }
+        }
+      }
+      activeFoglioCode = fg;
+      const geo = await fetchFoglioGeo(fg);
+      if (!geo) return null;
+
+      if (!loadedFogliLayers.has(fg)) {
+        const lyrFoglio = L.geoJSON(geo, {
+          style: (feat) => {
+            const pr = feat.properties;
+            if (pr.a) return { color: '#991b1b', weight: 2.0, fillColor: '#dc2626', fillOpacity: 0.42 };
+            if (pr.o > 0) return { color: '#065f46', weight: 1.8, fillColor: '#10b981', fillOpacity: 0.34 };
+            return { color: '#b45309', weight: 1.25, fillColor: '#fef3c7', fillOpacity: 0.22 };
+          },
+          onEachFeature: (feat, lyr) => {
+            const pr = feat.properties;
+            lyr.bindTooltip(`Fg.${pr.f} · Part. ${pr.p} (${pr.mq} metri quadri)`, { sticky: true });
+            lyr.on('click', (ev) => {
+              if (mode === 'pin') { L.DomEvent.stopPropagation(ev); showPinPanel(ev.latlng.lat, ev.latlng.lng); return; }
+              if (mode === 'measure') { L.DomEvent.stopPropagation(ev); measurePoints.push(ev.latlng); redrawMeasureShape(); return; }
+              if (mode !== 'normal') return;
+              L.DomEvent.stopPropagation(ev);
+              if (pr.lat != null) placeDraggablePupino(pr.lat, pr.lon);
+              showParcelPanel(pr, feat.geometry);
+            });
+          },
+        }).addTo(extraParcelGroup);
+        loadedFogliLayers.set(fg, lyrFoglio);
+      }
+      const targetLayer = loadedFogliLayers.get(fg);
+      if (fit && targetLayer && targetLayer.getBounds().isValid()) {
+        map.fitBounds(targetLayer.getBounds(), { padding: [20, 20], maxZoom: 17 });
+      }
+      renderParcelNumbersInView();
+      return geo;
+    }
+
+    async function autoLoadVisibleFogli() {
+      if (!catastoAutoLoad || !fogliData) return;
+      if (map.getZoom() < 15) {
+        renderParcelNumbersInView();
+        return;
+      }
+      const b = map.getBounds();
+      const center = b.getCenter();
+      const visible = [];
+      for (const feat of (fogliData.features || [])) {
+        const p = feat.properties;
+        const fgBounds = L.geoJSON(feat).getBounds();
+        if (b.intersects(fgBounds)) {
+          const d = haversineMeters(center.lat, center.lng, p.lat, p.lon);
+          visible.push({ fg: p.f, d });
+        }
+      }
+      visible.sort((a, b2) => a.d - b2.d);
+      const topFogli = visible.slice(0, 3).map((x) => x.fg);
+      // Rimuovi fogli lontani per tenere la memoria leggerissima
+      for (const [k, lyr] of loadedFogliLayers.entries()) {
+        if (!topFogli.includes(k) && k !== activeFoglioCode) {
+          extraParcelGroup.removeLayer(lyr);
+          loadedFogliLayers.delete(k);
+        }
+      }
+      for (const fg of topFogli) {
+        if (!loadedFogliLayers.has(fg)) {
+          await loadFoglioTile(fg, false, true);
+        }
+      }
+      renderParcelNumbersInView();
+    }
+
+    async function locateAndOpenParcel(fgRaw, partRaw, subRaw = '', dropPupino = true) {
+      const fg = String(Number(fgRaw)).padStart(4, '0');
+      const pt = String(partRaw || '').trim();
+      const geo = await loadFoglioTile(fg, !pt, true);
+      if (!geo) {
+        openPanel('⚠️ Foglio non trovato', `<div class="gm-card">Il Foglio <strong>${esc(fg)}</strong> non esiste nel Comune di Favara (i fogli vanno da 1 a 80).</div>`);
+        return;
+      }
+      if (!pt) {
+        showFogliExplorerPanel(fg);
+        return;
+      }
+      const feat = (geo.features || []).find((x) => String(x.properties.p).toLowerCase() === pt.toLowerCase());
+      if (!feat) {
+        openPanel('⚠️ Particella non trovata', `<div class="gm-card">Nel <strong>Foglio ${esc(fg)}</strong> non risulta la particella <strong>${esc(pt)}</strong>.<br><button type="button" class="gm-act-btn" style="margin-top:6px;" data-pick-foglio-explorer="${esc(fg)}">📜 Vedi tutte le particelle del Foglio ${esc(fg)}</button></div>`);
+        bindDynamicPanelEvents();
+        return;
+      }
+      const pr = feat.properties;
+      const lat = pr.lat ?? FAVARA_CENTER[0];
+      const lon = pr.lon ?? FAVARA_CENTER[1];
+      map.setView([lat, lon], 18);
+      if (dropPupino) placeDraggablePupino(lat, lon);
+      const subNote = subRaw ? `<div class="gm-card" style="background:#eff6ff;border-color:#3b82f6;font-size:11px;">🏢 Ricerca effettuata per <strong>Foglio ${esc(fg)} · Particella ${esc(pt)} · Sub ${esc(subRaw)}</strong> — Pupino posizionato sull'immobile!</div>` : '';
+      showParcelPanel(pr, feat.geometry, subNote);
+    }
+
+    async function locateWithPupinoByStreetOrQuery(rawQuery, fgIn = '', ptIn = '', subIn = '') {
+      $('#gmPupinoPopover').classList.remove('open');
+      $('#gmSearchResults').style.display = 'none';
+
+      if (fgIn) {
+        await locateAndOpenParcel(fgIn, ptIn, subIn, true);
+        return;
+      }
+      const parsedCad = parseSmartCadastralQuery(rawQuery);
+      if (parsedCad) {
+        await locateAndOpenParcel(parsedCad.foglio, parsedCad.particella, parsedCad.sub, true);
+        return;
+      }
+
+      const q = String(rawQuery || '').trim();
+      if (!q) {
+        $('#gmPupinoPopover').classList.toggle('open');
+        return;
+      }
+
+      // Prima controlla se corrisponde a un Cognome/CF nell'indice proprietari
+      const qNorm = normKey(q);
+      const ownerHit = (searchIdx.particelle || []).find((pt) =>
+        (pt.ow || []).some((o) => normKey(`${o.cognome} ${o.nome} ${o.cf} ${o.tel1}`).includes(qNorm))
+      );
+      if (ownerHit && !/^(?:via|viale|piazza|corso|contrada|c da|largo|vicolo)\b/i.test(q)) {
+        await locateAndOpenParcel(ownerHit.f, ownerHit.p, '', true);
+        return;
+      }
+
+      // Ricerca Via / Civico a Favara tramite OpenStreetMap Nominatim
+      openPanel('🧍‍♂️ Ricerca Via col Pupino...', `<div class="gm-card">⏳ Cerco <strong>${esc(q)}</strong> a Favara su OpenStreetMap...</div>`);
+      try {
+        const url = `https://nominatim.openstreetmap.org/search?format=json&limit=3&countrycodes=it&q=${encodeURIComponent(q + ', Favara, Agrigento, Italia')}`;
+        const r = await fetch(url, { headers: { 'Accept-Language': 'it' } });
+        const arr = r.ok ? await r.json() : [];
+        if (arr && arr.length) {
+          const lat = parseFloat(arr[0].lat);
+          const lon = parseFloat(arr[0].lon);
+          map.setView([lat, lon], 18);
+          await showPinPanel(lat, lon, `Trovato: ${q}`);
+          return;
+        }
+      } catch {}
+
+      // Fallback su annunci Cacciatori
+      const adHit = cacciatoriList.find((ad) => normKey(`${ad.via_zona} ${ad.titolo}`).includes(qNorm));
+      if (adHit) {
+        map.setView([adHit.lat, adHit.lon], 18);
+        await showPinPanel(adHit.lat, adHit.lon, `Zona annuncio: ${adHit.via_zona}`);
+        return;
+      }
+
+      openPanel('⚠️ Indirizzo non trovato', `<div class="gm-card">Non ho trovato <strong>${esc(q)}</strong> su OpenStreetMap a Favara. Prova a scrivere solo il nome della via (es. <em>Viale Aldo Moro</em> o <em>Via Empedocle</em>) oppure inserisci <strong>Foglio e Particella</strong>.</div>`);
+    }
+
+    async function showFogliExplorerPanel(selectedFg = '') {
+      const fogli = searchIdx.fogli || [];
+      let parcelsHtml = '';
+      if (selectedFg) {
+        const geo = await loadFoglioTile(selectedFg, true, true);
+        const feats = (geo && geo.features) ? geo.features : [];
+        const sortedFeats = [...feats].sort((a, b) => (parseInt(a.properties.p, 10) || 99999) - (parseInt(b.properties.p, 10) || 99999));
+        parcelsHtml = `
+          <div class="gm-card" style="background:#fffbeb;border-color:#f59e0b;">
+            <div class="gm-card-title">
+              <span>📜 Foglio ${esc(selectedFg)} — Seleziona Particella</span>
+              <span class="gm-badge gm-badge-amber">${feats.length} particelle</span>
+            </div>
+            <input id="gmExplorerPartInp" type="search" placeholder="Filtra numero particella (es. 318)..." style="width:100%;padding:6px 9px;border:1px solid #cbd5e1;border-radius:8px;font-size:12px;margin-bottom:7px;box-sizing:border-box;">
+            <div style="display:flex;flex-wrap:wrap;gap:4px;max-height:220px;overflow-y:auto;">
+              ${sortedFeats.map((ft) => {
+                const pr = ft.properties;
+                const bg = pr.o > 0 ? 'background:#d1fae5;border-color:#059669;color:#065f46;' : 'background:#fff;border-color:#cbd5e1;color:#1e293b;';
+                return `<button type="button" class="gm-act-btn" style="padding:3px 7px;font-size:11px;${bg}" data-part-chip="${esc(pr.p)}" data-goto-fp="${esc(pr.f)}_${esc(pr.p)}">${esc(pr.p)}${pr.o > 0 ? ' 👤' : ''}</button>`;
+              }).join('')}
+            </div>
+            <div style="font-size:10px;color:#78350f;margin-top:6px;">💡 Le particelle con <strong>👤 verde</strong> hanno già i proprietari collegati. Sulla mappa ora vedi anche tutti i <strong>numeri particella</strong>!</div>
+          </div>
+        `;
+      }
+
+      const html = `
+        <div class="gm-card" style="background:#eff6ff;border-color:#3b82f6;">
+          <div class="gm-card-title">
+            <span>🗺️ Mappa Catastale Fogli &amp; Numeri Particelle</span>
+            <span class="gm-badge gm-badge-blue">80 Fogli</span>
+          </div>
+          <div style="font-size:11px;color:#1e3a8a;">Scegli un <strong>Foglio (1–80)</strong> per caricare tutte le sue particelle coi <strong>numeri stile mappa catastale</strong>, oppure zooma in qualsiasi punto di Favara: i fogli e i numeri particella compaiono in automatico!</div>
+        </div>
+        ${parcelsHtml}
+        <div style="font-weight:900;color:#1b365d;font-size:12px;">📜 Scegli Foglio di Mappa (1 – 80):</div>
+        <div class="gm-fogli-grid">
+          ${fogli.map((fm) => `
+            <button type="button" class="gm-foglio-tile-btn ${fm.f === selectedFg ? 'active' : ''}" data-pick-foglio-explorer="${esc(fm.f)}">
+              Fg. ${Number(fm.f)}
+              <small>${fm.n} part.${fm.ow ? ` · ${fm.ow}👤` : ''}</small>
+            </button>
+          `).join('')}
+        </div>
+        <div class="gm-brand-footer">— Immobiliare Giancani</div>
+      `;
+      openPanel(selectedFg ? `📜 Catasto — Foglio ${Number(selectedFg)}` : '📜 Fogli & Particelle Catastali', html);
+      bindDynamicPanelEvents();
+    }
+
+    function showGuidaPanel() {
+      openPanel('❓ Come si usa Giancani Maps — Favara', `
+        <div class="gm-card" style="background:#fffbeb;border-color:#f59e0b;">
+          <div class="gm-card-title"><span>1️⃣ Il Pupino nella Barra Cerca (in alto a destra)</span></div>
+          <div style="font-size:11.5px;line-height:1.5;">
+            • Scrivi nella barra cerca una <strong>Via</strong> (es. <em>Viale Aldo Moro 15</em>) oppure <strong>Foglio e Particella</strong> (es. <em>11 318</em> o <em>Fg 8 Part 338</em>) e clicca il <strong>Pupino giallo 🧍‍♂️ a destra dentro la barra</strong>.<br>
+            • Se clicchi il Pupino con la barra vuota, si apre la finestrella guidata con le caselle separate <strong>Via | Foglio | Particella | Sub</strong>!
+          </div>
+        </div>
+        <div class="gm-card">
+          <div class="gm-card-title"><span>2️⃣ Vedi Fogli e Numeri Particelle Stile Mappa</span></div>
+          <div style="font-size:11.5px;line-height:1.5;">
+            • Clicca <strong>📜 Fogli &amp; Particelle</strong> per scegliere uno degli 80 fogli e cliccare il numero della particella.<br>
+            • Quando fai zoom avanti sulla mappa, i <strong>bordi catastali e i numeri delle particelle</strong> compaiono da soli!
+          </div>
+        </div>
+        <div class="gm-card">
+          <div class="gm-card-title"><span>3️⃣ Posa o Trascina il Pupino &amp; Indicazioni</span></div>
+          <div style="font-size:11.5px;line-height:1.5;">
+            • Clicca <strong>🧍‍♂️ Posa Pupino</strong> e tocca una casa o un terreno (oppure trascina il Pupino): ti dice subito <strong>che Foglio e Particella è</strong>, chi è il proprietario, e col tasto <strong>🧭 Indicazioni (Vai lì)</strong> avvia il navigatore o lo invia al cellulare!
+          </div>
+        </div>
+        <div class="gm-card">
+          <div class="gm-card-title"><span>4️⃣ Misura Metri Quadri, Privati &amp; Agenzie</span></div>
+          <div style="font-size:11.5px;line-height:1.5;">
+            • <strong>📐 Misura metri quadri</strong>: tocca 3 o più punti sulla mappa per misurare qualsiasi area, oppure apri più particelle e premi <strong>➕ Aggiungi a Somma metri quadri</strong>.<br>
+            • <strong>👤 Apri Privati</strong> e <strong>🏢 Agenzie</strong>: filtra gli annunci in vendita con i rispettivi loghi, prezzi e tipologie.
+          </div>
+        </div>
+        <div class="gm-brand-footer">— Immobiliare Giancani</div>
+      `);
     }
 
     function renderOwnersLayer() {
@@ -749,6 +1269,7 @@
             if (mode === 'measure') { L.DomEvent.stopPropagation(ev); measurePoints.push(ev.latlng); redrawMeasureShape(); return; }
             if (mode !== 'normal') return;
             L.DomEvent.stopPropagation(ev);
+            if (pr.lat != null) placeDraggablePupino(pr.lat, pr.lon);
             showParcelPanel(pr, feat.geometry);
           });
         },
@@ -925,7 +1446,7 @@
       const banner = $('#gmModeBanner');
       if (mode === 'pin') {
         banner.style.display = 'block';
-        banner.textContent = '📍 Tocca qualsiasi punto della mappa per mettere il Pin Google Maps';
+        banner.textContent = '🧍‍♂️ Tocca qualsiasi immobile o terreno per posare il Pupino (poi puoi anche trascinarlo!)';
         map.dragging.enable();
       } else if (mode === 'zone') {
         banner.style.display = 'block';
@@ -962,6 +1483,34 @@
     $('#gmBtnMeasureDone').onclick = () => setMode('normal');
     $('#gmBtnApriPrivati').onclick = () => showPrivatiPanel();
     $('#gmBtnMenuAgenzie').onclick = () => showAgenzieMenuPanel();
+    $('#gmBtnCatastoStyle').onclick = () => showFogliExplorerPanel(activeFoglioCode || '');
+    $('#gmChipGuida').onclick = () => showGuidaPanel();
+    $('#gmChipNumeriPart').onclick = () => {
+      showParcelNumbers = !showParcelNumbers;
+      $('#gmChipNumeriPart').classList.toggle('on-amber', showParcelNumbers);
+      $('#gmChipNumeriPart').textContent = showParcelNumbers ? '🔢 Numeri Particelle ON' : '🔢 Numeri Particelle OFF';
+      renderParcelNumbersInView();
+    };
+    $('#gmBtnSearchPupino').onclick = (ev) => {
+      ev.stopPropagation();
+      const val = $('#gmSearchInp').value.trim();
+      if (val) locateWithPupinoByStreetOrQuery(val);
+      else $('#gmPupinoPopover').classList.toggle('open');
+    };
+    $('#gmClosePupinoPop').onclick = () => $('#gmPupinoPopover').classList.remove('open');
+    $('#gmPopGoBtn').onclick = () => {
+      const via = $('#gmPopVia').value.trim();
+      const fg = $('#gmPopFoglio').value.trim();
+      const pt = $('#gmPopPart').value.trim();
+      const sb = $('#gmPopSub').value.trim();
+      if (fg) locateWithPupinoByStreetOrQuery('', fg, pt, sb);
+      else if (via) locateWithPupinoByStreetOrQuery(via);
+    };
+    $('#gmPopDropMapBtn').onclick = () => {
+      $('#gmPupinoPopover').classList.remove('open');
+      setMode('pin');
+    };
+    map.on('moveend zoomend', () => { autoLoadVisibleFogli(); });
     $('#gmChipResetAds').onclick = () => { setAgencyFilter('ALL', false); map.setView(FAVARA_CENTER, 13); };
     $('#gmChipResetView').onclick = () => map.setView(FAVARA_CENTER, 13);
 
@@ -1007,16 +1556,40 @@
       };
     });
 
-    // Ricerca istantanea
+    // Ricerca istantanea + Invio diretto col Pupino
     const inp = $('#gmSearchInp');
     const resBox = $('#gmSearchResults');
+    inp.addEventListener('keydown', (ev) => {
+      if (ev.key === 'Enter') {
+        ev.preventDefault();
+        resBox.style.display = 'none';
+        locateWithPupinoByStreetOrQuery(inp.value);
+      }
+    });
     inp.oninput = () => {
-      const q = normKey(inp.value);
-      if (q.length < 2) { resBox.style.display = 'none'; return; }
+      $('#gmPupinoPopover').classList.remove('open');
+      const rawVal = inp.value.trim();
+      const q = normKey(rawVal);
+      if (q.length < 1) { resBox.style.display = 'none'; return; }
       const hits = [];
+      const parsedCad = parseSmartCadastralQuery(rawVal);
+      if (parsedCad) {
+        hits.push({
+          label: `🧍‍♂️ Vai col Pupino a Foglio ${Number(parsedCad.foglio)}${parsedCad.particella ? ' · Particella ' + parsedCad.particella : ''}${parsedCad.sub ? ' · Sub ' + parsedCad.sub : ''} (tutte le 38.186 particelle)`,
+          type: 'cad_exact',
+          cad: parsedCad,
+        });
+      }
+      if (rawVal.length >= 3) {
+        hits.push({
+          label: `🧍‍♂️ Cerca indirizzo "${rawVal}" a Favara col Pupino e trova Particella`,
+          type: 'street_pupino',
+          raw: rawVal,
+        });
+      }
       for (const fm of (searchIdx.fogli || [])) {
         if (`foglio ${fm.f} fg ${fm.f} ${Number(fm.f)}`.includes(q)) {
-          hits.push({ label: `🗺️ Foglio ${fm.f} (${fm.n} particelle · ${fm.ow} con proprietari)`, type: 'foglio', f: fm.f });
+          hits.push({ label: `📜 Foglio ${fm.f} (${fm.n} particelle · ${fm.ow} con proprietari)`, type: 'foglio', f: fm.f });
         }
       }
       for (const pt of (searchIdx.particelle || [])) {
@@ -1025,28 +1598,29 @@
           const own = (pt.ow || []).map((o) => `${o.cognome} ${o.nome}`.trim()).slice(0, 2).join(', ');
           hits.push({ label: `🏠 Fg.${pt.f} P.${pt.p} — ${own || 'Atto pubblico'} (${pt.mq} metri quadri)`, type: 'parcel', pt });
         }
-        if (hits.length >= 20) break;
+        if (hits.length >= 22) break;
       }
       for (const ad of cacciatoriList) {
         if (normKey(`${ad.titolo} ${ad.via_zona} ${ad.nome_contatto} ${ad.telefono}`).includes(q)) {
           hits.push({ label: `📢 ${ad.titolo} — ${ad.via_zona} (${ad.prezzo || 'Su richiesta'})`, type: 'ad', ad });
         }
-        if (hits.length >= 28) break;
+        if (hits.length >= 30) break;
       }
       if (!hits.length) {
-        resBox.innerHTML = '<div class="gm-search-item" style="color:#64748b;">Nessun risultato trovato.</div>';
+        resBox.innerHTML = '<div class="gm-search-item" style="color:#64748b;">Premi il Pupino giallo a destra per cercare su tutte le vie e le 38.186 particelle.</div>';
       } else {
         resBox.innerHTML = hits.map((h, i) => `<div class="gm-search-item" data-hi="${i}"><strong>${esc(h.label)}</strong></div>`).join('');
         resBox.querySelectorAll('.gm-search-item').forEach((el) => {
           el.onclick = () => {
             const h = hits[Number(el.dataset.hi)];
             resBox.style.display = 'none';
-            if (h.type === 'foglio') loadFoglioTile(h.f, true);
-            else if (h.type === 'parcel') {
-              if (h.pt.lat != null) map.setView([h.pt.lat, h.pt.lon], 17);
-              showParcelPanel(h.pt);
-            } else if (h.type === 'ad') {
-              map.setView([h.ad.lat, h.ad.lon], 17);
+            if (h.type === 'cad_exact') locateAndOpenParcel(h.cad.foglio, h.cad.particella, h.cad.sub, true);
+            else if (h.type === 'street_pupino') locateWithPupinoByStreetOrQuery(h.raw);
+            else if (h.type === 'foglio') showFogliExplorerPanel(h.f);
+            else if (h.type === 'parcel') locateAndOpenParcel(h.pt.f, h.pt.p, '', true);
+            else if (h.type === 'ad') {
+              map.setView([h.ad.lat, h.ad.lon], 18);
+              placeDraggablePupino(h.ad.lat, h.ad.lon);
               openPanel('📢 Annuncio Cacciatori / Vendita', `${renderAdCard(h.ad)}<div class="gm-brand-footer">— Immobiliare Giancani</div>`);
               bindDynamicPanelEvents();
             }

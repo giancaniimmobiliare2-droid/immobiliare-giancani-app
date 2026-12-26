@@ -217,7 +217,9 @@ function bindNavigationEvents() {
     }
     const navBtn = e.target.closest('.nav-btn');
     if (navBtn) {
-      goStep(Number(navBtn.dataset.step));
+      const st = Number(navBtn.dataset.step);
+      if (st === 1) state.vndViewMode = 'swipe';
+      goStep(st);
       return;
     }
     const tileBtn = e.target.closest('[data-tile-step]');
@@ -232,8 +234,9 @@ function bindNavigationEvents() {
           try { window.GiancaniNative?.clearSeenNotification?.('grafiche'); } catch {}
         }
       }
-      if (targetStep === 1 && sub) {
-        state.vndSwipeSection = sub;
+      if (targetStep === 1) {
+        state.vndViewMode = 'swipe'; // auto-restore swipe
+        if (sub) state.vndSwipeSection = sub;
         try { renderVenditoriAll(); } catch {}
       }
       return;

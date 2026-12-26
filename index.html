@@ -11,7 +11,7 @@
   <link rel="stylesheet" href="./css/app.css?v=16">
   <link rel="stylesheet" href="./css/home_scompartimenti.css?v=1">
   <link rel="stylesheet" href="./js/vendor/leaflet/leaflet.css">
-  <link rel="stylesheet" href="./css/favara_maps.css?v=3">
+  <link rel="stylesheet" href="./css/favara_maps.css?v=4">
 </head>
 <body>
   <header>
@@ -224,7 +224,37 @@
     <section class="step-panel active" data-step="0" id="tab-home-aree">
       <div class="six-tiles-header">
         <h1>Immobiliare Giancani Master</h1>
-        <p>4 Scompartimenti Visivi • Tutto chiaro e subito identificabile</p>
+        <p>Tutto subito a portata di tocco • Mappe, Annunci Scorrevoli &amp; Sala Sosta</p>
+      </div>
+      <div class="ig-hero-quick-dock" id="igHeroQuickDock">
+        <button type="button" class="ig-hero-pill emerald-accent" data-tile-step="10">
+          <span class="ig-hero-pill-ico">🗺️</span>
+          <span class="ig-hero-pill-txt">
+            <strong>Sezione Mappe</strong>
+            <small>80 Fogli, Immobili &amp; GPS Favara</small>
+          </span>
+        </button>
+        <button type="button" class="ig-hero-pill gold-accent" data-tile-step="1" data-tile-sub="privati">
+          <span class="ig-hero-pill-ico">🃏</span>
+          <span class="ig-hero-pill-txt">
+            <strong>Annunci ⬅️ / ➡️</strong>
+            <small>Vai avanti e indietro 1-mano</small>
+          </span>
+        </button>
+        <button type="button" class="ig-hero-pill" onclick="window.uiGoStep && window.uiGoStep(6); if(window.caricaAnnunciPubblicatiXML) window.caricaAnnunciPubblicatiXML(false);">
+          <span class="ig-hero-pill-ico">🏠</span>
+          <span class="ig-hero-pill-txt">
+            <strong>Vetrina Agenzia</strong>
+            <small>Schede scorrevoli &amp; Mappa</small>
+          </span>
+        </button>
+        <button type="button" class="ig-hero-pill kids-accent" data-tile-step="3">
+          <span class="ig-hero-pill-ico">☁️</span>
+          <span class="ig-hero-pill-txt">
+            <strong>Drive &amp; Galleria</strong>
+            <small>Cartelle clienti, foto &amp; grafiche</small>
+          </span>
+        </button>
       </div>
 
       <!-- SCOMPARTIMENTO 1: DOCUMENTI, CONTRATTI & ANALISI LEGALE -->
@@ -2814,6 +2844,7 @@
         </div>
 
         <div id="annunciPubblicatiStatus" style="font-size:12px;color:#334155;font-weight:700;margin-bottom:10px;">Caricamento annunci dal feed XML in corso...</div>
+        <div id="annunciXmlSingleCarousel" class="ig-xml-carousel-box" style="display:none;"></div>
         <div id="annunciPubblicatiGrid" style="display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:14px;"></div>
       </div>
     </section>
@@ -3024,6 +3055,48 @@
     <!-- STEP 10: IMMOBILIARE GIANCANI MAPS (OPENSTREETMAP CATASTO FAVARA D514) -->
     <section class="step-panel" data-step="10" id="step-giancani-maps">
       <div id="favaraMapsRoot"></div>
+    </section>
+
+    <section class="step-panel" data-step="11" id="step-bimbi-musica-fermo">
+      <div class="card" style="background:linear-gradient(135deg,#0f172a 0%,#1e293b 100%);color:#fff;border:2px solid #fb923c;">
+        <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:10px;">
+          <div>
+            <span style="background:#ea580c;color:#fff;font-size:10.5px;font-weight:900;padding:3px 9px;border-radius:999px;">🅿️ USO ESCLUSIVO DA FERMO</span>
+            <h2 style="margin:6px 0 2px;color:#fef08a;">🧸 Sala Video Bimbi &amp; Video Musicali</h2>
+            <p style="margin:0;font-size:12px;color:#cbd5e1;">Carica i tuoi MP4 dal telefono (anche offline), guarda cartoni o video musicali con Blocco Bimbi — <strong>Immobiliare Giancani</strong></p>
+          </div>
+          <button type="button" class="btn btn-gold btn-sm" style="width:auto;" onclick="igAttivaBloccoBimbi(true)">🔒 Blocco Bimbi</button>
+        </div>
+
+        <div style="position:relative;background:#000;border:2px solid #38bdf8;border-radius:16px;overflow:hidden;margin-bottom:10px;">
+          <video id="igParkedVideoPlayer" controls playsinline style="width:100%;max-height:260px;display:block;background:#000;"></video>
+          <div id="igChildLockLayer" style="display:none;position:absolute;inset:0;background:rgba(0,0,0,0.08);z-index:20;align-items:flex-start;justify-content:flex-end;padding:10px;">
+            <button type="button" onclick="igSbloccaBimbiTap()" style="background:#dc2626;color:#fff;border:2px solid #fef08a;border-radius:999px;padding:7px 13px;font-size:12px;font-weight:900;box-shadow:0 4px 12px rgba(0,0,0,0.4);">🔒 Tocca 3 volte per sbloccare</button>
+          </div>
+        </div>
+
+        <div id="igParkedNowTitle" style="font-size:14.5px;font-weight:900;color:#fef08a;margin-bottom:8px;">Seleziona un cartone, video musicale o carica i tuoi MP4</div>
+
+        <div style="display:flex;gap:8px;margin-bottom:12px;">
+          <button type="button" class="btn btn-outline btn-sm" style="flex:1;background:#334155;color:#fff;border-color:#64748b;font-weight:800;" onclick="igParkedStep(-1)">⏮️ Indietro</button>
+          <button type="button" class="btn btn-cyan btn-sm" style="flex:1;font-weight:800;" onclick="igParkedTogglePlay()">⏯️ Play / Pausa</button>
+          <button type="button" class="btn btn-gold btn-sm" style="flex:1;font-weight:800;" onclick="igParkedStep(1)">Avanti ⏭️</button>
+        </div>
+
+        <label class="btn btn-emerald" style="display:flex;align-items:center;justify-content:center;gap:8px;margin-bottom:12px;cursor:pointer;font-weight:900;">
+          📂 Scegli Video MP4 Bimbi / Musica dal Telefono (Offline)
+          <input id="igLocalVideoInput" type="file" accept="video/*" multiple style="display:none;" onchange="igLoadLocalVideos(this.files)">
+        </label>
+
+        <div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:12px;">
+          <a href="https://www.youtubekids.com/" target="_blank" rel="noopener" class="btn btn-outline btn-sm" style="width:auto;background:#1e3a8a;color:#fff;text-decoration:none;">🌈 YouTube Kids</a>
+          <a href="https://www.youtube.com/results?search_query=canzoni+per+bambini+cartoni" target="_blank" rel="noopener" class="btn btn-outline btn-sm" style="width:auto;background:#7c3aed;color:#fff;text-decoration:none;">🎵 Video Musicali &amp; Bimbi</a>
+          <a href="https://www.raiplay.it/dirette/raiyoyo" target="_blank" rel="noopener" class="btn btn-outline btn-sm" style="width:auto;background:#0284c7;color:#fff;text-decoration:none;">📺 RaiPlay YoYo</a>
+          <a href="https://www.youtube.com/@immobiliaregiancani761/live" target="_blank" rel="noopener" class="btn btn-outline btn-sm" style="width:auto;background:#b91c1c;color:#fff;text-decoration:none;">🔴 Diretta 24H Giancani</a>
+        </div>
+
+        <div id="igParkedPlaylistBox" style="display:flex;flex-direction:column;gap:8px;"></div>
+      </div>
     </section>
   </main>
 
@@ -3284,7 +3357,8 @@
   <!-- BARRA INFERIORE MODERNA OPZIONE 1 (4 VOCI + PULSANTE CENTRALE ORO +) -->
   <nav class="bottom-nav op1-nav">
     <button type="button" class="nav-btn active" data-step="0"><span>🏠</span>Home</button>
-    <button type="button" class="nav-btn" data-step="1" style="position:relative;"><span>📢</span>Annunci<span id="navBadgeAnnunci" style="display:none;position:absolute;top:4px;right:14px;background:#ef4444;color:#fff;font-size:10px;font-weight:900;min-width:16px;height:16px;border-radius:999px;align-items:center;justify-content:center;padding:0 4px;">0</span></button>
+    <button type="button" class="nav-btn" data-step="1" style="position:relative;"><span>🃏</span>Annunci<span id="navBadgeAnnunci" style="display:none;position:absolute;top:4px;right:10px;background:#ef4444;color:#fff;font-size:10px;font-weight:900;min-width:16px;height:16px;border-radius:999px;align-items:center;justify-content:center;padding:0 4px;">0</span></button>
+    <button type="button" class="nav-btn" data-step="10"><span>🗺️</span>Mappe</button>
     <div class="nav-plus-slot">
       <button id="btnQuickActionPlus" type="button" class="nav-plus-fab" title="Azione Rapida">+</button>
     </div>
@@ -3908,12 +3982,145 @@
   <script src="./js/documenti_clienti.js?v=1"></script>
   <script src="./js/vendor/pdf-lib.min.js"></script>
   <script src="./js/vendor/leaflet/leaflet.js"></script>
-  <script src="./js/favara_maps_ui.js?v=3"></script>
+  <script src="./js/favara_maps_ui.js?v=4"></script>
   <script src="./js/pdf_merger.js?v=1"></script>
   <script src="./js/analisi_agrigento.js?v=1"></script>
   <script src="./js/suite_pro_giancani.js?v=1"></script>
   <script src="./js/reels_subtitles_ui.js?v=2"></script>
   <script src="./js/reels_subtitles_editor.js?v=1"></script>
   <script src="./js/reels_subtitles_export.js?v=1"></script>
+
+  <script id="ig-mappe-carousel-kids-upgrade">
+    (function() {
+      var xmlItems = [];
+      var xmlIdx = 0;
+      function normMetriQuadri(s) {
+        var t = String(s || '').replace(/\b(?:mq\.?|m²|m2)\b/gi, 'metri quadri').trim();
+        if (t && !/Immobiliare Giancani$/i.test(t)) t = t.replace(/[.\s—-]+$/, '') + '. — Immobiliare Giancani';
+        return t;
+      }
+      window.renderXmlSingleSlide = function() {
+        var box = document.getElementById('annunciXmlSingleCarousel');
+        if (!box || !xmlItems.length) return;
+        box.style.display = 'block';
+        var it = xmlItems[xmlIdx];
+        box.innerHTML =
+          '<div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:10px;">' +
+            '<span style="background:#f59e0b;color:#0f172a;font-weight:900;font-size:12px;padding:4px 10px;border-radius:999px;">🏠 Scheda ' + (xmlIdx + 1) + ' di ' + xmlItems.length + '</span>' +
+            '<button type="button" class="btn btn-emerald btn-sm" style="width:auto;" onclick="window.uiGoStep && window.uiGoStep(10)">🗺️ Apri Mappe</button>' +
+          '</div>' +
+          '<div style="display:flex;gap:8px;margin-bottom:10px;">' +
+            '<button type="button" class="btn btn-outline btn-sm" style="flex:1;background:#334155;color:#fef08a;border-color:#f59e0b;font-weight:900;" onclick="window.stepXmlSlide(-1)">⬅️ Indietro</button>' +
+            '<button type="button" class="btn btn-gold btn-sm" style="flex:1;font-weight:900;" onclick="window.stepXmlSlide(1)">Avanti ➡️</button>' +
+          '</div>' +
+          (it.pic ? '<img src="' + it.pic + '" style="width:100%;height:190px;object-fit:cover;border-radius:12px;margin-bottom:10px;">' : '') +
+          '<div style="font-size:16px;font-weight:900;color:#ffffff;margin-bottom:4px;">' + it.title + '</div>' +
+          '<div style="font-size:14px;font-weight:800;color:#4ade80;margin-bottom:6px;">' + it.priceFmt + (it.area ? ' • ' + it.area + ' metri quadri' : '') + (it.city ? ' • ' + it.city : '') + '</div>' +
+          '<div style="font-size:12.5px;color:#e2e8f0;line-height:1.45;margin-bottom:10px;">' + normMetriQuadri(it.content) + '</div>' +
+          '<a href="' + it.url + '" target="_blank" rel="noopener" class="btn btn-cyan btn-sm" style="display:inline-block;width:auto;text-decoration:none;">🌐 Apri Scheda Completa</a>';
+      };
+      window.stepXmlSlide = function(delta) {
+        if (!xmlItems.length) return;
+        xmlIdx = (xmlIdx + delta + xmlItems.length) % xmlItems.length;
+        window.renderXmlSingleSlide();
+      };
+
+      var origCarica = window.caricaAnnunciPubblicatiXML;
+      window.caricaAnnunciPubblicatiXML = function(force) {
+        if (origCarica) origCarica(force);
+        fetch('./data/feed-trovit.xml')
+          .then(function(r) { return r.ok ? r.text() : fetch('https://www.immobiliaregiancani.it/feed-trovit.xml').then(function(r2){return r2.text();}); })
+          .then(function(txt) {
+            var doc = new DOMParser().parseFromString(txt, 'text/xml');
+            var ads = Array.from(doc.querySelectorAll('ad'));
+            if (!ads.length) return;
+            xmlItems = ads.map(function(ad) {
+              var g = function(t) { var e = ad.querySelector(t); return e ? (e.textContent || '').trim() : ''; };
+              var pr = g('price');
+              return {
+                title: g('title') || 'Immobile',
+                url: g('url') || 'https://www.immobiliaregiancani.it/',
+                priceFmt: pr ? ('€ ' + Number(pr).toLocaleString('it-IT')) : 'Trattativa riservata',
+                area: g('floor_area'),
+                city: g('city'),
+                content: g('content'),
+                pic: g('picture_url')
+              };
+            });
+            xmlIdx = 0;
+            window.renderXmlSingleSlide();
+          }).catch(function(){});
+      };
+
+      // Sala Video Bimbi & Musica (Da Fermo)
+      var parkedList = [
+        { title: '🧸 Big Buck Bunny — Cartone Animato Bimbi HD', sub: 'Cartone divertente per la sosta — Immobiliare Giancani', url: 'https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/BigBuckBunny.mp4' },
+        { title: '🐉 Il Draghetto Sintel — Fiaba Animata', sub: 'Storia animata per bambini — Immobiliare Giancani', url: 'https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/Sintel.mp4' },
+        { title: '🎵 Ritmo & Viaggio — Clip Video Musicale', sub: 'Musica e panorami in sosta — Immobiliare Giancani', url: 'https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/ForBiggerJoyrides.mp4' },
+        { title: '🎶 Melodie Relax — Video Musicale Famiglia', sub: 'Intrattenimento musicale da fermo — Immobiliare Giancani', url: 'https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/ForBiggerEscapes.mp4' }
+      ];
+      var pIdx = 0;
+      var unlockTaps = 0;
+      var unlockTimer = null;
+
+      function renderParkedList() {
+        var box = document.getElementById('igParkedPlaylistBox');
+        if (!box) return;
+        box.innerHTML = parkedList.map(function(v, i) {
+          var act = i === pIdx;
+          return '<button type="button" onclick="window.igParkedPlay(' + i + ')" style="text-align:left;padding:10px 12px;border-radius:12px;border:1.5px solid ' + (act ? '#facc15' : '#334155') + ';background:' + (act ? '#1e3a8a' : '#0f172a') + ';color:#fff;cursor:pointer;">' +
+            '<div style="font-weight:800;font-size:13.5px;color:' + (act ? '#fef08a' : '#fff') + ';">' + (act ? '▶️ ' : '🎬 ') + v.title + '</div>' +
+            '<div style="font-size:11.5px;color:#94a3b8;margin-top:2px;">' + v.sub + '</div>' +
+          '</button>';
+        }).join('');
+      }
+      window.igParkedPlay = function(i) {
+        if (!parkedList.length) return;
+        pIdx = (i + parkedList.length) % parkedList.length;
+        var vid = document.getElementById('igParkedVideoPlayer');
+        var lbl = document.getElementById('igParkedNowTitle');
+        if (vid) {
+          vid.src = parkedList[pIdx].url;
+          vid.play().catch(function(){});
+          vid.onended = function() { window.igParkedPlay(pIdx + 1); };
+        }
+        if (lbl) lbl.textContent = (pIdx + 1) + '/' + parkedList.length + ' • ' + parkedList[pIdx].title;
+        renderParkedList();
+      };
+      window.igParkedStep = function(d) { window.igParkedPlay(pIdx + d); };
+      window.igParkedTogglePlay = function() {
+        var vid = document.getElementById('igParkedVideoPlayer');
+        if (!vid) return;
+        if (!vid.src) { window.igParkedPlay(0); return; }
+        if (vid.paused) vid.play().catch(function(){}); else vid.pause();
+      };
+      window.igLoadLocalVideos = function(files) {
+        if (!files || !files.length) return;
+        var added = [];
+        Array.from(files).forEach(function(f) {
+          added.push({
+            title: '📂 ' + f.name.replace(/\.[^.]+$/, ''),
+            sub: 'Tuo video personale offline — Immobiliare Giancani',
+            url: URL.createObjectURL(f)
+          });
+        });
+        parkedList = added.concat(parkedList);
+        window.igParkedPlay(0);
+      };
+      window.igAttivaBloccoBimbi = function(on) {
+        var l = document.getElementById('igChildLockLayer');
+        if (l) l.style.display = on ? 'flex' : 'none';
+        unlockTaps = 0;
+      };
+      window.igSbloccaBimbiTap = function() {
+        unlockTaps++;
+        clearTimeout(unlockTimer);
+        if (unlockTaps >= 3) { window.igAttivaBloccoBimbi(false); }
+        else { unlockTimer = setTimeout(function(){ unlockTaps = 0; }, 1800); }
+      };
+      document.addEventListener('DOMContentLoaded', renderParkedList);
+    })();
+  </script>
+
 </body>
 </html>

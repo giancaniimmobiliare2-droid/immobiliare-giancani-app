@@ -856,9 +856,9 @@ function renderSwipeDeckVenditori(privList, agenzieList, senzaList, mem, contatt
           ${(cur.ha_ribasso || cur.ribasso_importo < 0) ? `<span class="crm-price-tag" style="background:#dc2626;">📉 Ribasso ${cur.ribasso_importo} €</span>` : ''}
         </div>
         <div style="padding:8px 12px 0; display:flex; gap:6px; align-items:center;">
-          <button type="button" id="btnSwipeAdPrev" class="btn btn-outline btn-sm" style="width:auto; font-weight:800;">⬅️ Indietro</button>
+          <button type="button" id="btnSwipeAdPrev" style="min-width:105px;font-weight:900;background:#0f172a;color:#fef08a;border-color:#f59e0b;" class="btn btn-outline btn-sm" style="width:auto; font-weight:800;">⬅️ Indietro</button>
           <button type="button" id="btnSwipeSkip" class="btn btn-gold btn-sm" style="flex:1; font-weight:800;">📅 Rimanda altro giorno (15gg)</button>
-          <button type="button" id="btnSwipeAdNext" class="btn btn-outline btn-sm" style="width:auto; font-weight:800;">Avanti ➡️</button>
+          <button type="button" id="btnSwipeAdNext" style="min-width:105px;font-weight:900;background:#f59e0b;color:#0f172a;border-color:#d97706;" class="btn btn-outline btn-sm" style="width:auto; font-weight:800;">Avanti ➡️</button>
         </div>
         <div class="swipe-deck-body">
           <div class="swipe-deck-title">${escapeHtml(titleMain)}</div>
@@ -1064,10 +1064,8 @@ export function bindVenditoriEvents() {
     b.onclick = () => {
       state.vndSwipeSection = b.dataset.annTop || 'privati';
       state.vndSwipeIdx = 0;
-      if (state.vndSwipeSection === 'agenzie' && state.vndViewMode !== 'swipe') selezionaVndSubTab('agenzie');
-      else if (state.vndSwipeSection === 'senza_numero' && state.vndViewMode !== 'swipe') selezionaVndSubTab('senza_recapiti');
-      else if (state.vndSwipeSection === 'privati' && state.vndViewMode !== 'swipe') selezionaVndSubTab('coda');
-      else renderVenditoriAll();
+      state.vndViewMode = 'swipe';
+      renderVenditoriAll();
     };
   });
   if ($('#btnVndToggleViewMode')) {

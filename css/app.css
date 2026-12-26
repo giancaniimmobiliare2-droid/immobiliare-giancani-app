@@ -1846,10 +1846,7 @@ textarea { min-height: 100px; resize: vertical; }
    OPZIONE 3 (6 PIASTRELLE) + OPZIONE 2 (SCORRI & AGISCI) + OPZIONE 1 (VELOCITÀ & GRAFICHE)
    ═══════════════════════════════════════════════════════════ */
 body.is-home-step {
-  padding-bottom: 24px;
-}
-body.is-home-step .bottom-nav {
-  display: none !important;
+  padding-bottom: 88px;
 }
 
 .six-tiles-header {
@@ -2764,3 +2761,68 @@ body.is-home-step .bottom-nav {
 
 
 
+
+/* GIANCANI HERO QUICK DOCK 2026 */
+.ig-hero-quick-dock {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 10px;
+  margin: 0 0 16px;
+}
+.ig-hero-pill {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 12px 13px;
+  border-radius: 16px;
+  border: 1.5px solid rgba(250, 204, 21, 0.55);
+  background: linear-gradient(135deg, #0f172a 0%, #1e3a8a 100%);
+  color: #ffffff;
+  text-align: left;
+  cursor: pointer;
+  box-shadow: 0 6px 16px rgba(15, 23, 42, 0.14);
+  transition: transform 0.14s ease, box-shadow 0.14s ease;
+}
+.ig-hero-pill:active {
+  transform: scale(0.97);
+}
+.ig-hero-pill.gold-accent {
+  background: linear-gradient(135deg, #78350f 0%, #b45309 100%);
+  border-color: #fde047;
+}
+.ig-hero-pill.emerald-accent {
+  background: linear-gradient(135deg, #064e3b 0%, #047857 100%);
+  border-color: #6ee7b7;
+}
+.ig-hero-pill.kids-accent {
+  background: linear-gradient(135deg, #7c2d12 0%, #ea580c 100%);
+  border-color: #fdba74;
+}
+.ig-hero-pill-ico {
+  font-size: 24px;
+  line-height: 1;
+  flex-shrink: 0;
+}
+.ig-hero-pill-txt strong {
+  display: block;
+  font-size: 13.5px;
+  font-weight: 900;
+  color: #fef08a;
+  line-height: 1.2;
+}
+.ig-hero-pill-txt small {
+  display: block;
+  font-size: 11px;
+  color: #e2e8f0;
+  margin-top: 2px;
+  line-height: 1.25;
+}
+.ig-xml-carousel-box {
+  background: linear-gradient(135deg, #0f172a 0%, #1e293b 100%);
+  color: #ffffff;
+  border: 2px solid #f59e0b;
+  border-radius: 18px;
+  padding: 14px;
+  margin-bottom: 16px;
+  box-shadow: 0 8px 20px rgba(15, 23, 42, 0.16);
+}

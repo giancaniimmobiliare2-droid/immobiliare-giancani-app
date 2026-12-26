@@ -564,6 +564,17 @@
           btn.textContent = isIn ? '✅ Rimuovi dalla Somma metri quadri' : '➕ Aggiungi a Somma metri quadri';
         };
       });
+      $('#gmPanelBody').querySelectorAll('[data-open-ade]').forEach((btn) => {
+        btn.onclick = () => openAdeVisuraPanel(btn.dataset.f, btn.dataset.p, btn.dataset.sub || '', btn.dataset.mq || '');
+      });
+      $('#gmPanelBody').querySelectorAll('[data-copy-val]').forEach((btn) => {
+        btn.onclick = () => {
+          navigator.clipboard?.writeText(btn.dataset.copyVal).catch(() => {});
+          const old = btn.textContent;
+          btn.textContent = '✅ Copiato!';
+          setTimeout(() => { btn.textContent = old; }, 1400);
+        };
+      });
       $('#gmPanelBody').querySelectorAll('[data-ask-muse]').forEach((btn) => {
         btn.onclick = () => openMuseAction(btn.dataset.askMuse, btn.dataset.museTitle || 'Verifica Contatto');
       });
@@ -597,6 +608,54 @@
           setTimeout(() => { btnSaveMuseUrl.textContent = '💾 Salva Link Muse'; }, 1600);
         };
       }
+    }
+
+    function openAdeVisuraPanel(fgRaw, ptRaw, subRaw = '', mqRaw = '') {
+      const fgNum = String(Number(fgRaw || 0));
+      const ptTxt = String(ptRaw || '').trim();
+      const subTxt = String(subRaw || '').trim();
+      const summary = `Comune: FAVARA (Cod. D514) | Provincia: AG | Foglio: ${fgNum} | Particella: ${ptTxt}${subTxt ? ' | Sub: ' + subTxt : ''}${mqRaw ? ' | Superficie: ' + normMq(mqRaw) + ' metri quadri' : ''}`;
+      navigator.clipboard?.writeText(summary).catch(() => {});
+      const adeAreaRiservata = 'https://www.agenziaentrate.gov.it/portale/area-riservata';
+      const adeInfoUrl = 'https://www.agenziaentrate.gov.it/portale/web/guest/schede/fabbricatiterreni/visura-catastale/visura-catastale-online';
+      openPanel(
+        `🏛️ Visura AdE — Fg. ${fgNum} · Part. ${ptTxt}`,
+        `
+        <div class="gm-card" style="background:linear-gradient(135deg,#eff6ff,#dbeafe);border:1.5px solid #1d4ed8;">
+          <div class="gm-card-title">
+            <span style="color:#1e3a8a;">🏛️ Agenzia delle Entrate — Visura Diretta</span>
+            <span class="gm-badge gm-badge-blue">D514</span>
+          </div>
+          <div style="font-size:11.5px;color:#1e293b;margin-bottom:7px;">
+            Dati catastali <strong>già copiati negli appunti</strong>! Tocca il pulsante blu qui sotto per aprire il sito ufficiale dell'Agenzia delle Entrate (accedi con <strong>SPID, CIE o CNS</strong>):
+          </div>
+          <div class="gm-actions" style="flex-direction:column;align-items:stretch;">
+            <a class="gm-act-btn" style="background:#1d4ed8;color:#fff;border-color:#1e40af;justify-content:center;padding:10px 12px;font-size:12.5px;font-weight:900;" href="${adeAreaRiservata}" target="_blank" rel="noopener">🔐 Apri Area Riservata AdE (SPID / CIE)</a>
+            <a class="gm-act-btn" style="background:#fff;color:#1e3a8a;border-color:#60a5fa;justify-content:center;padding:8px 10px;" href="${adeInfoUrl}" target="_blank" rel="noopener">📄 Pagina Servizio Visura Catastale Online</a>
+          </div>
+        </div>
+        <div class="gm-card">
+          <div class="gm-card-title"><span>📋 Copia rapida dei singoli campi</span></div>
+          <div style="display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-top:4px;">
+            <button type="button" class="gm-act-btn" style="justify-content:space-between;" data-copy-val="FAVARA"><span>Comune:</span><strong>FAVARA</strong></button>
+            <button type="button" class="gm-act-btn" style="justify-content:space-between;" data-copy-val="D514"><span>Cod. Cat.:</span><strong>D514</strong></button>
+            <button type="button" class="gm-act-btn" style="justify-content:space-between;" data-copy-val="${esc(fgNum)}"><span>Foglio:</span><strong>${esc(fgNum)}</strong></button>
+            <button type="button" class="gm-act-btn" style="justify-content:space-between;" data-copy-val="${esc(ptTxt)}"><span>Particella:</span><strong>${esc(ptTxt)}</strong></button>
+            ${subTxt ? `<button type="button" class="gm-act-btn" style="justify-content:space-between;grid-column:span 2;" data-copy-val="${esc(subTxt)}"><span>Subalterno:</span><strong>${esc(subTxt)}</strong></button>` : ''}
+          </div>
+          <button type="button" class="gm-act-btn" style="width:100%;justify-content:center;margin-top:7px;background:#0f172a;color:#fff;" data-copy-val="${esc(summary)}">📋 Copia Riga Completa</button>
+          <div style="font-size:10.5px;color:#475569;margin-top:7px;line-height:1.45;">
+            💡 <strong>Percorso rapido dentro l'Area Riservata AdE:</strong> <em>Servizi Catastali e Ipotecari</em> → <em>Consultazione personale / Visura catastale</em> → inserisci <strong>FAVARA (D514)</strong>, <strong>Foglio ${esc(fgNum)}</strong>, <strong>Particella ${esc(ptTxt)}</strong>${subTxt ? `, <strong>Sub ${esc(subTxt)}</strong>` : ''} e scarica il PDF.<br>
+            Se la salvi in <code>catasto_favara_d514/visure_pdf/</code> l'app potrà collegare automaticamente tutti gli intestatari!
+          </div>
+        </div>
+        <div class="gm-actions">
+          <button type="button" class="gm-act-btn" data-goto-fp="${esc(fgRaw)}_${esc(ptRaw)}">⬅️ Torna alla Scheda Immobile</button>
+        </div>
+        <div class="gm-brand-footer">— Immobiliare Giancani</div>
+        `
+      );
+      bindDynamicPanelEvents();
     }
 
     function openMuseAction(promptText, titleLabel) {
@@ -660,6 +719,7 @@
           ${atti.map((a) => `<div style="margin-top:5px;padding:5px 7px;background:#fef2f2;border-radius:7px;color:#991b1b;font-size:11px;">⚠️ ${esc(normMq(a))}</div>`).join('')}
           ${buildPinActionsHtml(lat, lon, `Immobile Favara Fg.${f} Part.${p}`)}
           <div style="margin-top:6px;display:flex;gap:6px;flex-wrap:wrap;">
+            <button type="button" class="gm-act-btn" style="background:linear-gradient(135deg,#1d4ed8,#1e40af);color:#fff;border-color:#1e3a8a;font-weight:900;width:100%;justify-content:center;padding:8px 10px;" data-open-ade="1" data-f="${esc(f)}" data-p="${esc(p)}" data-sub="${esc(props.s && props.s.length ? props.s[0] : '')}" data-mq="${esc(props.mq || '')}">🏛️ Scarica Visura su Agenzia delle Entrate (Fg.${Number(f)} P.${esc(p)})</button>
             <button type="button" class="gm-act-btn" data-load-foglio="${esc(f)}">🗺️ Tutte le particelle Foglio ${esc(f)}</button>
             <button type="button" class="gm-act-btn" style="background:#f5f3ff;border-color:#7c3aed;color:#5b21b6;" data-add-multi="${esc(f)}_${esc(p)}">${extTools?.multi?.isSelected(f, p) ? '✅ Già in Più Particelle (Rimuovi)' : '✅ Seleziona insieme ad altre'}</button>
             <button type="button" class="gm-act-btn gm-btn-muse" data-toggle-sum="${esc(f)}_${esc(p)}" data-mq="${esc(props.mq || 0)}">${isInSum ? '✅ Rimuovi dalla Somma metri quadri' : '➕ Aggiungi a Somma metri quadri'}</button>

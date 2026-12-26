@@ -203,6 +203,7 @@
             ${ownersHtml}
             <div class="gm-actions" style="margin-top:6px;">
               <button type="button" class="gm-act-btn" data-multi-open="${ctx.esc(key)}">🔍 Scheda &amp; Telefoni</button>
+              <a class="gm-act-btn" style="background:#1d4ed8;color:#fff;border-color:#1e3a8a;" href="https://www.agenziaentrate.gov.it/portale/area-riservata" target="_blank" rel="noopener">🏛️ Visura AdE</a>
               <button type="button" class="gm-act-btn" style="color:#991b1b;border-color:#fca5a5;background:#fef2f2;" data-multi-rem="${ctx.esc(key)}">✕ Rimuovi</button>
             </div>
           </div>

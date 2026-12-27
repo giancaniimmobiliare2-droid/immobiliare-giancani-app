@@ -12,6 +12,12 @@
     let lastLat = 0;
     let lastLon = 0;
 
+    let silentStartMode = false;
+
+    function isNearFavara(lat, lon) {
+      return lat >= 37.22 && lat <= 37.45 && lon >= 13.52 && lon <= 13.80;
+    }
+
     async function onFix(lat, lon, acc, isLive) {
       if (!isFinite(lat) || !isFinite(lon)) return;
       const radius = Math.max(Number(acc || 12), 6);
@@ -40,6 +46,13 @@
         gpsMarker.setLatLng([lat, lon]);
       }
 
+      if (silentStartMode && !isNearFavara(lat, lon)) {
+        silentStartMode = false;
+        ctx.showToast?.('📍 GPS rilevato fuori Favara — mappa centrata su Favara');
+        return;
+      }
+      silentStartMode = false;
+
       ctx.map.setView([lat, lon], Math.max(ctx.map.getZoom(), 18));
 
       const movedEnough = Math.hypot(lat - lastLat, lon - lastLon) > 0.00005;
@@ -57,6 +70,11 @@
     window.__onNativeGpsUpdate = (d) => {
       if (!d) return;
       if (!d.ok) {
+        if (silentStartMode) {
+          silentStartMode = false;
+          ctx.showToast?.('🎯 Mappa centrata su Favara (attiva GPS per partire dalla tua posizione)');
+          return;
+        }
         ctx.openPanel(
           '⚠️ Posizione GPS Sul Posto',
           `<div class="gm-card">${ctx.esc(d.error || 'Attiva il GPS sul telefono e consenti la posizione all\'app.')}</div><div class="gm-brand-footer">— Immobiliare Giancani</div>`
@@ -65,6 +83,32 @@
       }
       onFix(Number(d.lat), Number(d.lon), Number(d.acc || 12), Boolean(d.live));
     };
+
+    function silentAutoLocateOnStart() {
+      silentStartMode = true;
+      ctx.showToast?.('📍 Ricerca posizione GPS sul posto...');
+      const hasNative = Boolean(window.GiancaniNative && window.GiancaniNative.requestGpsOnSite);
+      if (hasNative) {
+        try {
+          if (!window.GiancaniNative.hasLocationPermission || window.GiancaniNative.hasLocationPermission()) {
+            window.GiancaniNative.requestGpsOnSite(false);
+            return;
+          }
+        } catch {}
+      }
+      if (navigator.geolocation) {
+        navigator.geolocation.getCurrentPosition(
+          (pos) => onFix(pos.coords.latitude, pos.coords.longitude, pos.coords.accuracy, false),
+          () => {
+            silentStartMode = false;
+            ctx.showToast?.('🎯 Favara — tocca 📍 per centrarti sul posto');
+          },
+          { enableHighAccuracy: true, timeout: 9000, maximumAge: 15000 }
+        );
+      } else {
+        silentStartMode = false;
+      }
+    }
 
     function locateOnce() {
       ctx.openPanel(
@@ -127,7 +171,7 @@
     const chipLive = ctx.$('#gmChipGpsLive');
     if (chipLive) chipLive.onclick = toggleLive;
 
-    return { locateOnce, toggleLive };
+    return { locateOnce, toggleLive, silentAutoLocateOnStart };
   }
 
   function setupMultiParcelSelector(ctx) {

@@ -176,9 +176,9 @@
       <div class="gm-wrap ${standalone ? 'gm-standalone' : ''}">
         <div class="gm-topbar">
           <div class="gm-top-row">
-            <div class="gm-brand">🗺️ Giancani Maps <span style="font-weight:600;color:#cbd5e1;font-size:11px;">Favara (D514)</span></div>
+            <div class="gm-brand">🗺️ Giancani Maps <span class="gm-brand-sub" style="font-weight:600;color:#cbd5e1;font-size:11px;">Favara (D514)</span></div>
             <div class="gm-search-box">
-              <input id="gmSearchInp" type="search" placeholder="Scrivi Via, Foglio/Particella/Sub o Cognome e clicca il Pupino →">
+              <input id="gmSearchInp" type="search" placeholder="Via, Foglio/Particella/Sub o Cognome →">
               <button type="button" id="gmBtnSearchPupino" class="gm-search-pupino-btn" title="Trova immobile col Pupino per Via, Foglio, Particella e Sub">
                 ${PUPINO_BTN_SVG}
               </button>
@@ -213,36 +213,44 @@
                 </div>
               </div>
             </div>
-            <button type="button" id="gmBtnGpsNow" class="gm-btn gm-btn-gps" title="Rileva dove ti trovi adesso sul posto col GPS e apri tutti i dati dell'immobile">📍 Dove Sono</button>
-            <button type="button" id="gmBtnMultiMode" class="gm-btn" title="Seleziona più particelle insieme toccandole sulla mappa">✅ Più Particelle (<span id="gmCntMulti">0</span>)</button>
-            <button type="button" id="gmBtnCatastoStyle" class="gm-btn gm-btn-catasto active-catasto" title="Vedi Fogli, tutte le Particelle e i Numeri Particella stile mappa catastale">📜 Fogli &amp; Particelle</button>
-            <button type="button" id="gmBtnApriPrivati" class="gm-btn gm-btn-privati" title="Mostra solo gli immobili di Venditori Privati su mappa">👤 Apri Privati (<span id="gmCntPrivTop">…</span>)</button>
-            <button type="button" id="gmBtnMenuAgenzie" class="gm-btn gm-btn-agenzie" title="Apri Menu e Sotto-menu delle Agenzie Immobiliari con prezzi e tipologie">🏢 Agenzie (<span id="gmCntAgTop">…</span>)</button>
-            <button type="button" id="gmBtnPinMode" class="gm-btn" title="Attiva e tocca la mappa per posare il Pupino e ottenere indicazioni e dati particella">🧍‍♂️ Posa Pupino</button>
-            <button type="button" id="gmBtnMeasureMode" class="gm-btn" title="Disegna un poligono o una linea per misurare metri quadri e perimetro">📐 Misura metri quadri</button>
-            <button type="button" id="gmBtnZoneMode" class="gm-btn" title="Trascina un rettangolo per vedere tutti gli immobili nella zona">▭ Seleziona Zona</button>
-            <label class="gm-btn" title="Importa rubrica .vcf o .csv per suggerimenti omonimi 'Forse è questo'">
-              📒 Rubrica
-              <input id="gmInpRubrica" type="file" accept=".vcf,.csv,.txt" style="display:none;">
-            </label>
-            <button type="button" id="gmBtnExportCsv" class="gm-btn gm-btn-gold" title="Esporta telefoni e note salvati su mappa">💾 Esporta CSV</button>
+            <button type="button" id="gmBtnGpsNow" class="gm-btn gm-btn-gps" title="Rileva dove ti trovi adesso sul posto col GPS e apri tutti i dati dell'immobile">📍<span class="gm-btn-lbl-hide-mob"> Dove Sono</span></button>
+            <button type="button" id="gmBtnUploadVisuraTop" class="gm-btn gm-btn-visura-top" title="Carica una Visura PDF dell'Agenzia delle Entrate per estrarre proprietario, data/età/luogo di nascita e cercarlo automaticamente in Rubrica">📄<span class="gm-btn-lbl-hide-mob"> Visura PDF</span></button>
+            <button type="button" id="gmBtnToggleDrawer" class="gm-btn gm-btn-menu-toggle" title="Apri o chiudi tutti i pulsanti e filtri">☰ Strumenti</button>
           </div>
-          <div class="gm-chips-row">
-            <button type="button" class="gm-chip" id="gmChipGpsLive">🛰️ Seguimi LIVE</button>
-            <button type="button" class="gm-chip on-amber" id="gmChipNumeriPart">🔢 Numeri Particelle ON</button>
-            <button type="button" class="gm-chip on" data-gm-layer="owners">🏠 Proprietari (<span id="gmCntOwners">…</span>)</button>
-            <button type="button" class="gm-chip on-amber" data-gm-layer="cacciatori">📢 Tutti Annunci (<span id="gmCntCacc">…</span>)</button>
-            <button type="button" class="gm-chip on" data-gm-layer="fogli">🗺️ 80 Fogli Mappa</button>
-            <button type="button" class="gm-chip" id="gmChipResetAds">🔄 Tutte Agenzie + Privati</button>
-            <button type="button" class="gm-chip" data-gm-filter="tel">📞 Con Telefono</button>
-            <button type="button" class="gm-chip" data-gm-filter="pub">🏛️ Atti Pubblici</button>
-            <button type="button" class="gm-chip" data-gm-filter="sub">🏢 Con Sub</button>
-            <button type="button" class="gm-chip" id="gmChipResetView">🎯 Centro Favara</button>
-            <button type="button" class="gm-chip" id="gmChipGuida" style="background:#fef3c7;color:#92400e;border-color:#f59e0b;">❓ Come si usa</button>
+          <div id="gmToolsDrawer" class="gm-tools-drawer">
+            <div class="gm-drawer-btns">
+              <button type="button" id="gmBtnMultiMode" class="gm-btn" title="Seleziona più particelle insieme toccandole sulla mappa">✅ Più Particelle (<span id="gmCntMulti">0</span>)</button>
+              <button type="button" id="gmBtnCatastoStyle" class="gm-btn gm-btn-catasto active-catasto" title="Vedi Fogli, tutte le Particelle e i Numeri Particella stile mappa catastale">📜 Fogli &amp; Particelle</button>
+              <button type="button" id="gmBtnApriPrivati" class="gm-btn gm-btn-privati" title="Mostra solo gli immobili di Venditori Privati su mappa">👤 Apri Privati (<span id="gmCntPrivTop">…</span>)</button>
+              <button type="button" id="gmBtnMenuAgenzie" class="gm-btn gm-btn-agenzie" title="Apri Menu e Sotto-menu delle Agenzie Immobiliari con prezzi e tipologie">🏢 Agenzie (<span id="gmCntAgTop">…</span>)</button>
+              <button type="button" id="gmBtnPinMode" class="gm-btn" title="Attiva e tocca la mappa per posare il Pupino e ottenere indicazioni e dati particella">🧍‍♂️ Posa Pupino</button>
+              <button type="button" id="gmBtnMeasureMode" class="gm-btn" title="Disegna un poligono o una linea per misurare metri quadri e perimetro">📐 Misura metri quadri</button>
+              <button type="button" id="gmBtnZoneMode" class="gm-btn" title="Trascina un rettangolo per vedere tutti gli immobili nella zona">▭ Seleziona Zona</button>
+              <label class="gm-btn" title="Importa rubrica .vcf o .csv per suggerimenti omonimi 'Forse è questo'">
+                📒 Rubrica
+                <input id="gmInpRubrica" type="file" accept=".vcf,.csv,.txt" style="display:none;">
+              </label>
+              <button type="button" id="gmBtnExportCsv" class="gm-btn gm-btn-gold" title="Esporta telefoni e note salvati su mappa">💾 Esporta CSV</button>
+            </div>
+            <div class="gm-chips-row">
+              <button type="button" class="gm-chip" id="gmChipGpsLive">🛰️ Seguimi LIVE</button>
+              <button type="button" class="gm-chip on-amber" id="gmChipNumeriPart">🔢 Numeri Particelle ON</button>
+              <button type="button" class="gm-chip on" data-gm-layer="owners">🏠 Proprietari (<span id="gmCntOwners">…</span>)</button>
+              <button type="button" class="gm-chip" data-gm-layer="cacciatori">📢 Annunci &amp; Agenzie (<span id="gmCntCacc">…</span>)</button>
+              <button type="button" class="gm-chip" data-gm-layer="fogli">🗺️ 80 Fogli Mappa</button>
+              <button type="button" class="gm-chip" id="gmChipResetAds">🔄 Tutte Agenzie + Privati</button>
+              <button type="button" class="gm-chip" data-gm-filter="tel">📞 Con Telefono</button>
+              <button type="button" class="gm-chip" data-gm-filter="pub">🏛️ Atti Pubblici</button>
+              <button type="button" class="gm-chip" data-gm-filter="sub">🏢 Con Sub</button>
+              <button type="button" class="gm-chip" id="gmChipResetView">🎯 Centro Favara</button>
+              <button type="button" class="gm-chip" id="gmChipGuida" style="background:#fef3c7;color:#92400e;border-color:#f59e0b;">❓ Come si usa</button>
+            </div>
           </div>
+          <input id="gmInpVisuraPdf" type="file" accept=".pdf,.txt" style="display:none;">
         </div>
         <div class="gm-body">
           <div id="gmMapEl" class="gm-map"></div>
+          <div id="gmGpsToast" class="gm-gps-toast"></div>
           <div id="gmModeBanner" class="gm-mode-banner"></div>
           <div id="gmMeasureHud" class="gm-measure-hud">
             <div class="gm-measure-stats">
@@ -257,12 +265,12 @@
               <button type="button" id="gmBtnMeasureDone" class="gm-m-primary">✅ Fine</button>
             </div>
           </div>
-          <div class="gm-legend">
-            <div class="gm-leg-row"><span class="gm-dot" style="background:#059669;border:1px solid #064e3b;"></span> Particella con proprietari</div>
+          <button type="button" id="gmBtnLegendToggle" class="gm-legend-toggle">ℹ️ Legenda</button>
+          <div id="gmLegendBox" class="gm-legend is-collapsed">
+            <div class="gm-leg-row"><span class="gm-dot" style="background:#3b82f6;border:1px solid #1e3a8a;"></span> Fabbricato / Ente Urbano</div>
+            <div class="gm-leg-row"><span class="gm-dot" style="background:#10b981;border:1px solid #064e3b;"></span> Terreno / Particella con proprietari</div>
+            <div class="gm-leg-row"><span class="gm-dot" style="background:#fef3c7;border:1px solid #b45309;"></span> Terreno catastale</div>
             <div class="gm-leg-row"><span class="gm-dot" style="background:#dc2626;border:1px solid #7f1d1d;"></span> Atto pubblico comunale</div>
-            <div class="gm-leg-row"><img src="./assets/agency_logos/privato.svg" style="width:14px;height:14px;border-radius:50%;" alt="Privato"> Immobili Privati (Logo Verde)</div>
-            <div class="gm-leg-row"><img src="./assets/agency_logos/remax-platinum.svg" style="width:14px;height:14px;border-radius:50%;" alt="Agenzia"> Agenzie Immobiliari (Logo Agenzia)</div>
-            <div class="gm-leg-row"><span class="gm-dot" style="background:#3b82f6;border:1px solid #1e3a8a;opacity:0.45;"></span> Confini Foglio (clic per tutte le particelle)</div>
           </div>
           <aside id="gmPanel" class="gm-panel">
             <div class="gm-panel-head">
@@ -306,7 +314,16 @@
     let summedParcels = new Map(); // key "f_p" -> { f, p, mq }
     let sumHighlightLayer = null;
     let activeFilters = { tel: false, pub: false, sub: false };
-    let visibleLayers = { owners: true, cacciatori: true, fogli: true };
+    let visibleLayers = { owners: true, cacciatori: false, fogli: false };
+    let toastTimer = null;
+    function showToast(msg) {
+      const el = $('#gmGpsToast');
+      if (!el) return;
+      el.textContent = msg;
+      el.classList.add('show');
+      clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => el.classList.remove('show'), 4200);
+    }
 
     const map = L.map('gmMapEl', { preferCanvas: true }).setView(FAVARA_CENTER, 13);
     const osmBase = L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
@@ -567,6 +584,12 @@
       $('#gmPanelBody').querySelectorAll('[data-open-ade]').forEach((btn) => {
         btn.onclick = () => openAdeVisuraPanel(btn.dataset.f, btn.dataset.p, btn.dataset.sub || '', btn.dataset.mq || '');
       });
+      $('#gmPanelBody').querySelectorAll('[data-trigger-visura-pdf]').forEach((btn) => {
+        btn.onclick = () => {
+          const [fg, pt] = btn.dataset.triggerVisuraPdf.split('_');
+          openVisuraImportPanel(fg, pt);
+        };
+      });
       $('#gmPanelBody').querySelectorAll('[data-copy-val]').forEach((btn) => {
         btn.onclick = () => {
           navigator.clipboard?.writeText(btn.dataset.copyVal).catch(() => {});
@@ -650,9 +673,91 @@
           </div>
         </div>
         <div class="gm-actions">
+          <button type="button" class="gm-act-btn" style="background:#0f766e;color:#fff;border-color:#115e59;font-weight:900;" data-trigger-visura-pdf="${esc(fgRaw)}_${esc(ptRaw)}">📄 Ho scaricato il PDF — Estrai &amp; Cerca Proprietario</button>
           <button type="button" class="gm-act-btn" data-goto-fp="${esc(fgRaw)}_${esc(ptRaw)}">⬅️ Torna alla Scheda Immobile</button>
         </div>
         <div class="gm-brand-footer">— Immobiliare Giancani</div>
+        `
+      );
+      bindDynamicPanelEvents();
+    }
+
+    let pendingVisuraTarget = { f: '', p: '' };
+    function openVisuraImportPanel(fallbackFg = '', fallbackPt = '') {
+      pendingVisuraTarget = { f: fallbackFg, p: fallbackPt };
+      openPanel('📄 Estrai Visura PDF & Cerca Proprietario', `
+        <div class="gm-card" style="background:linear-gradient(135deg,#f0fdfa,#ccfbf1);border:1.5px solid #0d9488;">
+          <div class="gm-card-title">
+            <span style="color:#115e59;">📄 Estrazione Automatica Visura (Sul Dispositivo)</span>
+            <span class="gm-badge gm-badge-green">100% LOCALE</span>
+          </div>
+          <div style="font-size:11.5px;line-height:1.45;color:#134e4a;margin-bottom:8px;">
+            Scegli il PDF della visura scaricato dall'Agenzia delle Entrate (o incolla il testo qui sotto). L'app estrarrà automaticamente:
+            <strong>Cognome, Nome, Codice Fiscale, Data di nascita, Età presunta e Luogo di nascita</strong> (evidenziando se nato all'estero, es. <strong>🇧🇪 Belgio</strong>!) e cercherà subito nella tua <strong>Rubrica</strong> → <strong>Facebook / Google</strong>.
+          </div>
+          <button type="button" id="gmPickVisuraPdfBtn" class="gm-act-btn" style="width:100%;justify-content:center;padding:10px;background:#0f766e;color:#fff;border-color:#115e59;font-weight:900;font-size:12.5px;">📂 Scegli file Visura PDF / TXT dal Telefono</button>
+        </div>
+        <div class="gm-card">
+          <div class="gm-card-title"><span>✏️ Oppure incolla il testo della Visura / Codice Fiscale</span></div>
+          <textarea id="gmPasteVisuraTxt" rows="4" placeholder="Es. ROSSI MARIO (CF: RSSMRA66S05Z103X) nato in Belgio — Foglio 43 Particella 102..." style="width:100%;padding:7px;border:1px solid #cbd5e1;border-radius:8px;font-size:11.5px;box-sizing:border-box;"></textarea>
+          <button type="button" id="gmParsePastedVisuraBtn" class="gm-act-btn" style="width:100%;justify-content:center;margin-top:6px;background:#1b365d;color:#fff;font-weight:800;">⚡ Estrai Dati &amp; Avvia Ricerca Automatica</button>
+        </div>
+        <div class="gm-brand-footer">— Immobiliare Giancani</div>
+      `);
+      const pickBtn = $('#gmPanelBody').querySelector('#gmPickVisuraPdfBtn');
+      if (pickBtn) pickBtn.onclick = () => $('#gmInpVisuraPdf')?.click();
+      const pasteBtn = $('#gmPanelBody').querySelector('#gmParsePastedVisuraBtn');
+      if (pasteBtn) {
+        pasteBtn.onclick = () => {
+          const txt = $('#gmPanelBody').querySelector('#gmPasteVisuraTxt')?.value || '';
+          handleExtractedVisuraText(txt, fallbackFg, fallbackPt);
+        };
+      }
+    }
+
+    async function handleExtractedVisuraText(rawText, fallbackFg = '', fallbackPt = '') {
+      const VP = window.FavaraVisuraParser;
+      if (!VP) return;
+      const parsed = VP.parseVisuraText(rawText, fallbackFg, fallbackPt);
+      if (!parsed.owners.length) {
+        openPanel('⚠️ Nessun Codice Fiscale trovato', `
+          <div class="gm-card">Non sono riuscito a leggere un intestatario con Codice Fiscale dal testo del PDF (potrebbe essere un PDF scansionato come immagine). Prova a copiare e incollare il testo o solo il <strong>Cognome Nome e Codice Fiscale</strong> dalla visura.</div>
+          <div class="gm-actions"><button type="button" class="gm-act-btn" id="gmRetryVisuraBtn">🔄 Riprova</button></div>
+          <div class="gm-brand-footer">— Immobiliare Giancani</div>
+        `);
+        const rb = $('#gmPanelBody').querySelector('#gmRetryVisuraBtn');
+        if (rb) rb.onclick = () => openVisuraImportPanel(fallbackFg, fallbackPt);
+        return;
+      }
+      const targetFg = parsed.foglio || fallbackFg || '';
+      const targetPt = parsed.particella || fallbackPt || '';
+      if (targetFg && targetPt) {
+        VP.saveImportedVisura(targetFg, targetPt, parsed.owners);
+      }
+      let cardsHtml = '';
+      for (const ow of parsed.owners) {
+        const matches = VP.searchPhonebookCascade(ow.cognome, ow.nome, getAllRubrica(), searchIdx.particelle);
+        cardsHtml += `
+          <div class="gm-card" style="border-left:4px solid #0d9488;">
+            <div class="gm-card-title">
+              <span style="font-size:13px;">${esc(`${ow.cognome} ${ow.nome}`.trim())}</span>
+              ${ow.quota ? `<span class="gm-badge gm-badge-blue">${esc(ow.quota)}</span>` : ''}
+            </div>
+            ${VP.buildIdentityHighlightHtml(ow)}
+            <div style="font-size:11px;color:#334155;"><strong>CF:</strong> <code>${esc(ow.cf)}</code></div>
+            ${VP.buildOwnerSearchCascadeHtml(ow, targetFg || '0', targetPt || '0', parsed.mq ? normMq(parsed.mq) : 'n/d', matches)}
+          </div>
+        `;
+      }
+      openPanel(
+        `✅ Visura Estratta (${parsed.owners.length} proprietari)`,
+        `
+          <div class="gm-card" style="background:#dcfce7;border-color:#059669;">
+            <strong>🏛️ Collegamento completato!</strong> ${targetFg && targetPt ? `Salvato su <strong>Favara Foglio ${Number(targetFg)} · Particella ${esc(targetPt)}</strong>.` : ''} Controlla qui sotto la ricerca automatica in Rubrica → Facebook/Google:
+          </div>
+          ${cardsHtml}
+          ${targetFg && targetPt ? `<div class="gm-actions"><button type="button" class="gm-act-btn" data-goto-fp="${esc(targetFg)}_${esc(targetPt)}">🗺️ Vai alla Particella Fg.${Number(targetFg)} P.${esc(targetPt)}</button></div>` : ''}
+          <div class="gm-brand-footer">— Immobiliare Giancani</div>
         `
       );
       bindDynamicPanelEvents();
@@ -705,22 +810,32 @@
       const p = props.p;
       const lat = props.lat ?? FAVARA_CENTER[0];
       const lon = props.lon ?? FAVARA_CENTER[1];
-      const owners = props.ow || [];
+      const VP = window.FavaraVisuraParser;
+      const importedOwners = VP ? VP.getImportedOwnersForParcel(f, p) : [];
+      const baseOwners = props.ow || [];
+      const seenOwnKey = new Set(baseOwners.map((o) => `${o.cf}_${o.cognome}_${o.nome}`));
+      const owners = [...baseOwners, ...importedOwners.filter((o) => !seenOwnKey.has(`${o.cf}_${o.cognome}_${o.nome}`))];
       const atti = props.at || [];
+      const pType = VP ? VP.classifyParcelType({ ...props, ow: owners }) : 'terreno';
+      const pTypeBadge = pType === 'pubblico'
+        ? '<span class="gm-badge gm-badge-red">🏛️ Atto Pubblico</span>'
+        : (pType === 'fabbricato' ? '<span class="gm-badge gm-badge-blue">🏢 Fabbricato</span>' : '<span class="gm-badge gm-badge-green">🌿 Terreno</span>');
       const nearby = findNearbyListings(lat, lon, f);
 
       let html = extraBannerHtml + `
         <div class="gm-card">
           <div class="gm-card-title">
-            <span>🏛️ Favara (D514) — Foglio ${esc(f)} · Part. ${esc(p)}</span>
-            <span class="gm-badge ${atti.length ? 'gm-badge-red' : 'gm-badge-green'}">${normMq(props.mq)} metri quadri</span>
+            <span>🏛️ Favara (D514) — Fg. ${Number(f)} · Part. ${esc(p)}</span>
+            ${pTypeBadge}
           </div>
+          <div style="font-size:12px;font-weight:800;color:#0f172a;margin-bottom:3px;">📐 Superficie: ${normMq(props.mq)} metri quadri</div>
           ${props.s && props.s.length ? `<div><strong>Subalterni:</strong> ${esc(props.s.join(', '))}</div>` : '<div style="color:#64748b;font-size:11px;">Subalterno non presente nella cartografia base</div>'}
           ${atti.map((a) => `<div style="margin-top:5px;padding:5px 7px;background:#fef2f2;border-radius:7px;color:#991b1b;font-size:11px;">⚠️ ${esc(normMq(a))}</div>`).join('')}
           ${buildPinActionsHtml(lat, lon, `Immobile Favara Fg.${f} Part.${p}`)}
           <div style="margin-top:6px;display:flex;gap:6px;flex-wrap:wrap;">
-            <button type="button" class="gm-act-btn" style="background:linear-gradient(135deg,#1d4ed8,#1e40af);color:#fff;border-color:#1e3a8a;font-weight:900;width:100%;justify-content:center;padding:8px 10px;" data-open-ade="1" data-f="${esc(f)}" data-p="${esc(p)}" data-sub="${esc(props.s && props.s.length ? props.s[0] : '')}" data-mq="${esc(props.mq || '')}">🏛️ Scarica Visura su Agenzia delle Entrate (Fg.${Number(f)} P.${esc(p)})</button>
-            <button type="button" class="gm-act-btn" data-load-foglio="${esc(f)}">🗺️ Tutte le particelle Foglio ${esc(f)}</button>
+            <button type="button" class="gm-act-btn" style="background:linear-gradient(135deg,#1d4ed8,#1e40af);color:#fff;border-color:#1e3a8a;font-weight:900;flex:1;justify-content:center;padding:8px 10px;" data-open-ade="1" data-f="${esc(f)}" data-p="${esc(p)}" data-sub="${esc(props.s && props.s.length ? props.s[0] : '')}" data-mq="${esc(props.mq || '')}">🏛️ Visura AdE (Fg.${Number(f)} P.${esc(p)})</button>
+            <button type="button" class="gm-act-btn" style="background:linear-gradient(135deg,#0f766e,#0d9488);color:#fff;border-color:#115e59;font-weight:900;flex:1;justify-content:center;padding:8px 10px;" data-trigger-visura-pdf="${esc(f)}_${esc(p)}">📄 Estrai Visura PDF</button>
+            <button type="button" class="gm-act-btn" data-load-foglio="${esc(f)}">🗺️ Tutte le particelle Foglio ${Number(f)}</button>
             <button type="button" class="gm-act-btn" style="background:#f5f3ff;border-color:#7c3aed;color:#5b21b6;" data-add-multi="${esc(f)}_${esc(p)}">${extTools?.multi?.isSelected(f, p) ? '✅ Già in Più Particelle (Rimuovi)' : '✅ Seleziona insieme ad altre'}</button>
             <button type="button" class="gm-act-btn gm-btn-muse" data-toggle-sum="${esc(f)}_${esc(p)}" data-mq="${esc(props.mq || 0)}">${isInSum ? '✅ Rimuovi dalla Somma metri quadri' : '➕ Aggiungi a Somma metri quadri'}</button>
           </div>
@@ -736,20 +851,22 @@
           const tel2 = ed.tel2 ?? ow.tel2 ?? '';
           const note = ed.note ?? '';
           const fullName = `${ow.cognome || ''} ${ow.nome || ''}`.trim();
-          const year = (ow.dob || '').slice(-4);
-          const fbFav = `https://www.facebook.com/search/people/?q=${encodeURIComponent(fullName + ' Favara')}`;
-          const fbDob = `https://www.facebook.com/search/people/?q=${encodeURIComponent(fullName + (year ? ' ' + year : ''))}`;
-          const pbUrl = `https://www.paginebianche.it/ricerca?qs=${encodeURIComponent(fullName)}&dv=Favara`;
-          const homonyms = findHomonyms(ow.cognome, ow.nome);
+          const rubMatches = VP
+            ? VP.searchPhonebookCascade(ow.cognome, ow.nome, getAllRubrica(), searchIdx.particelle)
+            : findHomonyms(ow.cognome, ow.nome);
+          const idHtml = VP ? VP.buildIdentityHighlightHtml(ow) : (ow.dob ? `<div><strong>Nato/a:</strong> ${esc(ow.dob)}</div>` : '');
+          const searchCascadeHtml = VP
+            ? VP.buildOwnerSearchCascadeHtml(ow, f, p, normMq(props.mq), rubMatches)
+            : '';
 
           html += `
             <div class="gm-card">
               <div class="gm-card-title">
-                <span>${esc(fullName || 'Intestatario')}</span>
+                <span style="font-size:13px;">${esc(fullName || 'Intestatario')}</span>
                 ${ow.quota ? `<span class="gm-badge gm-badge-blue">${esc(ow.quota)}</span>` : ''}
               </div>
+              ${idHtml}
               <div style="font-size:11px;color:#334155;line-height:1.45;">
-                ${ow.dob ? `<div><strong>Nato/a:</strong> ${esc(ow.dob)}</div>` : ''}
                 ${ow.cf ? `<div><strong>CF / P.IVA:</strong> <code>${esc(ow.cf)}</code></div>` : ''}
                 ${ow.sub ? `<div><strong>Subalterno:</strong> ${esc(ow.sub)}</div>` : ''}
                 ${ow.cat ? `<div><strong>Qualità/Cat.:</strong> ${esc(normMq(ow.cat))}</div>` : ''}
@@ -765,32 +882,13 @@
                 <button type="button" class="gm-act-btn" style="background:#1b365d;color:#fff;" data-save-edit="${esc(ek)}" data-f="${esc(f)}" data-p="${esc(p)}" data-sub="${esc(ow.sub)}" data-cognome="${esc(ow.cognome)}" data-nome="${esc(ow.nome)}" data-cf="${esc(ow.cf)}">💾 Salva Numero</button>
                 ${tel1 ? `<a class="gm-act-btn gm-act-wa" href="tel:${esc(tel1)}">📞 Chiama</a><a class="gm-act-btn gm-act-wa" href="https://wa.me/39${esc(tel1.replace(/\D/g, '').replace(/^39/, ''))}" target="_blank" rel="noopener">💬 WA</a>` : ''}
               </div>
-
-              ${homonyms.length ? `
-                <div style="margin-top:7px;font-size:10.5px;font-weight:800;color:#92400e;">🔎 Suggerimenti Omonimi in Rubrica / Archivio ("Forse è questo"):</div>
-                ${homonyms.map((h) => `
-                  <div class="gm-homonym">
-                    <div>
-                      <strong>${esc(h.nome)}</strong><br>
-                      <span style="color:#64748b;">${esc(h.tel)} · ${esc(h.fonte)}</span>
-                    </div>
-                    <button type="button" class="gm-act-btn" data-use-tel="${esc(h.tel)}">Usa</button>
-                  </div>
-                `).join('')}
-              ` : ''}
-
-              <div class="gm-actions" style="margin-top:7px;border-top:1px dashed #cbd5e1;padding-top:6px;">
-                <a class="gm-act-btn gm-act-fb" href="${fbFav}" target="_blank" rel="noopener">f Facebook Favara</a>
-                <a class="gm-act-btn gm-act-fb" href="${fbDob}" target="_blank" rel="noopener">f Facebook ${year ? esc(year) : 'Nome'}</a>
-                <a class="gm-act-btn" href="${pbUrl}" target="_blank" rel="noopener">☎️ PagineBianche</a>
-                <button type="button" class="gm-act-btn gm-btn-muse" data-ask-muse="${esc(`Ciao Muse, controlla fonti pubbliche e possibili omonimi per questo proprietario a Favara (AG):\n- Nome e Cognome: ${fullName}\n- Data di nascita: ${ow.dob || 'n/d'}\n- Codice Fiscale: ${ow.cf || 'n/d'}\n- Immobile: Favara Foglio ${f}, Particella ${p}${ow.sub ? ', Sub ' + ow.sub : ''} (${normMq(props.mq)} metri quadri)\nObiettivo: suggerirmi eventuali numeri di telefono pubblici, zona di residenza o contatti ufficiali.\n— Immobiliare Giancani`)}" data-muse-title="${esc(fullName)}">✨ Chiedi a Muse</button>
-              </div>
-              <div style="font-size:9.5px;color:#64748b;margin-top:3px;">Nota privacy: la ricerca Facebook si apre nel tuo profilo personale senza estrazione automatica.</div>
+              ${searchCascadeHtml}
+              <div style="font-size:9.5px;color:#64748b;margin-top:3px;">Ricerca automatica in Rubrica locale/Android; se assente, pulsanti diretti Facebook/Google con data, età e luogo di nascita.</div>
             </div>
           `;
         }
       } else {
-        html += `<div class="gm-card" style="color:#475569;">Nessun proprietario pubblico ancora collegato a questa particella. Puoi scaricare gratis la visura PDF con SPID sull'Agenzia delle Entrate e metterla in <code>catasto_favara_d514/visure_pdf/</code>.</div>`;
+        html += `<div class="gm-card" style="background:#f0fdfa;border-color:#5eead4;color:#115e59;">Nessun proprietario ancora collegato. Tocca <strong>🏛️ Visura AdE</strong> per scaricare la visura PDF, poi <strong>📄 Estrai Visura PDF</strong>: estrarremo automaticamente nome, data/età/luogo di nascita e avvieremo la ricerca in Rubrica → Facebook/Google!</div>`;
       }
 
       html += `<div style="font-weight:900;color:#92400e;font-size:12px;">📢 Immobili in Vendita / Cacciatori in zona (${nearby.length})</div>`;
@@ -1056,7 +1154,8 @@
       const maxLabels = z >= 18 ? 360 : (z === 17 ? 220 : 120);
       for (const { feat, pr } of candidates.slice(0, maxLabels)) {
         const isSel = selectedParcelKey === `${pr.f}_${pr.p}`;
-        const cls = `gm-parcel-num ${pr.o > 0 ? 'has-owner' : ''} ${isSel ? 'is-selected' : ''}`;
+        const pType = window.FavaraVisuraParser ? window.FavaraVisuraParser.classifyParcelType(pr) : 'terreno';
+        const cls = `gm-parcel-num ${pr.o > 0 ? 'has-owner' : (pType === 'fabbricato' ? 'is-fabbricato' : '')} ${isSel ? 'is-selected' : ''}`;
         const mk = L.marker([pr.lat, pr.lon], {
           icon: L.divIcon({
             className: '',
@@ -1093,13 +1192,19 @@
         const lyrFoglio = L.geoJSON(geo, {
           style: (feat) => {
             const pr = feat.properties;
-            if (pr.a) return { color: '#991b1b', weight: 2.0, fillColor: '#dc2626', fillOpacity: 0.42 };
+            const pType = window.FavaraVisuraParser ? window.FavaraVisuraParser.classifyParcelType(pr) : (pr.a ? 'pubblico' : 'terreno');
+            if (pType === 'pubblico') return { color: '#991b1b', weight: 2.0, fillColor: '#dc2626', fillOpacity: 0.42 };
+            if (pType === 'fabbricato') return pr.o > 0
+              ? { color: '#1e3a8a', weight: 1.9, fillColor: '#2563eb', fillOpacity: 0.36 }
+              : { color: '#1d4ed8', weight: 1.3, fillColor: '#93c5fd', fillOpacity: 0.24 };
             if (pr.o > 0) return { color: '#065f46', weight: 1.8, fillColor: '#10b981', fillOpacity: 0.34 };
             return { color: '#b45309', weight: 1.25, fillColor: '#fef3c7', fillOpacity: 0.22 };
           },
           onEachFeature: (feat, lyr) => {
             const pr = feat.properties;
-            lyr.bindTooltip(`Fg.${pr.f} · Part. ${pr.p} (${pr.mq} metri quadri)`, { sticky: true });
+            const pType = window.FavaraVisuraParser ? window.FavaraVisuraParser.classifyParcelType(pr) : 'terreno';
+            const lblTipo = pType === 'pubblico' ? '🏛️' : (pType === 'fabbricato' ? '🏢' : '🌿');
+            lyr.bindTooltip(`${lblTipo} Fg.${Number(pr.f)} · Part. ${pr.p} (${pr.mq} metri quadri)`, { sticky: true });
             lyr.on('click', (ev) => {
               if (mode === 'pin') { L.DomEvent.stopPropagation(ev); showPinPanel(ev.latlng.lat, ev.latlng.lng); return; }
               if (mode === 'multi' && extTools?.multi) { L.DomEvent.stopPropagation(ev); extTools.multi.toggleParcel(pr, feat.geometry); return; }
@@ -1332,13 +1437,19 @@
           if (activeFilters.sub && !(pr.s && pr.s.length)) return false;
           return true;
         },
-        style: (feat) => feat.properties.a
-          ? { color: '#991b1b', weight: 2, fillColor: '#dc2626', fillOpacity: 0.48 }
-          : { color: '#065f46', weight: 1.6, fillColor: '#10b981', fillOpacity: 0.38 },
+        style: (feat) => {
+          const pr = feat.properties;
+          const pType = window.FavaraVisuraParser ? window.FavaraVisuraParser.classifyParcelType(pr) : (pr.a ? 'pubblico' : 'terreno');
+          if (pType === 'pubblico') return { color: '#991b1b', weight: 2, fillColor: '#dc2626', fillOpacity: 0.48 };
+          if (pType === 'fabbricato') return { color: '#1e3a8a', weight: 1.9, fillColor: '#2563eb', fillOpacity: 0.38 };
+          return { color: '#065f46', weight: 1.6, fillColor: '#10b981', fillOpacity: 0.38 };
+        },
         onEachFeature: (feat, lyr) => {
           const pr = feat.properties;
+          const pType = window.FavaraVisuraParser ? window.FavaraVisuraParser.classifyParcelType(pr) : 'terreno';
+          const lblTipo = pType === 'pubblico' ? '🏛️' : (pType === 'fabbricato' ? '🏢' : '🌿');
           const first = (pr.ow && pr.ow[0]) ? `${pr.ow[0].cognome} ${pr.ow[0].nome}`.trim() : 'Atto pubblico';
-          lyr.bindTooltip(`Fg.${pr.f} P.${pr.p} — ${first}`, { sticky: true });
+          lyr.bindTooltip(`${lblTipo} Fg.${Number(pr.f)} P.${pr.p} — ${first}`, { sticky: true });
           lyr.on('click', (ev) => {
             if (mode === 'pin') { L.DomEvent.stopPropagation(ev); showPinPanel(ev.latlng.lat, ev.latlng.lng); return; }
             if (mode === 'multi' && extTools?.multi) { L.DomEvent.stopPropagation(ev); extTools.multi.toggleParcel(pr, feat.geometry); return; }
@@ -1545,6 +1656,25 @@
         updateMeasureHud();
       }
     }
+    $('#gmBtnToggleDrawer').onclick = () => {
+      const dr = $('#gmToolsDrawer');
+      const bt = $('#gmBtnToggleDrawer');
+      const open = dr.classList.toggle('open');
+      bt.classList.toggle('is-open', open);
+      bt.textContent = open ? '✕ Chiudi Menu' : '☰ Strumenti';
+    };
+    $('#gmBtnLegendToggle').onclick = () => {
+      $('#gmLegendBox').classList.toggle('is-collapsed');
+    };
+    $('#gmBtnUploadVisuraTop').onclick = () => openVisuraImportPanel(currentActiveParcelProp?.f || '', currentActiveParcelProp?.p || '');
+    $('#gmInpVisuraPdf').onchange = async (ev) => {
+      const file = ev.target.files?.[0];
+      ev.target.value = '';
+      if (!file || !window.FavaraVisuraParser) return;
+      openPanel('⏳ Estrazione Visura PDF...', `<div class="gm-card">Lettura di <code>${esc(file.name)}</code> sul dispositivo in corso...</div>`);
+      const txt = await window.FavaraVisuraParser.extractTextFromPdfFile(file);
+      await handleExtractedVisuraText(txt, pendingVisuraTarget.f, pendingVisuraTarget.p);
+    };
     $('#gmBtnPinMode').onclick = () => setMode('pin');
     if ($('#gmBtnMultiMode')) $('#gmBtnMultiMode').onclick = () => setMode('multi');
     $('#gmBtnMeasureMode').onclick = () => setMode('measure');
@@ -1777,10 +1907,16 @@
       if (window.attachFavaraOnSiteAndMulti) {
         extTools = window.attachFavaraOnSiteAndMulti({
           map, $, openPanel, showPinPanel, bindDynamicPanelEvents,
-          locateAndOpenParcel, esc, normMq, formatAreaMq,
+          locateAndOpenParcel, esc, normMq, formatAreaMq, showToast,
         });
       }
-      setTimeout(() => map.invalidateSize(), 250);
+      setTimeout(() => {
+        map.invalidateSize();
+        // Di base parte subito dove ti trovi col GPS (senza popup bloccanti se negato)
+        if (extTools?.gps?.silentAutoLocateOnStart) {
+          extTools.gps.silentAutoLocateOnStart();
+        }
+      }, 450);
     } catch (err) {
       openPanel('Errore Caricamento Mappa', `<div class="gm-card">Impossibile caricare i dati catastali: ${esc(err.message)}</div>`);
     }

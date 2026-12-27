@@ -724,6 +724,56 @@ public class MainActivity extends BridgeActivity {
         }
 
         @JavascriptInterface
+        public String searchContactsByName(String cognome, String nome) {
+            if (ContextCompat.checkSelfPermission(MainActivity.this, Manifest.permission.READ_CONTACTS)
+                    != PackageManager.PERMISSION_GRANTED) {
+                return "[]";
+            }
+            String cog = cognome != null ? cognome.trim() : "";
+            String nom = nome != null ? nome.trim() : "";
+            if (cog.length() < 2 && nom.length() < 2) return "[]";
+            JSONArray out = new JSONArray();
+            try {
+                String qMain = cog.length() >= 2 ? cog : nom;
+                String selection = ContactsContract.CommonDataKinds.Phone.DISPLAY_NAME + " LIKE ?";
+                String[] args = new String[]{"%" + qMain + "%"};
+                try (Cursor cur = getContentResolver().query(
+                        ContactsContract.CommonDataKinds.Phone.CONTENT_URI,
+                        new String[]{
+                            ContactsContract.CommonDataKinds.Phone.DISPLAY_NAME,
+                            ContactsContract.CommonDataKinds.Phone.NUMBER
+                        },
+                        selection,
+                        args,
+                        ContactsContract.CommonDataKinds.Phone.DISPLAY_NAME + " ASC")) {
+                    if (cur != null) {
+                        Set<String> seen = new HashSet<>();
+                        String cogLow = cog.toLowerCase(Locale.ROOT);
+                        String nomLow = nom.toLowerCase(Locale.ROOT);
+                        while (cur.moveToNext() && out.length() < 12) {
+                            String dName = cur.getString(0);
+                            String num = cur.getString(1);
+                            if (dName == null || num == null) continue;
+                            String cleanNum = num.replaceAll("[^0-9+]", "");
+                            if (cleanNum.length() < 6) continue;
+                            String key = cleanNum + "_" + dName.toLowerCase(Locale.ROOT);
+                            if (seen.contains(key)) continue;
+                            seen.add(key);
+                            JSONObject obj = new JSONObject();
+                            obj.put("nome", dName);
+                            obj.put("tel", cleanNum);
+                            obj.put("exact", !cogLow.isEmpty() && !nomLow.isEmpty()
+                                && dName.toLowerCase(Locale.ROOT).contains(cogLow)
+                                && dName.toLowerCase(Locale.ROOT).contains(nomLow));
+                            out.put(obj);
+                        }
+                    }
+                }
+            } catch (Exception ignored) {}
+            return out.toString();
+        }
+
+        @JavascriptInterface
         public void scheduleDailyNovita(int hour, int minute) {
             scheduleDailyNovitaAlarm(hour, minute);
         }

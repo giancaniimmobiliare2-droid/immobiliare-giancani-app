@@ -718,3 +718,129 @@
   color: #fff;
   border-color: #c4b5fd;
 }
+
+/* === UI Compatta a Scomparsa & Identità Anti-Omonimia (v69) === */
+.gm-btn-menu-toggle {
+  background: rgba(255, 255, 255, 0.18);
+  border-color: rgba(251, 191, 36, 0.65);
+  color: #fef08a;
+  font-weight: 900;
+}
+.gm-btn-menu-toggle.is-open {
+  background: #f59e0b;
+  color: #0f172a;
+  border-color: #fde047;
+}
+.gm-btn-visura-top {
+  background: linear-gradient(135deg, #0f766e, #0d9488);
+  color: #fff;
+  border-color: #5eead4;
+  font-weight: 900;
+}
+.gm-tools-drawer {
+  display: none;
+  flex-direction: column;
+  gap: 7px;
+  padding-top: 7px;
+  border-top: 1px solid rgba(255, 255, 255, 0.16);
+}
+.gm-tools-drawer.open { display: flex; }
+.gm-drawer-btns {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.gm-legend-toggle {
+  position: absolute;
+  bottom: 14px;
+  left: 10px;
+  z-index: 505;
+  background: rgba(15, 23, 42, 0.88);
+  color: #fff;
+  border: 1px solid rgba(251, 191, 36, 0.6);
+  border-radius: 999px;
+  padding: 5px 10px;
+  font-size: 11px;
+  font-weight: 800;
+  cursor: pointer;
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.25);
+}
+.gm-legend.is-collapsed { display: none; }
+.gm-legend { bottom: 44px; }
+.gm-gps-toast {
+  position: absolute;
+  top: 10px;
+  left: 50%;
+  transform: translateX(-50%);
+  background: rgba(15, 23, 42, 0.94);
+  color: #fef08a;
+  border: 1px solid #f59e0b;
+  border-radius: 999px;
+  padding: 6px 14px;
+  font-size: 11.5px;
+  font-weight: 800;
+  z-index: 620;
+  box-shadow: 0 8px 20px rgba(0, 0, 0, 0.28);
+  display: none;
+  white-space: nowrap;
+  max-width: calc(100% - 24px);
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.gm-gps-toast.show { display: block; }
+.gm-id-box {
+  border-radius: 10px;
+  padding: 7px 9px;
+  margin: 6px 0;
+}
+.gm-id-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 5px 8px;
+}
+.gm-id-grid small {
+  display: block;
+  font-size: 9.5px;
+  color: #475569;
+  font-weight: 700;
+}
+.gm-id-grid strong {
+  font-size: 12.5px;
+  color: #0f172a;
+}
+.gm-estero-tip {
+  margin-top: 5px;
+  background: #fde68a;
+  color: #78350f;
+  border-radius: 7px;
+  padding: 4px 7px;
+  font-size: 10.5px;
+  line-height: 1.35;
+}
+.gm-rubrica-head {
+  margin-top: 7px;
+  font-size: 10.5px;
+  font-weight: 900;
+  color: #92400e;
+}
+.gm-rubrica-head.is-exact { color: #065f46; }
+.gm-rubrica-empty {
+  margin-top: 7px;
+  padding: 6px 8px;
+  background: #fef2f2;
+  border: 1px dashed #f87171;
+  border-radius: 8px;
+  font-size: 10.5px;
+  color: #7f1d1d;
+}
+.gm-parcel-num.is-fabbricato {
+  background: rgba(219, 234, 254, 0.94);
+  color: #1e3a8a;
+  border-color: #2563eb;
+}
+@media (max-width: 680px) {
+  .gm-top-row { gap: 5px; }
+  .gm-brand-sub { display: none; }
+  .gm-btn-lbl-hide-mob { display: none; }
+  .gm-search-box { min-width: 130px; }
+}

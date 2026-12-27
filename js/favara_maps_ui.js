@@ -176,7 +176,7 @@
       <div class="gm-wrap ${standalone ? 'gm-standalone' : ''}">
         <div class="gm-topbar">
           <div class="gm-top-row">
-            <div class="gm-brand">🗺️ Giancani Maps <span class="gm-brand-sub" style="font-weight:600;color:#cbd5e1;font-size:11px;">Favara (D514)</span></div>
+            <div class="gm-brand">🗺️ Giancani Maps <span class="gm-brand-sub" style="font-weight:600;color:#cbd5e1;font-size:11px;">AG · 11 Comuni</span></div>
             <div class="gm-search-box">
               <input id="gmSearchInp" type="search" placeholder="Via, Foglio/Particella/Sub o Cognome →">
               <button type="button" id="gmBtnSearchPupino" class="gm-search-pupino-btn" title="Trova immobile col Pupino per Via, Foglio, Particella e Sub">
@@ -189,14 +189,30 @@
                   <button type="button" id="gmClosePupinoPop" style="border:none;background:#f1f5f9;border-radius:6px;padding:2px 7px;cursor:pointer;font-weight:800;">✕</button>
                 </div>
                 <div>
-                  <label>🛣️ Cerca per Via / Piazza / Contrada a Favara</label>
-                  <input id="gmPopVia" type="text" placeholder="Es. Viale Aldo Moro 15, Via Empedocle 38...">
+                  <label>📍 Comune (11 Comuni — incl. San Leone, Vill. Mosè, Giardina Gallotti, Lampedusa)</label>
+                  <select id="gmPopComune">
+                    <option value="D514">Favara (D514)</option>
+                    <option value="A089">Agrigento — San Leone / Vill. Mosè / Giardina G. (A089)</option>
+                    <option value="A351">Aragona (A351)</option>
+                    <option value="C928">Comitini (C928)</option>
+                    <option value="E209">Grotte (E209)</option>
+                    <option value="F299">Porto Empedocle (F299)</option>
+                    <option value="H205">Realmonte (H205)</option>
+                    <option value="I723">Siculiana (I723)</option>
+                    <option value="G282">Palma di Montechiaro (G282)</option>
+                    <option value="E573">Licata (E573)</option>
+                    <option value="E431">Lampedusa e Linosa (E431)</option>
+                  </select>
                 </div>
-                <div style="text-align:center;font-size:10px;color:#64748b;font-weight:800;">— OPPURE DATI CATASTALI ESATTI —</div>
+                <div>
+                  <label>🛣️ Oppure cerca per Via / Piazza / Frazione</label>
+                  <input id="gmPopVia" type="text" placeholder="Es. San Leone, Villaggio Mosè, Viale Aldo Moro...">
+                </div>
+                <div style="text-align:center;font-size:10px;color:#64748b;font-weight:800;">— DATI CATASTALI ESATTI —</div>
                 <div class="gm-pupino-row3">
                   <div>
-                    <label>📜 Foglio (1-80)</label>
-                    <input id="gmPopFoglio" type="number" min="1" max="80" placeholder="Es. 11">
+                    <label>📜 Foglio</label>
+                    <input id="gmPopFoglio" type="number" min="1" max="400" placeholder="Es. 162">
                   </div>
                   <div>
                     <label>🔢 Particella</label>
@@ -219,6 +235,7 @@
           </div>
           <div id="gmToolsDrawer" class="gm-tools-drawer">
             <div class="gm-drawer-btns">
+              <button type="button" id="gmBtnComuniJump" class="gm-btn" style="background:linear-gradient(135deg,#1d4ed8,#2563eb);color:#fff;border-color:#93c5fd;font-weight:900;" title="Salta a Agrigento, San Leone, Villaggio Mosè, Aragona, Comitini, Grotte, Porto Empedocle, Lampedusa, Siculiana, Realmonte, Licata, Palma">📍 11 Comuni &amp; Zone</button>
               <button type="button" id="gmBtnMultiMode" class="gm-btn" title="Seleziona più particelle insieme toccandole sulla mappa">✅ Più Particelle (<span id="gmCntMulti">0</span>)</button>
               <button type="button" id="gmBtnSavedPins" class="gm-btn" title="Apri l'elenco di tutti i pallini salvati con foto e note">📌 Pallini (<span id="gmCntSavedPins">0</span>)</button>
               <button type="button" id="gmBtnCatastoStyle" class="gm-btn gm-btn-catasto active-catasto" title="Vedi Fogli, tutte le Particelle e i Numeri Particella stile mappa catastale">📜 Fogli &amp; Particelle</button>
@@ -324,6 +341,7 @@
     let activeFilters = { tel: false, pub: false, sub: false, gt3: false, estero: false, over75: false };
     let parcelTypeFilter = 'ALL'; // 'ALL' | 'fabbricato' | 'terreno'
     let proSuite = null;
+    let liveCatasto = null;
     let visibleLayers = { owners: true, cacciatori: false, fogli: false };
     let toastTimer = null;
     function showToast(msg) {
@@ -592,7 +610,7 @@
         };
       });
       $('#gmPanelBody').querySelectorAll('[data-open-ade]').forEach((btn) => {
-        btn.onclick = () => openAdeVisuraPanel(btn.dataset.f, btn.dataset.p, btn.dataset.sub || '', btn.dataset.mq || '');
+        btn.onclick = () => openAdeVisuraPanel(btn.dataset.f, btn.dataset.p, btn.dataset.sub || '', btn.dataset.mq || '', btn.dataset.comune || 'FAVARA', btn.dataset.cod || 'D514');
       });
       $('#gmPanelBody').querySelectorAll('[data-trigger-visura-pdf]').forEach((btn) => {
         btn.onclick = () => {
@@ -643,21 +661,23 @@
       }
     }
 
-    function openAdeVisuraPanel(fgRaw, ptRaw, subRaw = '', mqRaw = '') {
+    function openAdeVisuraPanel(fgRaw, ptRaw, subRaw = '', mqRaw = '', comName = 'FAVARA', codCat = 'D514') {
       const fgNum = String(Number(fgRaw || 0));
       const ptTxt = String(ptRaw || '').trim();
       const subTxt = String(subRaw || '').trim();
-      const summary = `Comune: FAVARA (Cod. D514) | Provincia: AG | Foglio: ${fgNum} | Particella: ${ptTxt}${subTxt ? ' | Sub: ' + subTxt : ''}${mqRaw ? ' | Superficie: ' + normMq(mqRaw) + ' metri quadri' : ''}`;
+      const comUp = String(comName || 'FAVARA').toUpperCase();
+      const codUp = String(codCat || 'D514').toUpperCase();
+      const summary = `Comune: ${comUp} (Cod. ${codUp}) | Provincia: AG | Foglio: ${fgNum} | Particella: ${ptTxt}${subTxt ? ' | Sub: ' + subTxt : ''}${mqRaw ? ' | Superficie: ' + normMq(mqRaw) + ' metri quadri' : ''}`;
       navigator.clipboard?.writeText(summary).catch(() => {});
       const adeAreaRiservata = 'https://www.agenziaentrate.gov.it/portale/area-riservata';
       const adeInfoUrl = 'https://www.agenziaentrate.gov.it/portale/web/guest/schede/fabbricatiterreni/visura-catastale/visura-catastale-online';
       openPanel(
-        `🏛️ Visura AdE — Fg. ${fgNum} · Part. ${ptTxt}`,
+        `🏛️ Visura AdE — ${comUp} Fg. ${fgNum} · Part. ${ptTxt}`,
         `
         <div class="gm-card" style="background:linear-gradient(135deg,#eff6ff,#dbeafe);border:1.5px solid #1d4ed8;">
           <div class="gm-card-title">
             <span style="color:#1e3a8a;">🏛️ Agenzia delle Entrate — Visura Diretta</span>
-            <span class="gm-badge gm-badge-blue">D514</span>
+            <span class="gm-badge gm-badge-blue">${esc(codUp)}</span>
           </div>
           <div style="font-size:11.5px;color:#1e293b;margin-bottom:7px;">
             Dati catastali <strong>già copiati negli appunti</strong>! Tocca il pulsante blu qui sotto per aprire il sito ufficiale dell'Agenzia delle Entrate (accedi con <strong>SPID, CIE o CNS</strong>):
@@ -670,8 +690,8 @@
         <div class="gm-card">
           <div class="gm-card-title"><span>📋 Copia rapida dei singoli campi</span></div>
           <div style="display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-top:4px;">
-            <button type="button" class="gm-act-btn" style="justify-content:space-between;" data-copy-val="FAVARA"><span>Comune:</span><strong>FAVARA</strong></button>
-            <button type="button" class="gm-act-btn" style="justify-content:space-between;" data-copy-val="D514"><span>Cod. Cat.:</span><strong>D514</strong></button>
+            <button type="button" class="gm-act-btn" style="justify-content:space-between;" data-copy-val="${esc(comUp)}"><span>Comune:</span><strong>${esc(comUp)}</strong></button>
+            <button type="button" class="gm-act-btn" style="justify-content:space-between;" data-copy-val="${esc(codUp)}"><span>Cod. Cat.:</span><strong>${esc(codUp)}</strong></button>
             <button type="button" class="gm-act-btn" style="justify-content:space-between;" data-copy-val="${esc(fgNum)}"><span>Foglio:</span><strong>${esc(fgNum)}</strong></button>
             <button type="button" class="gm-act-btn" style="justify-content:space-between;" data-copy-val="${esc(ptTxt)}"><span>Particella:</span><strong>${esc(ptTxt)}</strong></button>
             ${subTxt ? `<button type="button" class="gm-act-btn" style="justify-content:space-between;grid-column:span 2;" data-copy-val="${esc(subTxt)}"><span>Subalterno:</span><strong>${esc(subTxt)}</strong></button>` : ''}
@@ -818,6 +838,8 @@
       const isInSum = summedParcels.has(`${props.f}_${props.p}`);
       const f = props.f;
       const p = props.p;
+      const comName = props.comune || 'Favara';
+      const codCom = props.cod_com || 'D514';
       const lat = props.lat ?? FAVARA_CENTER[0];
       const lon = props.lon ?? FAVARA_CENTER[1];
       const VP = window.FavaraVisuraParser;
@@ -836,7 +858,7 @@
       let html = extraBannerHtml + proBlockHtml + `
         <div class="gm-card">
           <div class="gm-card-title">
-            <span>🏛️ Favara (D514) — Fg. ${Number(f)} · Part. ${esc(p)}</span>
+            <span>🏛️ ${esc(comName)} (${esc(codCom)}) — Fg. ${Number(f)} · Part. ${esc(p)}</span>
             ${pTypeBadge}
           </div>
           <div style="font-size:12px;font-weight:800;color:#0f172a;margin-bottom:3px;">📐 Superficie: ${normMq(props.mq)} metri quadri</div>
@@ -844,7 +866,7 @@
           ${atti.map((a) => `<div style="margin-top:5px;padding:5px 7px;background:#fef2f2;border-radius:7px;color:#991b1b;font-size:11px;">⚠️ ${esc(normMq(a))}</div>`).join('')}
           ${buildPinActionsHtml(lat, lon, `Immobile Favara Fg.${f} Part.${p}`)}
           <div style="margin-top:6px;display:flex;gap:6px;flex-wrap:wrap;">
-            <button type="button" class="gm-act-btn" style="background:linear-gradient(135deg,#1d4ed8,#1e40af);color:#fff;border-color:#1e3a8a;font-weight:900;flex:1;justify-content:center;padding:8px 10px;" data-open-ade="1" data-f="${esc(f)}" data-p="${esc(p)}" data-sub="${esc(props.s && props.s.length ? props.s[0] : '')}" data-mq="${esc(props.mq || '')}">🏛️ Visura AdE (Fg.${Number(f)} P.${esc(p)})</button>
+            <button type="button" class="gm-act-btn" style="background:linear-gradient(135deg,#1d4ed8,#1e40af);color:#fff;border-color:#1e3a8a;font-weight:900;flex:1;justify-content:center;padding:8px 10px;" data-open-ade="1" data-f="${esc(f)}" data-p="${esc(p)}" data-sub="${esc(props.s && props.s.length ? props.s[0] : '')}" data-mq="${esc(props.mq || '')}" data-comune="${esc(comName)}" data-cod="${esc(codCom)}">🏛️ Visura AdE (${esc(comName)} Fg.${Number(f)} P.${esc(p)})</button>
             <button type="button" class="gm-act-btn" style="background:linear-gradient(135deg,#0f766e,#0d9488);color:#fff;border-color:#115e59;font-weight:900;flex:1;justify-content:center;padding:8px 10px;" data-trigger-visura-pdf="${esc(f)}_${esc(p)}">📄 Estrai Visura PDF</button>
             <button type="button" class="gm-act-btn" data-load-foglio="${esc(f)}">🗺️ Tutte le particelle Foglio ${Number(f)}</button>
             <button type="button" class="gm-act-btn" style="background:#f5f3ff;border-color:#7c3aed;color:#5b21b6;" data-add-multi="${esc(f)}_${esc(p)}">${extTools?.multi?.isSelected(f, p) ? '✅ Già in Più Particelle (Rimuovi)' : '✅ Seleziona insieme ad altre'}</button>
@@ -1038,11 +1060,41 @@
               <span class="gm-badge gm-badge-amber"> trascinabile</span>
             </div>
             ${streetAddr ? `<div style="font-size:11.5px;color:#0f172a;margin-bottom:3px;">🛣️ <strong>Indirizzo:</strong> ${esc(streetAddr)}</div>` : ''}
-            <div style="font-size:11px;color:#78350f;">🎯 Particella rilevata sotto il Pupino: <strong>Foglio ${esc(pr.f)} · Particella ${esc(pr.p)}</strong> (${normMq(pr.mq)} metri quadri). Puoi anche trascinare il Pupino col dito/mouse su un'altra casa!</div>
+            <div style="font-size:11px;color:#78350f;">🎯 Particella rilevata sotto il Pupino: <strong>Favara · Foglio ${Number(pr.f)} · Particella ${esc(pr.p)}</strong> (${normMq(pr.mq)} metri quadri). Trascina il Pupino su un'altra casa!</div>
           </div>
         `;
         showParcelPanel(pr, hit.feat.geometry, banner);
         return;
+      }
+
+      // Fallback LIVE su TUTTA la Provincia di Agrigento (incl. San Leone, Vill. Mosè, Giardina Gallotti, Aragona, Comitini, Grotte, Porto Empedocle, Lampedusa e Linosa, Siculiana, Realmonte, Licata, Palma!)
+      if (liveCatasto) {
+        const sitrHit = await liveCatasto.identifyParcelLive(lat, lon).catch(() => null);
+        if (sitrHit && sitrHit.props) {
+          const pr = sitrHit.props;
+          // Se è Favara e esiste nell'archivio proprietari, arricchisci automaticamente!
+          if (pr.cod_com === 'D514') {
+            const locOwner = (searchIdx.particelle || []).find((x) => Number(x.f) === Number(pr.f) && String(x.p) === String(pr.p));
+            if (locOwner) {
+              pr.ow = locOwner.ow || [];
+              pr.o = pr.ow.length;
+              pr.s = locOwner.s || [];
+              pr.at = locOwner.at || [];
+            }
+          }
+          const banner = `
+            <div class="gm-card" style="background:linear-gradient(135deg,#eff6ff,#dbeafe);border:1.5px solid #2563eb;">
+              <div class="gm-card-title">
+                <span style="color:#1e3a8a;">🧍‍♂️ ${esc(customHeader || 'Particella Live Rilevata!')}</span>
+                <span class="gm-badge gm-badge-blue">${esc(pr.comune)}</span>
+              </div>
+              ${streetAddr ? `<div style="font-size:11.5px;color:#0f172a;margin-bottom:3px;">🛣️ <strong>Indirizzo:</strong> ${esc(streetAddr)}</div>` : ''}
+              <div style="font-size:11px;color:#1e3a8a;">🎯 <strong>${esc(pr.comune)} (${esc(pr.cod_com)}) · Foglio ${esc(pr.f_disp)} · Particella ${esc(pr.p)}</strong> (${normMq(pr.mq)} metri quadri) — caricato LIVE da SITR Sicilia!</div>
+            </div>
+          `;
+          showParcelPanel(pr, sitrHit.geom, banner);
+          return;
+        }
       }
 
       let nearestFg = '';
@@ -1307,11 +1359,28 @@
       showParcelPanel(pr, feat.geometry, subNote);
     }
 
-    async function locateWithPupinoByStreetOrQuery(rawQuery, fgIn = '', ptIn = '', subIn = '') {
+    async function locateWithPupinoByStreetOrQuery(rawQuery, fgIn = '', ptIn = '', subIn = '', codComIn = 'D514') {
       $('#gmPupinoPopover').classList.remove('open');
       $('#gmSearchResults').style.display = 'none';
 
       if (fgIn) {
+        if (codComIn && codComIn !== 'D514' && liveCatasto) {
+          const comName = liveCatasto.getComuneName(codComIn);
+          openPanel(`🔍 Ricerca ${comName} (${codComIn})...`, `<div class="gm-card">⏳ Interrogazione catastale LIVE su <strong>${esc(comName)} · Foglio ${esc(fgIn)}${ptIn ? ' · Particella ' + esc(ptIn) : ''}</strong>...</div>`);
+          const res = await liveCatasto.queryParcelExact(codComIn, fgIn, ptIn).catch(() => null);
+          if (!res) {
+            openPanel('⚠️ Non trovato', `<div class="gm-card">Non risulta il Foglio <strong>${esc(fgIn)}</strong>${ptIn ? ` / Particella <strong>${esc(ptIn)}</strong>` : ''} in <strong>${esc(comName)} (${esc(codComIn)})</strong>.</div>`);
+            return;
+          }
+          const pr = res.props;
+          const lat = pr.lat ?? 37.3111;
+          const lon = pr.lon ?? 13.5765;
+          map.setView([lat, lon], res.type === 'foglio' ? 16 : 18);
+          placeDraggablePupino(lat, lon);
+          const subNote = subIn ? `<div class="gm-card" style="background:#eff6ff;border-color:#3b82f6;font-size:11px;">🏢 Ricerca per <strong>${esc(comName)} · Fg. ${esc(pr.f_disp)} · Part. ${esc(pr.p)} · Sub ${esc(subIn)}</strong></div>` : '';
+          showParcelPanel(pr, res.feat.geometry, subNote);
+          return;
+        }
         await locateAndOpenParcel(fgIn, ptIn, subIn, true);
         return;
       }
@@ -1730,6 +1799,7 @@
     $('#gmBtnMenuAgenzie').onclick = () => showAgenzieMenuPanel();
     $('#gmBtnCatastoStyle').onclick = () => showFogliExplorerPanel(activeFoglioCode || '');
     $('#gmChipGuida').onclick = () => showGuidaPanel();
+    $('#gmBtnComuniJump').onclick = () => liveCatasto?.openComuniJumpPanel();
     $('#gmBtnSavedPins').onclick = () => proSuite?.openSavedPinsListPanel();
     $('#gmChipPrgLive').onclick = () => proSuite?.togglePrgOverlay();
     $('#gmChipSaveOffline').onclick = () => proSuite?.cacheVisibleFogliOffline(loadedFogliLayers.keys());
@@ -1739,6 +1809,7 @@
         parcelTypeFilter = (parcelTypeFilter === tf) ? 'ALL' : tf;
         root.querySelectorAll('[data-gm-type-filter]').forEach((b) => b.classList.toggle('on-amber', b.dataset.gmTypeFilter === parcelTypeFilter));
         renderOwnersLayer();
+        if (liveCatasto) liveCatasto.setParcelTypeMode(parcelTypeFilter);
         // Ricarica i layer fogli caricati per riflettere il filtro Terreni/Fabbricati
         for (const lyr of loadedFogliLayers.values()) {
           lyr.setStyle((feat) => {
@@ -1772,11 +1843,12 @@
     };
     $('#gmClosePupinoPop').onclick = () => $('#gmPupinoPopover').classList.remove('open');
     $('#gmPopGoBtn').onclick = () => {
+      const cod = $('#gmPopComune')?.value || 'D514';
       const via = $('#gmPopVia').value.trim();
       const fg = $('#gmPopFoglio').value.trim();
       const pt = $('#gmPopPart').value.trim();
       const sb = $('#gmPopSub').value.trim();
-      if (fg) locateWithPupinoByStreetOrQuery('', fg, pt, sb);
+      if (fg) locateWithPupinoByStreetOrQuery('', fg, pt, sb, cod);
       else if (via) locateWithPupinoByStreetOrQuery(via);
     };
     $('#gmPopDropMapBtn').onclick = () => {
@@ -1789,11 +1861,19 @@
 
     map.on('click', async (ev) => {
       if (mode === 'pin') showPinPanel(ev.latlng.lat, ev.latlng.lng);
+      else if (mode === 'normal' && map.getZoom() >= 15 && liveCatasto) {
+        // Su qualsiasi Comune fuori Favara (San Leone, Vill. Mosè, Aragona, Licata, Lampedusa, ecc.) apre al tocco!
+        const hit = await findExactParcelAtLatLon(ev.latlng.lat, ev.latlng.lng);
+        if (!hit) showPinPanel(ev.latlng.lat, ev.latlng.lng, '📍 Particella Live');
+      }
       else if (mode === 'multi' && extTools?.multi) {
         const hit = await findExactParcelAtLatLon(ev.latlng.lat, ev.latlng.lng);
         if (hit && hit.feat) {
           await loadFoglioTile(hit.fg, false, true);
           extTools.multi.toggleParcel(hit.feat.properties, hit.feat.geometry);
+        } else if (liveCatasto) {
+          const sHit = await liveCatasto.identifyParcelLive(ev.latlng.lat, ev.latlng.lng).catch(() => null);
+          if (sHit) extTools.multi.toggleParcel(sHit.props, sHit.geom);
         }
       }
       else if (mode === 'measure') { measurePoints.push(ev.latlng); redrawMeasureShape(); }
@@ -1964,6 +2044,12 @@
       renderFogliLayer();
       renderOwnersLayer();
       renderCacciatoriLayer();
+      // Attiva streaming catastale LIVE su tutti gli 11 Comuni (0 MB in più sull'APK!)
+      if (window.SitrMultiComune) {
+        liveCatasto = window.SitrMultiComune.attachLiveProvinceCatasto({
+          map, $, openPanel, showToast,
+        });
+      }
       if (window.FavaraProSuite) {
         proSuite = window.FavaraProSuite.attachProSuite({
           map, $, openPanel, locateAndOpenParcel, esc, showToast, dataBase,

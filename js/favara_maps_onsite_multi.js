@@ -15,7 +15,8 @@
     let silentStartMode = false;
 
     function isNearFavara(lat, lon) {
-      return lat >= 37.22 && lat <= 37.45 && lon >= 13.52 && lon <= 13.80;
+      // Copre l'intera provincia di Agrigento incluse Lampedusa e Linosa + Sicilia
+      return lat >= 35.35 && lat <= 38.40 && lon >= 12.20 && lon <= 15.80;
     }
 
     async function onFix(lat, lon, acc, isLive) {

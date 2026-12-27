@@ -54,6 +54,7 @@
       silentStartMode = false;
 
       ctx.map.setView([lat, lon], Math.max(ctx.map.getZoom(), 18));
+      ctx.onGpsMoved?.(lat, lon);
 
       const movedEnough = Math.hypot(lat - lastLat, lon - lastLon) > 0.00005;
       if (!isLive || (Date.now() - lastTs > 4000 && movedEnough)) {

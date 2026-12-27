@@ -220,6 +220,7 @@
           <div id="gmToolsDrawer" class="gm-tools-drawer">
             <div class="gm-drawer-btns">
               <button type="button" id="gmBtnMultiMode" class="gm-btn" title="Seleziona più particelle insieme toccandole sulla mappa">✅ Più Particelle (<span id="gmCntMulti">0</span>)</button>
+              <button type="button" id="gmBtnSavedPins" class="gm-btn" title="Apri l'elenco di tutti i pallini salvati con foto e note">📌 Pallini (<span id="gmCntSavedPins">0</span>)</button>
               <button type="button" id="gmBtnCatastoStyle" class="gm-btn gm-btn-catasto active-catasto" title="Vedi Fogli, tutte le Particelle e i Numeri Particella stile mappa catastale">📜 Fogli &amp; Particelle</button>
               <button type="button" id="gmBtnApriPrivati" class="gm-btn gm-btn-privati" title="Mostra solo gli immobili di Venditori Privati su mappa">👤 Apri Privati (<span id="gmCntPrivTop">…</span>)</button>
               <button type="button" id="gmBtnMenuAgenzie" class="gm-btn gm-btn-agenzie" title="Apri Menu e Sotto-menu delle Agenzie Immobiliari con prezzi e tipologie">🏢 Agenzie (<span id="gmCntAgTop">…</span>)</button>
@@ -234,7 +235,14 @@
             </div>
             <div class="gm-chips-row">
               <button type="button" class="gm-chip" id="gmChipGpsLive">🛰️ Seguimi LIVE</button>
+              <button type="button" class="gm-chip" id="gmChipPrgLive">🏗️ PRG Zona Live</button>
               <button type="button" class="gm-chip on-amber" id="gmChipNumeriPart">🔢 Numeri Particelle ON</button>
+              <button type="button" class="gm-chip" data-gm-type-filter="fabbricato">🏢 Solo Fabbricati</button>
+              <button type="button" class="gm-chip" data-gm-type-filter="terreno">🌿 Solo Terreni</button>
+              <button type="button" class="gm-chip" data-gm-filter="gt3">👨‍👩‍👧‍👦 Eredità &gt;3</button>
+              <button type="button" class="gm-chip" data-gm-filter="estero">🌍 Nati Estero</button>
+              <button type="button" class="gm-chip" data-gm-filter="over75">🎂 Over 75</button>
+              <button type="button" class="gm-chip" id="gmChipSaveOffline">📥 Salva Offline</button>
               <button type="button" class="gm-chip on" data-gm-layer="owners">🏠 Proprietari (<span id="gmCntOwners">…</span>)</button>
               <button type="button" class="gm-chip" data-gm-layer="cacciatori">📢 Annunci &amp; Agenzie (<span id="gmCntCacc">…</span>)</button>
               <button type="button" class="gm-chip" data-gm-layer="fogli">🗺️ 80 Fogli Mappa</button>
@@ -313,7 +321,9 @@
     let measureMarkers = [];
     let summedParcels = new Map(); // key "f_p" -> { f, p, mq }
     let sumHighlightLayer = null;
-    let activeFilters = { tel: false, pub: false, sub: false };
+    let activeFilters = { tel: false, pub: false, sub: false, gt3: false, estero: false, over75: false };
+    let parcelTypeFilter = 'ALL'; // 'ALL' | 'fabbricato' | 'terreno'
+    let proSuite = null;
     let visibleLayers = { owners: true, cacciatori: false, fogli: false };
     let toastTimer = null;
     function showToast(msg) {
@@ -822,7 +832,8 @@
         : (pType === 'fabbricato' ? '<span class="gm-badge gm-badge-blue">🏢 Fabbricato</span>' : '<span class="gm-badge gm-badge-green">🌿 Terreno</span>');
       const nearby = findNearbyListings(lat, lon, f);
 
-      let html = extraBannerHtml + `
+      const proBlockHtml = proSuite ? proSuite.buildParcelProBlockHtml({ ...props, ow: owners }, owners, pType) : '';
+      let html = extraBannerHtml + proBlockHtml + `
         <div class="gm-card">
           <div class="gm-card-title">
             <span>🏛️ Favara (D514) — Fg. ${Number(f)} · Part. ${esc(p)}</span>
@@ -903,23 +914,29 @@
       html += `<div class="gm-brand-footer">— Immobiliare Giancani</div>`;
       openPanel(`Fg. ${f} · Part. ${p} (${normMq(props.mq)} mq)`.replace('mq', 'metri quadri'), html);
       bindDynamicPanelEvents();
+      if (proSuite) proSuite.bindParcelProEvents({ ...props, ow: owners }, owners, pType);
     }
 
     function renderAdCard(ad, dist = null) {
       const catBadge = ad.cat === 'privato' ? '<span class="gm-badge gm-badge-green">PRIVATO</span>'
         : ad.cat === 'immobiliare_giancani' ? '<span class="gm-badge gm-badge-blue">IMMOBILIARE GIANCANI</span>'
         : `<span class="gm-badge gm-badge-amber">${esc(ad.agenzia || ad.cat || 'AGENZIA')}</span>`;
+      const omiEval = window.FavaraProSuite ? window.FavaraProSuite.evaluateListingPrice(ad) : null;
+      const omiBadge = (omiEval && omiEval.perMq)
+        ? `<span class="gm-badge" style="background:${omiEval.bg};color:${omiEval.color};border:1px solid ${omiEval.border};">${omiEval.icon} ${esc(omiEval.label)} (${omiEval.perMq} €/metro quadro)</span>`
+        : '';
+      const daysTxt = (omiEval && omiEval.days != null) ? ` · online da ${omiEval.days} gg` : '';
       return `
-        <div class="gm-card">
+        <div class="gm-card" style="${omiEval && omiEval.border ? `border-left:4px solid ${omiEval.border};` : ''}">
           <div class="gm-card-title">
             <span style="font-size:11.5px;">${esc(ad.titolo)}</span>
             ${catBadge}
           </div>
           <div style="font-size:11px;line-height:1.45;">
             <div><strong>Zona/Via OSM:</strong> ${esc(ad.via_zona)} ${dist != null ? `(a ${dist} metri)` : ''}</div>
-            <div><strong>Prezzo:</strong> ${esc(ad.prezzo || 'Su richiesta')} ${ad.ha_ribasso ? `<span class="gm-badge gm-badge-red">Ribasso da ${esc(ad.prezzo_iniziale)}</span>` : ''}</div>
+            <div><strong>Prezzo:</strong> ${esc(ad.prezzo || 'Su richiesta')} ${omiBadge} ${ad.ha_ribasso ? `<span class="gm-badge gm-badge-red">Ribasso da ${esc(ad.prezzo_iniziale)}</span>` : ''}</div>
             ${ad.superficie ? `<div><strong>Superficie:</strong> ${esc(normMq(ad.superficie))}</div>` : ''}
-            <div><strong>Fonte:</strong> ${esc(ad.fonte)} ${ad.timestamp ? `· ${esc(ad.timestamp.slice(0, 10))}` : ''}</div>
+            <div><strong>Fonte:</strong> ${esc(ad.fonte)} ${ad.timestamp ? `· ${esc(ad.timestamp.slice(0, 10))}` : ''}${daysTxt}</div>
             ${ad.nome_contatto ? `<div><strong>Contatto / Con chi:</strong> ${esc(ad.nome_contatto)}</div>` : ''}
             ${ad.telefono ? `<div><strong>Telefono:</strong> ${esc(ad.telefono)}</div>` : ''}
             ${ad.descrizione ? `<div style="color:#475569;font-size:10.5px;margin-top:3px;">${esc(normMq(ad.descrizione))}</div>` : ''}
@@ -1193,6 +1210,9 @@
           style: (feat) => {
             const pr = feat.properties;
             const pType = window.FavaraVisuraParser ? window.FavaraVisuraParser.classifyParcelType(pr) : (pr.a ? 'pubblico' : 'terreno');
+            const crmCol = proSuite ? proSuite.getCrmColor(pr.f, pr.p) : '';
+            if (crmCol) return { color: crmCol, weight: 2.6, fillColor: crmCol, fillOpacity: 0.48 };
+            if (parcelTypeFilter !== 'ALL' && pType !== parcelTypeFilter) return { color: 'transparent', weight: 0, fillOpacity: 0 };
             if (pType === 'pubblico') return { color: '#991b1b', weight: 2.0, fillColor: '#dc2626', fillOpacity: 0.42 };
             if (pType === 'fabbricato') return pr.o > 0
               ? { color: '#1e3a8a', weight: 1.9, fillColor: '#2563eb', fillOpacity: 0.36 }
@@ -1435,11 +1455,23 @@
           if (activeFilters.tel && !pr.t) return false;
           if (activeFilters.pub && !pr.a) return false;
           if (activeFilters.sub && !(pr.s && pr.s.length)) return false;
+          const pType = window.FavaraVisuraParser ? window.FavaraVisuraParser.classifyParcelType(pr) : 'terreno';
+          if (parcelTypeFilter !== 'ALL' && pType !== parcelTypeFilter) return false;
+          if (activeFilters.gt3 || activeFilters.estero || activeFilters.over75) {
+            const op = window.FavaraProSuite ? window.FavaraProSuite.parcelOpportunities(pr) : {};
+            if (activeFilters.gt3 && !op.gt3) return false;
+            if (activeFilters.estero && !op.hasEstero) return false;
+            if (activeFilters.over75 && !op.hasOver75) return false;
+          }
           return true;
         },
         style: (feat) => {
           const pr = feat.properties;
           const pType = window.FavaraVisuraParser ? window.FavaraVisuraParser.classifyParcelType(pr) : (pr.a ? 'pubblico' : 'terreno');
+          const isOpp = activeFilters.gt3 || activeFilters.estero || activeFilters.over75;
+          const crmCol = proSuite ? proSuite.getCrmColor(pr.f, pr.p) : '';
+          if (crmCol) return { color: crmCol, weight: 2.6, fillColor: crmCol, fillOpacity: 0.48 };
+          if (isOpp) return { color: '#be185d', weight: 2.4, fillColor: '#f472b6', fillOpacity: 0.45 };
           if (pType === 'pubblico') return { color: '#991b1b', weight: 2, fillColor: '#dc2626', fillOpacity: 0.48 };
           if (pType === 'fabbricato') return { color: '#1e3a8a', weight: 1.9, fillColor: '#2563eb', fillOpacity: 0.38 };
           return { color: '#065f46', weight: 1.6, fillColor: '#10b981', fillOpacity: 0.38 };
@@ -1698,6 +1730,34 @@
     $('#gmBtnMenuAgenzie').onclick = () => showAgenzieMenuPanel();
     $('#gmBtnCatastoStyle').onclick = () => showFogliExplorerPanel(activeFoglioCode || '');
     $('#gmChipGuida').onclick = () => showGuidaPanel();
+    $('#gmBtnSavedPins').onclick = () => proSuite?.openSavedPinsListPanel();
+    $('#gmChipPrgLive').onclick = () => proSuite?.togglePrgOverlay();
+    $('#gmChipSaveOffline').onclick = () => proSuite?.cacheVisibleFogliOffline(loadedFogliLayers.keys());
+    root.querySelectorAll('[data-gm-type-filter]').forEach((btn) => {
+      btn.onclick = () => {
+        const tf = btn.dataset.gmTypeFilter;
+        parcelTypeFilter = (parcelTypeFilter === tf) ? 'ALL' : tf;
+        root.querySelectorAll('[data-gm-type-filter]').forEach((b) => b.classList.toggle('on-amber', b.dataset.gmTypeFilter === parcelTypeFilter));
+        renderOwnersLayer();
+        // Ricarica i layer fogli caricati per riflettere il filtro Terreni/Fabbricati
+        for (const lyr of loadedFogliLayers.values()) {
+          lyr.setStyle((feat) => {
+            const pr = feat.properties;
+            const pt = window.FavaraVisuraParser ? window.FavaraVisuraParser.classifyParcelType(pr) : 'terreno';
+            if (parcelTypeFilter !== 'ALL' && pt !== parcelTypeFilter) {
+              return { color: 'transparent', weight: 0, fillOpacity: 0 };
+            }
+            if (pt === 'pubblico') return { color: '#991b1b', weight: 2.0, fillColor: '#dc2626', fillOpacity: 0.42 };
+            if (pt === 'fabbricato') return pr.o > 0
+              ? { color: '#1e3a8a', weight: 1.9, fillColor: '#2563eb', fillOpacity: 0.36 }
+              : { color: '#1d4ed8', weight: 1.3, fillColor: '#93c5fd', fillOpacity: 0.24 };
+            if (pr.o > 0) return { color: '#065f46', weight: 1.8, fillColor: '#10b981', fillOpacity: 0.34 };
+            return { color: '#b45309', weight: 1.25, fillColor: '#fef3c7', fillOpacity: 0.22 };
+          });
+        }
+        showToast(parcelTypeFilter === 'ALL' ? 'Tutti i terreni e fabbricati' : (parcelTypeFilter === 'fabbricato' ? '🏢 Visualizzo SOLO Fabbricati' : '🌿 Visualizzo SOLO Terreni'));
+      };
+    });
     $('#gmChipNumeriPart').onclick = () => {
       showParcelNumbers = !showParcelNumbers;
       $('#gmChipNumeriPart').classList.toggle('on-amber', showParcelNumbers);
@@ -1904,10 +1964,16 @@
       renderFogliLayer();
       renderOwnersLayer();
       renderCacciatoriLayer();
+      if (window.FavaraProSuite) {
+        proSuite = window.FavaraProSuite.attachProSuite({
+          map, $, openPanel, locateAndOpenParcel, esc, showToast, dataBase,
+        });
+      }
       if (window.attachFavaraOnSiteAndMulti) {
         extTools = window.attachFavaraOnSiteAndMulti({
           map, $, openPanel, showPinPanel, bindDynamicPanelEvents,
           locateAndOpenParcel, esc, normMq, formatAreaMq, showToast,
+          onGpsMoved: (lat, lon) => proSuite?.checkProximityAlert(lat, lon),
         });
       }
       setTimeout(() => {

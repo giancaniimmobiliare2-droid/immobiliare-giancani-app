@@ -875,3 +875,98 @@
   transform: scale(1.06);
   box-shadow: 0 2px 6px rgba(0, 0, 0, 0.16);
 }
+
+/* === Vincoli Storici / Paesaggistici / Marittimi / PAI — Semaforo Pulsante (v72) === */
+@keyframes gmPulseRed {
+  0% { box-shadow: 0 0 0 0 rgba(220, 38, 38, 0.72); }
+  70% { box-shadow: 0 0 0 14px rgba(220, 38, 38, 0); }
+  100% { box-shadow: 0 0 0 0 rgba(220, 38, 38, 0); }
+}
+@keyframes gmPulseYellow {
+  0% { box-shadow: 0 0 0 0 rgba(234, 179, 8, 0.72); }
+  70% { box-shadow: 0 0 0 13px rgba(234, 179, 8, 0); }
+  100% { box-shadow: 0 0 0 0 rgba(234, 179, 8, 0); }
+}
+@keyframes gmPulseGreen {
+  0% { box-shadow: 0 0 0 0 rgba(22, 163, 74, 0.65); }
+  70% { box-shadow: 0 0 0 12px rgba(22, 163, 74, 0); }
+  100% { box-shadow: 0 0 0 0 rgba(22, 163, 74, 0); }
+}
+.gm-vincoli-pill {
+  position: absolute;
+  top: 10px;
+  left: 52px;
+  z-index: 615;
+  display: none;
+  border-radius: 999px;
+  padding: 5px 12px;
+  font-size: 11px;
+  font-weight: 900;
+  color: #fff;
+  cursor: pointer;
+  border: 2px solid #fff;
+}
+.gm-vincoli-pill.show { display: inline-flex; align-items: center; gap: 5px; }
+.gm-vincoli-pill.is-red { background: #dc2626; animation: gmPulseRed 1.6s infinite; }
+.gm-vincoli-pill.is-yellow { background: #ca8a04; animation: gmPulseYellow 1.8s infinite; }
+.gm-vincoli-pill.is-green { background: #16a34a; animation: gmPulseGreen 2.1s infinite; }
+
+.gm-beacon {
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  border: 2.5px solid #fff;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 14px;
+  color: #fff;
+  font-weight: 900;
+}
+.gm-beacon.is-red { background: #dc2626; animation: gmPulseRed 1.5s infinite; }
+.gm-beacon.is-yellow { background: #eab308; color: #0f172a; animation: gmPulseYellow 1.8s infinite; }
+.gm-beacon.is-green { background: #16a34a; animation: gmPulseGreen 2.1s infinite; }
+
+.gm-vincoli-box {
+  border-radius: 12px;
+  padding: 9px 10px;
+  margin-bottom: 8px;
+  border: 2px solid #cbd5e1;
+}
+.gm-vincoli-box.is-red { background: #fef2f2; border-color: #dc2626; color: #7f1d1d; }
+.gm-vincoli-box.is-yellow { background: #fefce8; border-color: #eab308; color: #713f12; }
+.gm-vincoli-box.is-green { background: #f0fdf4; border-color: #16a34a; color: #14532d; }
+.gm-vincoli-head {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  font-size: 12px;
+}
+.gm-v-pulse {
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+  display: inline-block;
+  flex-shrink: 0;
+}
+.gm-v-pulse.is-red { background: #dc2626; animation: gmPulseRed 1.5s infinite; }
+.gm-v-pulse.is-yellow { background: #eab308; animation: gmPulseYellow 1.8s infinite; }
+.gm-v-pulse.is-green { background: #16a34a; animation: gmPulseGreen 2.1s infinite; }
+.gm-vincolo-row {
+  display: flex;
+  align-items: flex-start;
+  gap: 7px;
+  padding: 5px 7px;
+  border-radius: 8px;
+  background: rgba(255, 255, 255, 0.78);
+}
+.gm-v-dot {
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  margin-top: 4px;
+  flex-shrink: 0;
+}
+.gm-v-dot.is-red { background: #dc2626; }
+.gm-v-dot.is-yellow { background: #eab308; }
+.gm-v-dot.is-green { background: #16a34a; }

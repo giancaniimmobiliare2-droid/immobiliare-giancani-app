@@ -252,6 +252,7 @@
             </div>
             <div class="gm-chips-row">
               <button type="button" class="gm-chip" id="gmChipGpsLive">🛰️ Seguimi LIVE</button>
+              <button type="button" class="gm-chip" id="gmChipVincoliLive">🛡️ Vincoli Live</button>
               <button type="button" class="gm-chip" id="gmChipPrgLive">🏗️ PRG Zona Live</button>
               <button type="button" class="gm-chip on-amber" id="gmChipNumeriPart">🔢 Numeri Particelle ON</button>
               <button type="button" class="gm-chip" data-gm-type-filter="fabbricato">🏢 Solo Fabbricati</button>
@@ -275,6 +276,7 @@
         </div>
         <div class="gm-body">
           <div id="gmMapEl" class="gm-map"></div>
+          <button type="button" id="gmVincoliPill" class="gm-vincoli-pill" title="Tocca per leggere tutti i vincoli storici, paesaggistici, marittimi e PAI di questa posizione"></button>
           <div id="gmGpsToast" class="gm-gps-toast"></div>
           <div id="gmModeBanner" class="gm-mode-banner"></div>
           <div id="gmMeasureHud" class="gm-measure-hud">
@@ -342,6 +344,7 @@
     let parcelTypeFilter = 'ALL'; // 'ALL' | 'fabbricato' | 'terreno'
     let proSuite = null;
     let liveCatasto = null;
+    let vincoliLive = null;
     let visibleLayers = { owners: true, cacciatori: false, fogli: false };
     let toastTimer = null;
     function showToast(msg) {
@@ -855,7 +858,8 @@
       const nearby = findNearbyListings(lat, lon, f);
 
       const proBlockHtml = proSuite ? proSuite.buildParcelProBlockHtml({ ...props, ow: owners }, owners, pType) : '';
-      let html = extraBannerHtml + proBlockHtml + `
+      const vincoliSlotHtml = vincoliLive ? `<div id="gmLiveVincoliSlot"><div class="gm-card" style="font-size:11px;color:#475569;">⏳ Verifica LIVE vincoli storici, paesaggistici, marittimi (150/300 metri) e PAI...</div></div>` : '';
+      let html = extraBannerHtml + vincoliSlotHtml + proBlockHtml + `
         <div class="gm-card">
           <div class="gm-card-title">
             <span>🏛️ ${esc(comName)} (${esc(codCom)}) — Fg. ${Number(f)} · Part. ${esc(p)}</span>
@@ -937,6 +941,7 @@
       openPanel(`Fg. ${f} · Part. ${p} (${normMq(props.mq)} mq)`.replace('mq', 'metri quadri'), html);
       bindDynamicPanelEvents();
       if (proSuite) proSuite.bindParcelProEvents({ ...props, ow: owners }, owners, pType);
+      if (vincoliLive) vincoliLive.inspectPoint(lat, lon, 'gmLiveVincoliSlot');
     }
 
     function renderAdCard(ad, dist = null) {
@@ -1802,6 +1807,7 @@
     $('#gmBtnComuniJump').onclick = () => liveCatasto?.openComuniJumpPanel();
     $('#gmBtnSavedPins').onclick = () => proSuite?.openSavedPinsListPanel();
     $('#gmChipPrgLive').onclick = () => proSuite?.togglePrgOverlay();
+    $('#gmChipVincoliLive').onclick = () => vincoliLive?.toggleOverlay();
     $('#gmChipSaveOffline').onclick = () => proSuite?.cacheVisibleFogliOffline(loadedFogliLayers.keys());
     root.querySelectorAll('[data-gm-type-filter]').forEach((btn) => {
       btn.onclick = () => {
@@ -2050,6 +2056,11 @@
           map, $, openPanel, showToast,
         });
       }
+      if (window.SitrVincoliLive) {
+        vincoliLive = window.SitrVincoliLive.attachVincoliLive({
+          map, $, openPanel, showToast,
+        });
+      }
       if (window.FavaraProSuite) {
         proSuite = window.FavaraProSuite.attachProSuite({
           map, $, openPanel, locateAndOpenParcel, esc, showToast, dataBase,
@@ -2059,7 +2070,10 @@
         extTools = window.attachFavaraOnSiteAndMulti({
           map, $, openPanel, showPinPanel, bindDynamicPanelEvents,
           locateAndOpenParcel, esc, normMq, formatAreaMq, showToast,
-          onGpsMoved: (lat, lon) => proSuite?.checkProximityAlert(lat, lon),
+          onGpsMoved: (lat, lon) => {
+            proSuite?.checkProximityAlert(lat, lon);
+            vincoliLive?.inspectPoint(lat, lon, '');
+          },
         });
       }
       setTimeout(() => {

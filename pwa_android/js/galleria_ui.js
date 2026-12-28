@@ -2044,6 +2044,8 @@ const STILI_BOT_10 = [
   { id: 'editorial', label: '📰 Editorial Chic' },
   { id: 'marketing_banner', label: '📢 Marketing Banner' },
   { id: 'cam_hero_badge', label: '🎯 Hero Badge Prestige' },
+  { id: 'visibilita_portali', label: '🌐 Più Visibilità Portali' },
+  { id: 'terrazzo_prezzo_badge', label: '🏡 Terrazzo & Prezzo Hero' },
   { id: 'tempocasa_multiphoto', label: '🖼️ Multi-Foto Galleria' },
   { id: 'al_tuo_fianco_passo_dopo_passo', label: '🤝 Al Tuo Fianco' },
   { id: 'servizi_360', label: '⭐ Servizi 360° Giancani' }

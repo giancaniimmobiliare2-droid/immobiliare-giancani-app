@@ -424,6 +424,10 @@ function renderVenditoriAll() {
   if (state.vndSoloRibassi) agenzieVisibili = agenzieVisibili.filter((x) => x.ha_ribasso || x.ribasso_importo < 0);
   agenzieVisibili = ordinaConRimandatiInFondo(agenzieVisibili, defMap);
 
+  let immobiliareItVisibili = filtraListaVenditori(state.cacciatoriList.filter((x) => String(x.fonte || '').toLowerCase().includes('immobiliare.it') || String(x.url || '').toLowerCase().includes('immobiliare.it')));
+  if (state.vndSoloRibassi) immobiliareItVisibili = immobiliareItVisibili.filter((x) => x.ha_ribasso || x.ribasso_importo < 0);
+  immobiliareItVisibili = ordinaConRimandatiInFondo(immobiliareItVisibili, defMap);
+
   const vistiList = filtraListaVenditori(state.cacciatoriList.filter((x) => visti.includes(x.id) || Boolean(getStatoMemoriaItem(x, mem))));
   const contattatiRecords = collectContattatiRecords(mem);
 
@@ -431,6 +435,7 @@ function renderVenditoriAll() {
   if ($('#badgeVndPrivati')) $('#badgeVndPrivati').textContent = String(privVisibili.length);
   if ($('#badgeVndPrivatiSwipe')) $('#badgeVndPrivatiSwipe').textContent = String(privVisibili.length);
   if ($('#badgeVndAgenzieSwipe')) $('#badgeVndAgenzieSwipe').textContent = String(agenzieVisibili.length);
+  if ($('#badgeVndImmobiliareItSwipe')) $('#badgeVndImmobiliareItSwipe').textContent = String(immobiliareItVisibili.length);
   if ($('#badgeVndSenzaSwipe')) $('#badgeVndSenzaSwipe').textContent = String(senzaRecapitiList.length);
   if ($('#badgeVndContattatiSwipe')) $('#badgeVndContattatiSwipe').textContent = String(contattatiRecords.length);
   if ($('#badgeVndSenzaRecapiti')) $('#badgeVndSenzaRecapiti').textContent = String(senzaRecapitiList.length);
@@ -441,7 +446,7 @@ function renderVenditoriAll() {
   if ($('#lblVndCountMem')) $('#lblVndCountMem').textContent = String(inMemoriaList.length);
   if ($('#lblVndCountAll')) $('#lblVndCountAll').textContent = String(privatiAll.length);
 
-  renderSwipeDeckVenditori(privVisibili, agenzieVisibili, senzaRecapitiList, mem, contattatiRecords);
+  renderSwipeDeckVenditori(privVisibili, agenzieVisibili, senzaRecapitiList, mem, contattatiRecords, immobiliareItVisibili);
   if ($('#btnVndAskRubrica') && window.GiancaniNative && typeof window.GiancaniNative.hasContactsPermission === 'function') {
     $('#btnVndAskRubrica').style.display = window.GiancaniNative.hasContactsPermission() ? 'none' : 'inline-flex';
   }
@@ -709,7 +714,7 @@ function renderContattatiSection(deckWrap, records) {
   });
 }
 
-function renderSwipeDeckVenditori(privList, agenzieList, senzaList, mem, contattatiRecords = []) {
+function renderSwipeDeckVenditori(privList, agenzieList, senzaList, mem, contattatiRecords = [], immobiliareItList = []) {
   const deckWrap = $('#vndSwipeDeckContainer');
   const swipeSection = state.vndSwipeSection || 'privati';
   const isSwipeView = (state.vndViewMode || 'swipe') === 'swipe';
@@ -792,9 +797,19 @@ function renderSwipeDeckVenditori(privList, agenzieList, senzaList, mem, contatt
 
   const isAgenzie = swipeSection === 'agenzie';
   const isSenza = swipeSection === 'senza_numero';
-  const list = isAgenzie ? agenzieList : (isSenza ? (senzaList || []) : privList);
+  const isImmIt = swipeSection === 'immobiliare_it';
+  const list = isImmIt ? (immobiliareItList || []) : (isAgenzie ? agenzieList : (isSenza ? (senzaList || []) : privList));
   if (!list.length) {
-    deckWrap.innerHTML = `
+    deckWrap.innerHTML = isImmIt ? `
+      <div class="card" style="text-align:center; padding:24px 16px;">
+        <div style="font-size:36px;">🏠</div>
+        <h3 style="margin:8px 0 4px;">Immobiliare.it — In attesa di nuovi alert</h3>
+        <p class="muted" style="margin:0 0 12px;">Il ponte su <strong>grecamitologia@gmail.com</strong> controlla ogni 30 minuti sia <strong>Privati</strong> sia <strong>Agenzie</strong> e li salva automaticamente qui. — Immobiliare Giancani</p>
+        <div style="display:flex; gap:8px; justify-content:center; flex-wrap:wrap;">
+          <a href="https://www.immobiliare.it/vendita-case/agrigento-provincia/?criterio=dataModifica&amp;ordine=desc" target="_blank" rel="noopener noreferrer" class="btn btn-gold btn-sm" style="width:auto; text-decoration:none;">🌐 Apri Immobiliare.it (AG)</a>
+          <a href="https://docs.google.com/spreadsheets/d/1YJkAPMHQYIsRSGwy0aZfhXx2hPOL1GaSSdt2gTHyY60/edit" target="_blank" rel="noopener noreferrer" class="btn btn-outline btn-sm" style="width:auto; text-decoration:none;">📊 Foglio ALERT_IMMOBILIARE_IT</a>
+        </div>
+      </div>` : `
       <div class="card" style="text-align:center; padding:24px 16px;">
         <div style="font-size:36px;">✅</div>
         <h3 style="margin:8px 0 4px;">${isAgenzie ? 'Nessun annuncio Agenzie per questo filtro' : (isSenza ? 'Nessun annuncio senza numero!' : 'Tutti i Privati sono stati visti o contattati!')}</h3>
@@ -838,7 +853,7 @@ function renderSwipeDeckVenditori(privList, agenzieList, senzaList, mem, contatt
     <div class="swipe-deck-wrap">
       <div style="display:flex; align-items:center; justify-content:center; gap:8px; flex-wrap:wrap; width:100%;">
         <div class="swipe-pill-top">
-          <span>${isAgenzie ? '🏢 Agenzie Concorrenti' : (isSenza ? '📭 Senza Telefono' : 'Nuovi Privati')} • ${list.length} da vedere</span>
+          <span>${isImmIt ? '🏠 Immobiliare.it (Privati & Agenzie)' : (isAgenzie ? '🏢 Agenzie Concorrenti' : (isSenza ? '📭 Senza Telefono' : 'Nuovi Privati'))} • ${list.length} da vedere</span>
           <span class="swipe-pill-badge">${list.length}</span>
         </div>
         ${!isAgenzie ? `<button type="button" id="btnSwipeMarkAllSeen" class="btn btn-outline btn-sm" style="width:auto; border-radius:999px;">✅ Segna tutti visti (15gg)</button>` : ''}

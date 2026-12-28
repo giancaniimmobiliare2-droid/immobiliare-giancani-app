@@ -459,6 +459,12 @@ export function registraInvioInMemoria30Giorni(item, canale = 'CONTATTO_DIRETTO'
       headers: { 'Content-Type': 'text/plain;charset=utf-8' },
       body: JSON.stringify({ action: 'registra_invio_presentazione', ...rec })
     }).catch(() => {});
+    fetch(CACCIATORI_AGENZIE_CLOUD_URL, {
+      method: 'POST',
+      headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+      body: JSON.stringify({ action: 'registra_contatto_cacciatori', ...rec }),
+      keepalive: true
+    }).catch(() => {});
   } catch {}
 
   return rec;
@@ -526,7 +532,7 @@ export function salvaNumeroManualeVenditore(itemId, telefonoRaw, dataset = []) {
   return clean;
 }
 
-export function applicaPromossiESegnalazioni(dataset) {
+export function applicaPromossiESegnalazioni(dataset, cloudAgenzie = null) {
   let promossi = [];
   let segnalateId = [];
   let segnalateTel = ['3284670316'];
@@ -538,6 +544,17 @@ export function applicaPromossiESegnalazioni(dataset) {
     segnalateTel = Array.from(new Set(segnalateTel.concat(extraTel)));
     numeriManuali = JSON.parse(localStorage.getItem('GIANCANI_NUMERI_AGGIUNTI_MANUALI') || '{}');
   } catch {}
+
+  if (cloudAgenzie && typeof cloudAgenzie === 'object') {
+    const cIds = Array.isArray(cloudAgenzie.ids) ? cloudAgenzie.ids.map(String) : [];
+    const cTels = Array.isArray(cloudAgenzie.tels) ? cloudAgenzie.tels.map((t) => normalizzaTelefonoChiave(t)).filter((t) => t.length >= 8) : [];
+    segnalateId = Array.from(new Set(segnalateId.concat(cIds)));
+    segnalateTel = Array.from(new Set(segnalateTel.concat(cTels)));
+    try {
+      localStorage.setItem('GIANCANI_AGENZIE_SEGNALATE_ID', JSON.stringify(segnalateId));
+      localStorage.setItem('GIANCANI_AGENZIE_SEGNALATE_TEL', JSON.stringify(segnalateTel));
+    } catch {}
+  }
 
   dataset.forEach((it) => {
     if (numeriManuali[it.id]) it.telefono = numeriManuali[it.id];
@@ -575,6 +592,16 @@ export function segnaComeAgenziaStorage(itemId, telefono, dataset) {
     localStorage.setItem('GIANCANI_AGENZIE_SEGNALATE_TEL', JSON.stringify(segnalateTel));
   } catch {}
   applicaPromossiESegnalazioni(dataset);
+
+  // Salvataggio persistente sullo Sheet Google (AGENZIE_SEGNALATE) così non riappare agli aggiornamenti
+  try {
+    fetch(CACCIATORI_AGENZIE_CLOUD_URL, {
+      method: 'POST',
+      headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+      body: JSON.stringify({ action: 'segnala_agenzia_cacciatori', id: itemId, telefono: telClean }),
+      keepalive: true
+    }).catch(() => {});
+  } catch {}
 }
 
 export function getIndiceOrdineComune(comune) {
@@ -620,26 +647,35 @@ export function compilaMessaggioPresentazione(item) {
 
 export const CACCIATORI_SHEET_ID = '1YJkAPMHQYIsRSGwy0aZfhXx2hPOL1GaSSdt2gTHyY60';
 export const CACCIATORI_SHEET_WEBAPP_URL = 'https://script.google.com/macros/s/AKfycbyN-G1ZaFCSqTqJGPBosK1VWachl-dW-MT-k_lbJ5lSeME8Ado2TLnRtYWF3nQNGUz-/exec';
+export const CACCIATORI_AGENZIE_CLOUD_URL = 'https://script.google.com/macros/s/AKfycbwEeH82YCSoOc-KRZx6pSQa_k3Kb5i252_Ajljlo20IOBinGiqA1E0ZE_2gKljHpLu3/exec';
 export const CACCIATORI_LIVE_DB_URL = 'https://giancaniimmobiliare2-droid.github.io/cacciatori-immobili-live/cacciatore_db.json';
 
-function normalizzaItemCacciatoreLive(raw, keyId = '') {
+function normalizzaItemCacciatoreLive(raw, keyId = '', aiEntry = null) {
   if (!raw || typeof raw !== 'object') return null;
   const id = String(raw.id || keyId || '').trim();
   if (!id) return null;
   const catRaw = String(raw.categoria_classificazione || raw.cat || '').toLowerCase();
+  const aiStato = String(raw.ai_stato || aiEntry?.stato_ai || '').toLowerCase();
+  const aiMotivo = String(raw.ai_motivo || aiEntry?.motivo_ai || '').trim();
+  const aiNome = String(raw.ai_nome_contatto || aiEntry?.nome_contatto || '').trim();
   let cat = 'privato';
-  if (catRaw === 'agenzia' || raw.is_privato === false) cat = 'agenzia';
+  if (catRaw === 'agenzia' || raw.is_privato === false || aiStato === 'agenzia') cat = 'agenzia';
   else if (catRaw === 'sospetto_agenzia' || raw.is_sospetto_agenzia) cat = 'sospetto_agenzia';
   else if (catRaw === 'privato' || raw.is_privato) cat = 'privato';
 
   const desc = pulisciDescrizioneAnnuncioInApp(raw.descrizione || raw.titolo || '');
   const clsFix = classificaCategoriaClientSide(raw, cat, desc);
   cat = clsFix.cat;
-  let telFinal = String(raw.telefono || '').trim();
+  let telFinal = String(raw.telefono || aiEntry?.telefono || '').trim();
   if (normalizzaTelefonoChiave(telFinal).length < 8) {
     const extracted = estraiTelefonoDaTesto(`${raw.descrizione || ''} ${raw.titolo || ''}`);
     if (extracted) telFinal = extracted;
   }
+  const nomeRaw = String(raw.nome_privato || raw.nome_inserzionista || '').trim();
+  const nomeFinal = (nomeRaw && nomeRaw !== 'Proprietario Privato') ? nomeRaw : (aiNome && aiNome !== 'Proprietario' ? aiNome : 'Proprietario Privato');
+  const agName = (aiStato === 'agenzia' && (!clsFix.nomeAgenzia || clsFix.nomeAgenzia === 'Privato' || clsFix.nomeAgenzia === 'Agenzia'))
+    ? (aiMotivo || 'Agenzia (IA)')
+    : clsFix.nomeAgenzia;
   return {
     id,
     cat,
@@ -654,8 +690,8 @@ function normalizzaItemCacciatoreLive(raw, keyId = '') {
     ribasso_importo: Number(raw.ribasso_importo || 0),
     ribasso_percentuale: Number(raw.ribasso_percentuale || 0),
     ha_ribasso: Boolean(raw.ha_ribasso),
-    nome_privato: raw.nome_privato || raw.nome_inserzionista || 'Proprietario Privato',
-    nome_agenzia: clsFix.nomeAgenzia,
+    nome_privato: nomeFinal,
+    nome_agenzia: agName,
     telefono: telFinal,
     email_contatto: String(raw.email_contatto || (String(raw.email || '').includes('@') ? raw.email : '') || '').trim(),
     motivo_sospetto: raw.motivo_sospetto || '',
@@ -699,8 +735,27 @@ export async function loadCacciatoriDataset() {
   }
 
   if (liveRaw && liveRaw.immobili && typeof liveRaw.immobili === 'object') {
+    // Unisce eventuali alert email di Immobiliare.it se non già presenti nel dataset
+    try {
+      const alertUrl = `${CACCIATORI_SHEET_WEBAPP_URL}?action=get_alert_immobiliare&ts=${Date.now()}`;
+      const resAlert = await fetch(alertUrl, { cache: 'no-store' });
+      if (resAlert.ok) {
+        const txtAlert = await resAlert.text();
+        if (txtAlert && txtAlert.trim().startsWith('{')) {
+          const parsedAlert = JSON.parse(txtAlert);
+          if (parsedAlert && Array.isArray(parsedAlert.items)) {
+            parsedAlert.items.forEach((it) => {
+              if (it && it.id && !liveRaw.immobili[it.id]) {
+                liveRaw.immobili[it.id] = it;
+              }
+            });
+          }
+        }
+      }
+    } catch {}
+    const aiCacheMap = (liveRaw.ai_contatto_cache && typeof liveRaw.ai_contatto_cache === 'object') ? liveRaw.ai_contatto_cache : {};
     const mapped = Object.entries(liveRaw.immobili)
-      .map(([k, v]) => normalizzaItemCacciatoreLive(v, k))
+      .map(([k, v]) => normalizzaItemCacciatoreLive(v, k, aiCacheMap[k] || null))
       .filter(Boolean)
       .sort((a, b) => String(b.timestamp || '').localeCompare(String(a.timestamp || '')));
     base = {
@@ -737,8 +792,21 @@ export async function loadCacciatoriDataset() {
   try {
     custom = JSON.parse(localStorage.getItem('GIANCANI_VENDITORI_CUSTOM') || '[]');
   } catch {}
+  let cloudAg = liveRaw?.agenzie_segnalate || null;
+  try {
+    const rAg = await fetch(`${CACCIATORI_AGENZIE_CLOUD_URL}?action=get_agenzie_segnalate_cacciatori&ts=${Date.now()}`, { cache: 'no-store' });
+    if (rAg.ok) {
+      const jAg = await rAg.json();
+      if (jAg && jAg.ok) {
+        if (!cloudAg) cloudAg = { ids: jAg.ids || [], tels: jAg.tels || [] };
+        if (jAg.memoria && typeof jAg.memoria === 'object') {
+          base.memoria_invii_30gg = { ...(base.memoria_invii_30gg || {}), ...jAg.memoria };
+        }
+      }
+    }
+  } catch {}
   const list = [...custom, ...(Array.isArray(base.dataset) ? base.dataset : [])];
-  applicaPromossiESegnalazioni(list);
+  applicaPromossiESegnalazioni(list, cloudAg);
   return {
     dataset: list,
     memoriaCloud: base.memoria_invii_30gg || {},
@@ -862,7 +930,7 @@ export function calcolaIncrociPerAcquirente(acq, { cacciatori = [], sheetImmobil
     kandidati.push({
       id: it.id,
       sourceKind: 'privato_cacciatori',
-      badgeFonte: it.cat === 'privato' ? '👤 Venditore Privato (Cacciatori)' : '🕵️ Sospetto Privato',
+      badgeFonte: (it.cat === 'privato' ? '👤 Venditore Privato' : '🕵️ Sospetto Privato') + (it.fonte && String(it.fonte).toLowerCase().includes('immobiliare.it') ? ' • Immobiliare.it' : ' (Cacciatori)'),
       titolo: it.titolo,
       comune: it.comune,
       tipologia: it.tipologia,

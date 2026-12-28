@@ -4,11 +4,14 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
   <meta name="theme-color" content="#f8fafc">
-  <title>Immobiliare Giancani App</title>
+  <title>Immobiliare Giancani Master</title>
   <link rel="manifest" href="./manifest.json">
   <link rel="icon" type="image/png" href="./assets/icon-192.png">
   <link rel="apple-touch-icon" href="./assets/icon-192.png">
   <link rel="stylesheet" href="./css/app.css?v=16">
+  <link rel="stylesheet" href="./css/home_scompartimenti.css?v=1">
+  <link rel="stylesheet" href="./js/vendor/leaflet/leaflet.css">
+  <link rel="stylesheet" href="./css/favara_maps.css?v=10">
 </head>
 <body>
   <header>
@@ -19,11 +22,12 @@
       </button>
       <img id="imgLogoHeader" src="./assets/logo_default.png" alt="Logo Immobiliare Giancani Scontornato" style="cursor:pointer;" title="Torna alla Home">
       <div style="min-width:0; cursor:pointer;" id="brandHomeClick">
-        <div class="brand-title">Immobiliare Giancani</div>
-        <div class="brand-sub" id="lblCurrentAreaTop">🏠 Home • 6 Aree Rapide</div>
+        <div class="brand-title">Immobiliare Giancani Master</div>
+        <div class="brand-sub" id="lblCurrentAreaTop">🏠 Home • 4 Scompartimenti</div>
       </div>
     </div>
     <div class="header-actions">
+      <span style="background:linear-gradient(135deg,#881337,#b91c1c);color:#fff;font-size:10px;font-weight:900;letter-spacing:0.8px;padding:4px 8px;border-radius:999px;text-transform:uppercase;box-shadow:0 2px 6px rgba(136,19,55,0.28);white-space:nowrap;">MASTER</span>
       <button id="btnGoHomeTop" type="button" style="display:none;">🏠</button>
       <button id="btnOpenTutorialTop" type="button" style="display:none;">📖</button>
       <button id="btnInstallPwa" class="btn btn-emerald btn-sm" style="display:none;">📲 App</button>
@@ -43,7 +47,7 @@
       <div style="display:flex; align-items:center; gap:10px;">
         <img id="imgLogoDrawer" src="./assets/logo_default.png" alt="Logo Giancani" style="height:42px; width:auto;">
         <div>
-          <div style="font-weight:900; font-size:15px; color:#92400e;">Immobiliare Giancani</div>
+          <div style="font-weight:900; font-size:15px; color:#92400e;">Immobiliare Giancani Master</div>
           <div style="font-size:11.5px; color:#475569;">Menu Rapido Aree &amp; Strumenti <span id="appVersionBadge" style="font-weight:700; color:#b45309;"></span></div>
           <script>try{if(window.GiancaniNative&&window.GiancaniNative.getAppVersion){document.getElementById('appVersionBadge').textContent='• v'+window.GiancaniNative.getAppVersion();}}catch(e){}</script>
         </div>
@@ -122,6 +126,14 @@
         <div class="drawer-item-text">
           <strong>Ufficio Tecnico</strong>
           <span>Estrattore catasto/APE, checklist rogito, calcolatori</span>
+        </div>
+      </button>
+
+      <button type="button" class="drawer-item" data-drawer-step="10">
+        <div class="drawer-icon" style="background:#fef3c7; color:#92400e;">🗺️</div>
+        <div class="drawer-item-text">
+          <strong>Immobiliare Giancani Maps</strong>
+          <span>Catasto Favara OSM: 80 fogli, proprietari, Pin Maps &amp; Cacciatori</span>
         </div>
       </button>
 
@@ -211,90 +223,169 @@
          ════════════════════════════════════════════════════════════════════════ -->
     <section class="step-panel active" data-step="0" id="tab-home-aree">
       <div class="six-tiles-header">
-        <h1>Immobiliare Giancani</h1>
-        <p>Scegli cosa fare in un tocco • Tutte le funzioni dell'agenzia</p>
+        <h1>Immobiliare Giancani Master</h1>
+        <p>Tutto subito a portata di tocco • Mappe, Annunci Scorrevoli &amp; Sala Sosta</p>
       </div>
-
-      <div class="six-tiles-grid">
-        <button type="button" class="home-tile-card" id="tileGrafiche0840" data-tile-step="3" data-tile-sub="grafiche0840">
-          <span class="tile-red-badge" id="tileBadgeGrafiche" style="display:none;">0</span>
-          <div class="tile-icon-wrap">🎨</div>
-          <div class="tile-title">Grafiche 08:40</div>
-          <div class="tile-sub">Pronte per i Social</div>
+      <div class="ig-hero-quick-dock" id="igHeroQuickDock">
+        <button type="button" class="ig-hero-pill emerald-accent" data-tile-step="10">
+          <span class="ig-hero-pill-ico">🗺️</span>
+          <span class="ig-hero-pill-txt">
+            <strong>Sezione Mappe</strong>
+            <small>80 Fogli, Immobili &amp; GPS Favara</small>
+          </span>
         </button>
-
-        <button type="button" class="home-tile-card" id="tileNuoviAnnunci" data-tile-step="1" data-tile-sub="privati">
-          <span class="tile-red-badge" id="tileBadgeAnnunci" style="display:none;">0</span>
-          <div class="tile-icon-wrap">📢</div>
-          <div class="tile-title">Nuovi Annunci</div>
-          <div class="tile-sub">Privati &amp; Agenzie</div>
+        <button type="button" class="ig-hero-pill gold-accent" data-tile-step="1" data-tile-sub="privati">
+          <span class="ig-hero-pill-ico">🃏</span>
+          <span class="ig-hero-pill-txt">
+            <strong>Annunci ⬅️ / ➡️</strong>
+            <small>Vai avanti e indietro 1-mano</small>
+          </span>
         </button>
-
-        <button type="button" class="home-tile-card" id="tileCaricaDrive" data-tile-step="3" data-tile-sub="upload">
-          <span class="tile-red-badge tile-amber-badge" id="tileBadgeDriveQueue" style="display:none;">0</span>
-          <span class="tile-red-badge" id="tileBadgeGalleryScan" style="display:none; left:10px; right:auto; background:#0284c7;"></span>
-          <div class="tile-icon-wrap">☁️</div>
-          <div class="tile-title">Carica su Drive</div>
-          <div class="tile-sub">Scheda &amp; Velocità Live</div>
+        <button type="button" class="ig-hero-pill" onclick="window.uiGoStep && window.uiGoStep(6); if(window.caricaAnnunciPubblicatiXML) window.caricaAnnunciPubblicatiXML(false);">
+          <span class="ig-hero-pill-ico">🏠</span>
+          <span class="ig-hero-pill-txt">
+            <strong>Vetrina Agenzia</strong>
+            <small>Schede scorrevoli &amp; Mappa</small>
+          </span>
         </button>
-
-        <button type="button" class="home-tile-card" id="tileMontaVideo" data-tile-step="4">
-          <span class="tile-red-badge tile-amber-badge" id="tileBadgeClip" style="display:none;">0</span>
-          <div class="tile-icon-wrap">🎬</div>
-          <div class="tile-title">Monta Video</div>
-          <div class="tile-sub">Timeline &amp; Reel 9:16</div>
-        </button>
-
-        <button type="button" class="home-tile-card" id="tileAcquirenti" data-tile-step="2">
-          <span class="tile-red-badge tile-amber-badge" id="tileBadgeAcquirenti" style="display:none;">0</span>
-          <div class="tile-icon-wrap">🤝</div>
-          <div class="tile-title">Acquirenti &amp; Mutuo</div>
-          <div class="tile-sub">Incroci AI &amp; Rata</div>
-        </button>
-
-        <button type="button" class="home-tile-card" id="tileVisiteLive" data-tile-step="5">
-          <div class="tile-icon-wrap">📺</div>
-          <div class="tile-title">Visite &amp; Live TV</div>
-          <div class="tile-sub">Agenda &amp; Regia DarIA</div>
+        <button type="button" class="ig-hero-pill kids-accent" data-tile-step="3">
+          <span class="ig-hero-pill-ico">☁️</span>
+          <span class="ig-hero-pill-txt">
+            <strong>Drive &amp; Galleria</strong>
+            <small>Cartelle clienti, foto &amp; grafiche</small>
+          </span>
         </button>
       </div>
 
-      <div style="margin-top:10px; background:#ffffff; border:2px solid #881337; border-radius:16px; padding:12px 14px; display:flex; justify-content:space-between; align-items:center; gap:10px; flex-wrap:wrap;">
-        <div>
-          <strong style="font-size:13.5px; color:#881337;">📋 Documenti da Compilare — Immobiliare Giancani</strong>
-          <div style="font-size:11.5px; color:#475569; margin-top:2px;">Modulo Incarico di Vendita (6 settori: Prefill Sheet, Provvigioni, Catasto, OCR/OTP, AML, Firma &amp; PDF) e Foglio Visita.</div>
-        </div>
-        <div style="display:flex; gap:6px; flex-wrap:wrap;">
-          <button type="button" class="btn btn-gold btn-sm" data-home-vnd-sub="incarico" style="width:auto; background:#881337; border-color:#881337;">📄 Incarico di Vendita</button>
-          <button type="button" class="btn btn-emerald btn-sm" data-home-vnd-sub="fogli_visita" style="width:auto;">📝 Foglio Visita</button>
-          <button type="button" class="btn btn-cyan btn-sm" data-home-vnd-sub="documenti_clienti" style="width:auto;">📂 Checklist Documenti</button>
-          <button type="button" class="btn btn-outline btn-sm" data-home-vnd-sub="analisi_ag" style="width:auto; border-color:#1e3a8a; color:#1e3a8a; font-weight:800;">🏛️ Analisi Legale (AG)</button>
-        </div>
-      </div>
-
-      <!-- SPAZIO APPOSITO PROMEMORIA: PUBBLICITÀ PORTALI 48 NAZIONI (ORE 10:00 & 19:00) -->
-      <div id="homePromoPortaliReminderCard" style="margin-top:12px; background:linear-gradient(135deg,#0f172a,#1e3a8a); color:#fff; border:2px solid #f59e0b; border-radius:16px; padding:12px 14px; box-shadow:0 6px 18px rgba(15,23,42,0.18);">
-        <div style="display:flex; justify-content:space-between; align-items:flex-start; gap:8px; flex-wrap:wrap;">
-          <div>
-            <strong style="font-size:13.5px; color:#fbbf24;">🌍 Promemoria: Pubblicità Portali 48 Nazioni (Storie 10:00 &amp; 19:00)</strong>
-            <div id="homePromoPortaliSummary" style="font-size:11.5px; color:#e2e8f0; margin-top:4px; line-height:1.45;">
-              2 volte al giorno (ore <strong>10:00</strong> e <strong>19:00</strong>) nelle Storie + <strong>Meta Threads (@giancani_immobiliare)</strong> con le <strong>14 grafiche</strong> (incluse le 3 nuove 48 Nazioni), colori diversi ad ogni passaggio, link portali, <strong>5 lingue (IT/EN/FR/DE/ES)</strong> e immobile random dallo Sheet (Colonna F).
-            </div>
-            <div id="homeBadgeThreadsToken" style="display:inline-block; margin-top:6px; padding:3px 9px; border-radius:999px; font-size:11px; font-weight:700; background:#7f1d1d; color:#fecaca;">🧵 Threads: verifica token in corso...</div>
-            <div id="homePromoPortaliNotaPreview" style="display:none; margin-top:6px; padding:6px 9px; background:rgba(251,191,36,0.16); border-left:3px solid #fbbf24; border-radius:6px; font-size:11.5px; color:#fef08a;"></div>
+      <!-- SCOMPARTIMENTO 1: DOCUMENTI, CONTRATTI & ANALISI LEGALE -->
+      <div class="ig-scomp-section">
+        <div class="ig-scomp-banner">
+          <img src="./assets/home/scomp_documenti.jpg" alt="Documenti e Contratti Immobiliare Giancani">
+          <div class="ig-scomp-banner-overlay">
+            <span class="ig-scomp-tag">Scompartimento 1</span>
+            <div class="ig-scomp-title">Documenti, Contratti &amp; Controllo Legale</div>
+            <div class="ig-scomp-desc">Incarichi con Compositore Smart, Fogli Visita OTP, Checklist Clienti &amp; Bot Agrigento</div>
           </div>
-          <button type="button" id="btnHomeOpenPromoPortaliReminder" class="btn btn-gold btn-sm" style="width:auto; white-space:nowrap;">⚙️ Apri / Modifica</button>
+        </div>
+        <div class="ig-scomp-grid">
+          <button type="button" class="ig-scomp-card" data-home-vnd-sub="incarico">
+            <div class="ig-scomp-card-head"><span class="ig-scomp-card-ico">📄</span><strong>Incarico di Vendita</strong></div>
+            <small>Multi-file PDF/JPG, 2ª finestra Compositore, Catasto, Prezzo Mercato, OTP, Privacy Vendi &amp; PDF</small>
+          </button>
+          <button type="button" class="ig-scomp-card" data-home-vnd-sub="fogli_visita">
+            <div class="ig-scomp-card-head"><span class="ig-scomp-card-ico">📝</span><strong>Foglio Visita</strong></div>
+            <small>OCR Carta Identità via Bot + Google Foto, clausole legali, OTP, firma touch &amp; PDF</small>
+          </button>
+          <button type="button" class="ig-scomp-card" data-home-vnd-sub="documenti_clienti">
+            <div class="ig-scomp-card-head"><span class="ig-scomp-card-ico">📂</span><strong>Checklist Documenti</strong></div>
+            <small>Cliente x cliente su Sheet: WhatsApp, Drive, Email, Google Foto, Altro, Carta + Dottorino</small>
+          </button>
+          <button type="button" class="ig-scomp-card" data-home-vnd-sub="analisi_ag">
+            <div class="ig-scomp-card-head"><span class="ig-scomp-card-ico">🏛️</span><strong>Analisi Legale (AG)</strong></div>
+            <small>Multi-file 43 comuni: prima ciò che NON VA con evidenziatori, cartella Drive &amp; consigli</small>
+          </button>
         </div>
       </div>
 
-      <div style="margin-top:10px; background:#ffffff; border:2px solid #dc2626; border-radius:16px; padding:12px 14px; display:flex; justify-content:space-between; align-items:center; gap:10px; flex-wrap:wrap;">
-        <div>
-          <strong style="font-size:13.5px; color:#dc2626;">🔐 App Venditori: Invito &amp; Monitor Pubblicazioni</strong>
-          <div style="font-size:11.5px; color:#475569; margin-top:2px;">Incrocia gli immobili sullo Sheet per invitare il venditore (con link download app) e gestisci le storie pubblicate.</div>
+      <!-- SCOMPARTIMENTO 2: ACQUISIZIONE IMMOBILI & CLIENTI -->
+      <div class="ig-scomp-section">
+        <div class="ig-scomp-banner">
+          <img src="./assets/home/scomp_acquisizione.jpg" alt="Acquisizione Immobili e Clienti">
+          <div class="ig-scomp-banner-overlay">
+            <span class="ig-scomp-tag">Scompartimento 2</span>
+            <div class="ig-scomp-title">Acquisizione Immobili &amp; Clienti</div>
+            <div class="ig-scomp-desc">Cacciatore anti-doppioni per Città, Acquirenti/Mutuo e Gestione App Venditori</div>
+          </div>
         </div>
-        <div style="display:flex; gap:6px; flex-wrap:wrap;">
-          <button type="button" id="btnHomeOpenInvito" class="btn btn-gold btn-sm" style="width:auto;">💌 Invito</button>
-          <button type="button" class="btn btn-primary btn-sm" data-tile-step="7" style="width:auto; background:#dc2626; border-color:#dc2626;">📊 Apri Monitor</button>
+        <div class="ig-scomp-grid">
+          <button type="button" class="ig-scomp-card full-span" data-tile-step="10" style="background:linear-gradient(135deg,#0f172a 0%,#1b365d 60%,#065f46 100%);color:#fff;border:2px solid #f59e0b;box-shadow:0 6px 18px rgba(15,23,42,0.18);">
+            <div class="ig-scomp-card-head"><span class="ig-scomp-card-ico">🗺️</span><strong style="color:#fde047;font-size:14px;">Immobiliare Giancani Maps — Favara (OpenStreetMap)</strong></div>
+            <small style="color:#e2e8f0;">80 fogli, 38.186 particelle, 810 proprietari/atti, <strong>Misura metri quadri</strong>, <strong>Apri Privati</strong>, menu <strong>Agenzie</strong> con loghi, Pin Google Maps, Rubrica &amp; Muse</small>
+          </button>
+          <button type="button" class="ig-scomp-card home-tile-card" id="tileNuoviAnnunci" data-tile-step="1" data-tile-sub="privati" style="min-height:auto;">
+            <span class="tile-red-badge" id="tileBadgeAnnunci" style="display:none;">0</span>
+            <div class="ig-scomp-card-head"><span class="ig-scomp-card-ico">📢</span><strong>Cacciatore Annunci</strong></div>
+            <small>Filtro Città, anti-doppioni/anti-spam, frecce avanti/indietro, valutazione €/metro quadro</small>
+          </button>
+          <button type="button" class="ig-scomp-card home-tile-card" id="tileAcquirenti" data-tile-step="2" style="min-height:auto;">
+            <span class="tile-red-badge tile-amber-badge" id="tileBadgeAcquirenti" style="display:none;">0</span>
+            <div class="ig-scomp-card-head"><span class="ig-scomp-card-ico">🤝</span><strong>Acquirenti &amp; Mutuo</strong></div>
+            <small>Schede acquirenti, incroci automatici AI con immobili e simulatore rata mutuo</small>
+          </button>
+          <button type="button" class="ig-scomp-card" id="btnHomeOpenInvito">
+            <div class="ig-scomp-card-head"><span class="ig-scomp-card-ico">💌</span><strong>Invito App Venditori</strong></div>
+            <small>Crea e invia credenziali su LOGIN_VENDITORI con link download app proprietari</small>
+          </button>
+          <button type="button" class="ig-scomp-card" data-tile-step="7">
+            <div class="ig-scomp-card-head"><span class="ig-scomp-card-ico">🔐</span><strong>Monitor Venditori</strong></div>
+            <small>Controlla pubblicazioni clienti, modifica login/password e vedi come cliente</small>
+          </button>
+          <button type="button" class="ig-scomp-card full-span" data-home-vnd-sub="suite_pro" style="background:#fefce8;border-color:#f59e0b;">
+            <span class="tile-red-badge" id="badgeScadenzeUrgentiHome" style="display:none;">0</span>
+            <div class="ig-scomp-card-head"><span class="ig-scomp-card-ico">⚡</span><strong>Suite Pro: Scadenze, Preventivo, Esito Visita &amp; Percorso</strong></div>
+            <small>Allerta 60/30/15gg (Incarichi, CDU, APE), follow-up 1–5 al Dottorino, spese acquisto PDF &amp; tappe App Venditori</small>
+          </button>
+        </div>
+      </div>
+
+      <!-- SCOMPARTIMENTO 3: GESTIONE IMMOBILI, DRIVE & PORTALI 48 NAZIONI -->
+      <div class="ig-scomp-section">
+        <div class="ig-scomp-banner">
+          <img src="./assets/home/scomp_immobili.jpg" alt="Gestione Immobili Drive e Portali">
+          <div class="ig-scomp-banner-overlay">
+            <span class="ig-scomp-tag">Scompartimento 3</span>
+            <div class="ig-scomp-title">Immobili, Drive &amp; Portali 48 Nazioni</div>
+            <div class="ig-scomp-desc">Caricamento schede/foto su Drive, Scova Case da Galleria e Feed XML Internazionali</div>
+          </div>
+        </div>
+        <div class="ig-scomp-grid">
+          <button type="button" class="ig-scomp-card home-tile-card full-span" id="tileCaricaDrive" data-tile-step="3" data-tile-sub="upload" style="min-height:auto;">
+            <span class="tile-red-badge tile-amber-badge" id="tileBadgeDriveQueue" style="display:none;">0</span>
+            <span class="tile-red-badge" id="tileBadgeGalleryScan" style="display:none; left:10px; right:auto; background:#0284c7;"></span>
+            <div class="ig-scomp-card-head"><span class="ig-scomp-card-ico">☁️</span><strong>Carica su Drive, Scova Case &amp; Cartelle Vuote</strong></div>
+            <small>Carica foto e descrizioni (Colonna F), scansiona Galleria/Google Foto per anno e genera automaticamente i feed XML</small>
+          </button>
+        </div>
+        <div id="homePromoPortaliReminderCard" style="margin:0 10px 10px; background:linear-gradient(135deg,#0f172a,#1e3a8a); color:#fff; border:1.5px solid #f59e0b; border-radius:13px; padding:10px 12px;">
+          <div style="display:flex; justify-content:space-between; align-items:flex-start; gap:8px; flex-wrap:wrap;">
+            <div>
+              <strong style="font-size:12.5px; color:#fbbf24;">🌍 Pubblicità Portali 48 Nazioni (Storie 10:00 &amp; 19:00)</strong>
+              <div id="homePromoPortaliSummary" style="font-size:11px; color:#e2e8f0; margin-top:3px; line-height:1.4;">
+                2 volte al giorno (10:00 e 19:00) nelle Storie + <strong>Threads</strong> con 14 grafiche, link portali, 5 lingue (IT/EN/FR/DE/ES) e immobile random dallo Sheet.
+              </div>
+              <div id="homeBadgeThreadsToken" style="display:inline-block; margin-top:5px; padding:2px 8px; border-radius:999px; font-size:10.5px; font-weight:700; background:#7f1d1d; color:#fecaca;">🧵 Threads: verifica token in corso...</div>
+              <div id="homePromoPortaliNotaPreview" style="display:none; margin-top:5px; padding:5px 8px; background:rgba(251,191,36,0.16); border-left:3px solid #fbbf24; border-radius:6px; font-size:11px; color:#fef08a;"></div>
+            </div>
+            <button type="button" id="btnHomeOpenPromoPortaliReminder" class="btn btn-gold btn-sm" style="width:auto; white-space:nowrap;">⚙️ Apri / Modifica</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- SCOMPARTIMENTO 4: MARKETING SOCIAL, VIDEO & LIVE TV -->
+      <div class="ig-scomp-section">
+        <div class="ig-scomp-banner">
+          <img src="./assets/home/scomp_marketing.jpg" alt="Marketing Social Video e Live TV">
+          <div class="ig-scomp-banner-overlay">
+            <span class="ig-scomp-tag">Scompartimento 4</span>
+            <div class="ig-scomp-title">Marketing Social, Video &amp; Live TV 24H</div>
+            <div class="ig-scomp-desc">Grafiche 08:40 pronte per i Social, Montatore Reel/Video e Dirette TV YouTube &amp; Facebook</div>
+          </div>
+        </div>
+        <div class="ig-scomp-grid">
+          <button type="button" class="ig-scomp-card home-tile-card" id="tileGrafiche0840" data-tile-step="3" data-tile-sub="grafiche0840" style="min-height:auto;">
+            <span class="tile-red-badge" id="tileBadgeGrafiche" style="display:none;">0</span>
+            <div class="ig-scomp-card-head"><span class="ig-scomp-card-ico">🎨</span><strong>Grafiche 08:40</strong></div>
+            <small>14 stili social, invio con orario, FB/IG/Threads &amp; elimina doppia conferma</small>
+          </button>
+          <button type="button" class="ig-scomp-card home-tile-card" id="tileMontaVideo" data-tile-step="4" style="min-height:auto;">
+            <span class="tile-red-badge tile-amber-badge" id="tileBadgeClip" style="display:none;">0</span>
+            <div class="ig-scomp-card-head"><span class="ig-scomp-card-ico">🎬</span><strong>Monta Video</strong></div>
+            <small>Timeline 9:16 / 16:9, durata, velocità riproduzione e annulla/ripristina</small>
+          </button>
+          <button type="button" class="ig-scomp-card home-tile-card full-span" id="tileVisiteLive" data-tile-step="5" style="min-height:auto;">
+            <div class="ig-scomp-card-head"><span class="ig-scomp-card-ico">📺</span><strong>Visite, Agenda &amp; Dirette Live TV 24H (Regia DarIA)</strong></div>
+            <small>YouTube Live 24H, Facebook Live ore 19:00, agenda appuntamenti e strumenti condivisione rapida</small>
+          </button>
         </div>
       </div>
 
@@ -306,6 +397,7 @@
         <div style="display:flex; gap:6px; flex-wrap:wrap;">
           <button type="button" class="btn btn-sm" data-tile-step="8" style="width:auto; background:#075e54; border-color:#075e54; color:#fff;">💬 Apri Caveau</button>
           <button type="button" class="btn btn-sm" data-tile-step="9" style="width:auto; background:#1e3a8a; border-color:#1e3a8a; color:#fff;">📐 Ufficio Tecnico</button>
+          <button type="button" class="btn btn-sm" data-tile-step="10" style="width:auto; background:#b45309; border-color:#b45309; color:#fff;">🗺️ Giancani Maps</button>
         </div>
       </div>
     </section>
@@ -330,6 +422,7 @@
           <button type="button" class="annunci-top-pill active" data-ann-top="privati">👤 Privati <span class="sub-badge" id="badgeVndPrivatiSwipe">0</span></button>
           <button type="button" class="annunci-top-pill" data-ann-top="senza_numero">📭 Senza Tel <span class="sub-badge" id="badgeVndSenzaSwipe">0</span></button>
           <button type="button" class="annunci-top-pill" data-ann-top="agenzie">🏢 Agenzie <span class="sub-badge" id="badgeVndAgenzieSwipe">0</span></button>
+          <button type="button" class="annunci-top-pill" data-ann-top="immobiliare_it">🏠 Immobiliare.it <span class="sub-badge" id="badgeVndImmobiliareItSwipe">0</span></button>
           <button type="button" class="annunci-top-pill" data-ann-top="contattati">✅ Contattati <span class="sub-badge" id="badgeVndContattatiSwipe">0</span></button>
           <button type="button" class="annunci-top-pill" data-home-vnd-sub="fogli_visita">📝 Foglio Visita</button>
           <button type="button" class="annunci-top-pill" data-home-vnd-sub="incarico">📄 Incarico</button>
@@ -342,6 +435,7 @@
           <select id="selVndCittaSwipe" style="flex:1; min-width:170px; font-weight:700;">
             <option value="TUTTI">📍 Tutte le Città</option>
           </select>
+          <button id="btnToggleRibassiGlobalSwipe" type="button" class="btn btn-outline btn-sm" style="width:auto;">📉 Solo Ribassi</button>
           <button id="btnResetVndCittaSwipe" type="button" class="btn btn-outline btn-sm" style="width:auto; display:none;">✕ Tutte</button>
         </div>
 
@@ -351,6 +445,7 @@
             <option value="TUTTE">🏢 Tutte le Agenzie Concorrenti</option>
           </select>
         </div>
+        <div id="vndAgenzieSubmenuBox" style="display:none; margin-top:8px;"></div>
 
         <!-- Configurazione Messaggio & Video YT (collassabile) -->
         <div id="vndConfigMsgBox" style="display:none; background:#fffbeb; border:1px solid #fde68a; border-radius:12px; padding:12px; margin-top:10px;">
@@ -1131,6 +1226,15 @@
           </div>
           <div id="docCliDoctorBox" style="margin-bottom:10px;"></div>
           <div id="docCliChecklistWrap"></div>
+
+          <div style="margin-top:12px;background:#fffbeb;border:1.5px solid #d97706;border-radius:12px;padding:10px;">
+            <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;">
+              <strong style="font-size:13px;color:#92400e;">🛡️ Coda Upload Sicuro Clienti (Quarantena)</strong>
+              <button id="btnSpLoadQuarantena" type="button" class="btn btn-outline btn-sm" style="width:auto;">🔄 Controlla</button>
+            </div>
+            <div style="font-size:11px;color:#78350f;margin:4px 0 6px;">File caricati da <em>Vendi Con Giancani Immo</em> (verificati Magic Bytes, salvati su Drive privato, zero contatto col Raspberry). Approva per spostarli in archivio definitivo.</div>
+            <div id="spQuarantenaList"></div>
+          </div>
         </div>
       </div>
 
@@ -1145,8 +1249,9 @@
           </p>
           <div class="grid-2">
             <select id="agAnComune"><option value="Favara">Favara</option></select>
-            <input id="agAnCliente" type="text" placeholder="Nome Cliente / Proprietario">
+            <input id="agAnCliente" type="text" placeholder="Nome Proprietario (per Cartella Drive)">
           </div>
+          <input id="agAnNomeImmobile" type="text" placeholder="Nome Immobile (es. Villa Via Roma — nome Cartella Drive)" style="margin-top:6px;">
           <input id="agAnIndirizzo" type="text" placeholder="Indirizzo / Contrada / Località" style="margin-top:6px;">
           <div class="grid-3" style="margin-top:6px;display:grid;grid-template-columns:repeat(3,1fr);gap:6px;">
             <input id="agAnFoglio" type="text" placeholder="Foglio">
@@ -1161,11 +1266,99 @@
               <button id="btnAgAnClearFiles" type="button" class="btn btn-outline btn-sm" style="width:auto;display:none;">🗑️ Svuota</button>
             </div>
             <input id="inpAgAnFiles" type="file" multiple accept="image/*,application/pdf,.pdf,.jpg,.jpeg,.png" style="display:none;">
+            <label style="display:flex;align-items:center;gap:6px;margin-top:6px;font-size:11.5px;font-weight:700;color:#0f766e;">
+              <input id="chkAgAnAutoMergePdf" type="checkbox" checked> Unisci automaticamente tutti i file in 1 unico PDF (pronto per Clienti / Notaio / Geometra)
+            </label>
             <div id="agAnFilesQueue" style="margin-top:6px;display:flex;flex-direction:column;gap:4px;"></div>
           </div>
-          <button id="btnAgAnRun" type="button" class="btn btn-gold" style="margin-top:10px;width:100%;background:#1e3a8a;color:#fff;border-color:#1e3a8a;">🔍 Avvia Analisi Tecnico-Legale (Bot AG)</button>
+          <div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:10px;">
+            <button id="btnAgAnRun" type="button" class="btn btn-gold" style="flex:1.4;background:#1e3a8a;color:#fff;border-color:#1e3a8a;">🔍 Avvia Analisi Tecnico-Legale (Bot AG)</button>
+            <button id="btnAgMergeOnly" type="button" class="btn btn-emerald" style="flex:1;font-weight:800;">📑 Unisci in Unico PDF</button>
+            <button id="btnAgOpenStorico" type="button" class="btn btn-outline" style="flex:1;border-color:#1e3a8a;color:#1e3a8a;font-weight:800;">📂 Storico Pratiche</button>
+          </div>
+          <div id="agStoricoBox" style="display:none;margin-top:8px;"></div>
           <div id="agAnStatus" class="muted" style="font-size:11.5px;font-weight:700;margin-top:8px;"></div>
           <div id="agAnResultBox" style="display:none;margin-top:10px;"></div>
+        </div>
+      </div>
+
+      <!-- ════════════════════════════════════════════════════════════════════
+           SUITE PRO GIANCANI: SCADENZE, ESITO VISITE, PERCORSO & PREVENTIVO
+           ════════════════════════════════════════════════════════════════════ -->
+      <div id="vndPanelSuitePro" style="display:none;">
+        <div class="card" style="border:2px solid #d97706;">
+          <h2 style="margin:0 0 6px;color:#b45309;">⏰ Allerta Scadenze (60 / 30 / 15 gg)</h2>
+          <p class="muted" style="margin:0 0 8px;font-size:12px;">Incarichi di vendita, CDU (1 anno) e APE in scadenza.</p>
+          <div class="grid-2">
+            <select id="spScadTipo">
+              <option value="INCARICO">Incarico</option>
+              <option value="CDU">CDU (1 anno)</option>
+              <option value="APE">APE</option>
+              <option value="ALTRO">Altro</option>
+            </select>
+            <input id="spScadData" type="date">
+          </div>
+          <input id="spScadTitolo" type="text" placeholder="Titolo (es. Villa Rossi Via Roma)" style="margin-top:6px;">
+          <input id="spScadNote" type="text" placeholder="Nota opzionale" style="margin-top:6px;">
+          <button id="btnSpAddScad" type="button" class="btn btn-gold btn-sm" style="width:100%;margin-top:6px;">➕ Aggiungi Scadenza</button>
+          <div id="spScadStatus" class="muted" style="font-size:11.5px;margin-top:6px;"></div>
+          <div id="spScadenzeList" style="margin-top:8px;"></div>
+        </div>
+
+        <div class="card" style="border:2px solid #059669;">
+          <h2 style="margin:0 0 6px;color:#065f46;">📲 Esito Visita (1–5) → Dottorino Venditori</h2>
+          <input id="spEsitoImmobile" type="text" placeholder="Immobile visitato (es. Appartamento Via Roma)">
+          <input id="spEsitoTel" type="tel" placeholder="Telefono acquirente (per WhatsApp)" style="margin-top:6px;">
+          <button id="btnSpSendEsitoWa" type="button" class="btn btn-emerald btn-sm" style="width:100%;margin-top:6px;">💬 Invia Link Feedback 1–5 su WhatsApp</button>
+          <div class="grid-2" style="margin-top:8px;">
+            <select id="spEsitoLivello">
+              <option value="1">1 🤔 Ci deve pensare</option>
+              <option value="2">2 😐 Valuta altro</option>
+              <option value="3" selected>3 😊 È piaciuto</option>
+              <option value="4">4 😍 Molto piaciuto</option>
+              <option value="5">5 🤩 Forse fa proposta!</option>
+            </select>
+            <button id="btnSpSaveEsitoNow" type="button" class="btn btn-outline btn-sm">💾 Registra Subito</button>
+          </div>
+          <div id="spEsitoStatus" class="muted" style="font-size:11.5px;margin-top:6px;"></div>
+        </div>
+
+        <div class="card" style="border:2px solid #162a45;">
+          <h2 style="margin:0 0 6px;color:#162a45;">🗺️ Tappa Percorso Vendita (App Venditori)</h2>
+          <input id="spPercClienteRef" type="text" placeholder="Rif. Cliente/Immobile (lascia vuoto per tutti)">
+          <div class="grid-2" style="margin-top:6px;">
+            <select id="spPercStep">
+              <option value="1">1. Incarico Firmato</option>
+              <option value="2">2. Verifica Documenti</option>
+              <option value="3" selected>3. Online su 48 Portali</option>
+              <option value="4">4. Visite &amp; Sopralluoghi</option>
+              <option value="5">5. Proposta &amp; Rogito</option>
+            </select>
+            <button id="btnSpSavePercorso" type="button" class="btn btn-primary btn-sm">🚀 Aggiorna App</button>
+          </div>
+          <input id="spPercNota" type="text" placeholder="Messaggio del Dottorino (es. Tutto online!)" style="margin-top:6px;">
+          <div id="spPercStatus" class="muted" style="font-size:11.5px;margin-top:6px;"></div>
+        </div>
+
+        <div class="card" style="border:2px solid #0f766e;">
+          <h2 style="margin:0 0 6px;color:#0f766e;">💶 Preventivo Spese Acquisto &amp; Stima</h2>
+          <div class="grid-2">
+            <input id="spPrevPrezzo" type="number" placeholder="Prezzo (€ es. 95000)">
+            <input id="spPrevMq" type="number" placeholder="Metri quadri (es. 110)">
+          </div>
+          <div class="grid-2" style="margin-top:6px;">
+            <input id="spPrevCitta" type="text" value="Favara" placeholder="Città">
+            <input id="spPrevRendita" type="number" placeholder="Rendita catastale (opz.)">
+          </div>
+          <label style="display:flex;align-items:center;gap:6px;margin-top:6px;font-size:12px;">
+            <input id="spPrevPrimaCasa" type="checkbox" checked> Agevolazione Prima Casa (2%)
+          </label>
+          <div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:8px;">
+            <button id="btnSpCalcPrev" type="button" class="btn btn-emerald btn-sm" style="flex:1;">🧮 Calcola</button>
+            <button id="btnSpWaPrev" type="button" class="btn btn-outline btn-sm" style="flex:1;">💬 WhatsApp</button>
+            <button id="btnSpPrintPrev" type="button" class="btn btn-cyan btn-sm" style="flex:1;">🖨️ PDF</button>
+          </div>
+          <div id="spPrevResult" style="margin-top:8px;"></div>
         </div>
       </div>
       </div><!-- fine #vndClassicModeWrap -->
@@ -1360,8 +1553,6 @@
                 <option value="editorial">📰 Editorial Magazine Chic</option>
                 <option value="marketing_banner">📢 Marketing Banner 3D</option>
                 <option value="cam_hero_badge">🎯 Hero Badge Prestige</option>
-                <option value="visibilita_portali">🌐 Più Visibilità Portali</option>
-                <option value="terrazzo_prezzo_badge">🏡 Terrazzo &amp; Prezzo Hero</option>
                 <option value="tempocasa_multiphoto">🖼️ Multi-Foto Galleria</option>
                 <option value="al_tuo_fianco_passo_dopo_passo">🤝 Al Tuo Fianco Passo Dopo Passo</option>
                 <option value="servizi_360">⭐ Servizi 360° Immobiliare Giancani</option>
@@ -2422,6 +2613,33 @@
         </div>
       </div>
 
+      <!-- SOTTOTITOLI DINAMICI REELS / TIKTOK (STEP 1: WORD-LEVEL + KARAOKE) -->
+      <div class="card" id="reelsSubsCard" style="border:2px solid #7c3aed;">
+        <h2 style="margin:0 0 6px;color:#5b21b6;">🎙️ Sottotitoli Dinamici Reels / TikTok (In-App)</h2>
+        <p class="muted" style="margin:0 0 10px;font-size:12px;">
+          Tutto dentro l'APK: carica un video parlato dal telefono, estrae la voce parola per parola con timestamp precisi e mostra subito l'anteprima Karaoke sincronizzata.
+        </p>
+        <input id="inpReelsSubVideo" type="file" accept="video/*" style="width:100%;margin-bottom:8px;">
+        <button id="btnRsTranscribe" type="button" class="btn btn-gold" style="width:100%;background:#6d28d9;color:#fff;border-color:#6d28d9;">🎙️ Trascrivi Voce (Word-Level Groq Whisper)</button>
+        <div id="rsStatusMsg" class="muted" style="font-size:11.5px;font-weight:700;margin-top:8px;"></div>
+
+        <div style="margin-top:10px;background:#0f172a;border-radius:14px;padding:8px;text-align:center;">
+          <video id="rsVideoEl" playsinline preload="metadata" style="display:none;"></video>
+          <canvas id="rsPreviewCanvas" width="540" height="960" style="max-width:100%;max-height:360px;border-radius:10px;background:#000;"></canvas>
+          <div style="display:flex;align-items:center;gap:8px;margin-top:8px;">
+            <button id="btnRsPlayPause" type="button" class="btn btn-emerald btn-sm" style="width:auto;">▶️ Play Anteprima</button>
+            <input id="rsSeekRange" type="range" min="0" max="1000" value="0" style="flex:1;">
+            <span id="rsTimeLabel" style="color:#e2e8f0;font-size:11px;font-weight:700;min-width:68px;">0.0s</span>
+          </div>
+        </div>
+
+        <div id="rsMiniEditorSlot" style="margin-top:10px;"></div>
+        <div style="margin-top:10px;">
+          <strong style="font-size:12px;color:#0f172a;display:block;margin-bottom:5px;">⏱️ Parole Trascritte (tocca una parola per saltare al punto esatto):</strong>
+          <div id="rsWordsList" style="display:flex;flex-wrap:wrap;gap:5px;max-height:160px;overflow-y:auto;"></div>
+        </div>
+      </div>
+
       <!-- MODULI STUDIO VIDEO, BOT STORIE 15M & EDITOR DARIA -->
       <div class="card">
         <h2>🤖 Bot Storie 15 Minuti, Video Editor &amp; Report (DarIA)</h2>
@@ -2627,6 +2845,7 @@
         </div>
 
         <div id="annunciPubblicatiStatus" style="font-size:12px;color:#334155;font-weight:700;margin-bottom:10px;">Caricamento annunci dal feed XML in corso...</div>
+        <div id="annunciXmlSingleCarousel" class="ig-xml-carousel-box" style="display:none;"></div>
         <div id="annunciPubblicatiGrid" style="display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:14px;"></div>
       </div>
     </section>
@@ -2832,6 +3051,53 @@
     <!-- STEP 9: UFFICIO TECNICO -->
     <section class="step-panel" data-step="9" id="step-ufficio-tecnico">
       <div id="sezioneTecnicoRoot"></div>
+    </section>
+
+    <!-- STEP 10: IMMOBILIARE GIANCANI MAPS (OPENSTREETMAP CATASTO FAVARA D514) -->
+    <section class="step-panel" data-step="10" id="step-giancani-maps">
+      <div id="favaraMapsRoot"></div>
+    </section>
+
+    <section class="step-panel" data-step="11" id="step-bimbi-musica-fermo">
+      <div class="card" style="background:linear-gradient(135deg,#0f172a 0%,#1e293b 100%);color:#fff;border:2px solid #fb923c;">
+        <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:10px;">
+          <div>
+            <span style="background:#ea580c;color:#fff;font-size:10.5px;font-weight:900;padding:3px 9px;border-radius:999px;">🅿️ USO ESCLUSIVO DA FERMO</span>
+            <h2 style="margin:6px 0 2px;color:#fef08a;">🧸 Sala Video Bimbi &amp; Video Musicali</h2>
+            <p style="margin:0;font-size:12px;color:#cbd5e1;">Carica i tuoi MP4 dal telefono (anche offline), guarda cartoni o video musicali con Blocco Bimbi — <strong>Immobiliare Giancani</strong></p>
+          </div>
+          <button type="button" class="btn btn-gold btn-sm" style="width:auto;" onclick="igAttivaBloccoBimbi(true)">🔒 Blocco Bimbi</button>
+        </div>
+
+        <div style="position:relative;background:#000;border:2px solid #38bdf8;border-radius:16px;overflow:hidden;margin-bottom:10px;">
+          <video id="igParkedVideoPlayer" controls playsinline style="width:100%;max-height:260px;display:block;background:#000;"></video>
+          <div id="igChildLockLayer" style="display:none;position:absolute;inset:0;background:rgba(0,0,0,0.08);z-index:20;align-items:flex-start;justify-content:flex-end;padding:10px;">
+            <button type="button" onclick="igSbloccaBimbiTap()" style="background:#dc2626;color:#fff;border:2px solid #fef08a;border-radius:999px;padding:7px 13px;font-size:12px;font-weight:900;box-shadow:0 4px 12px rgba(0,0,0,0.4);">🔒 Tocca 3 volte per sbloccare</button>
+          </div>
+        </div>
+
+        <div id="igParkedNowTitle" style="font-size:14.5px;font-weight:900;color:#fef08a;margin-bottom:8px;">Seleziona un cartone, video musicale o carica i tuoi MP4</div>
+
+        <div style="display:flex;gap:8px;margin-bottom:12px;">
+          <button type="button" class="btn btn-outline btn-sm" style="flex:1;background:#334155;color:#fff;border-color:#64748b;font-weight:800;" onclick="igParkedStep(-1)">⏮️ Indietro</button>
+          <button type="button" class="btn btn-cyan btn-sm" style="flex:1;font-weight:800;" onclick="igParkedTogglePlay()">⏯️ Play / Pausa</button>
+          <button type="button" class="btn btn-gold btn-sm" style="flex:1;font-weight:800;" onclick="igParkedStep(1)">Avanti ⏭️</button>
+        </div>
+
+        <label class="btn btn-emerald" style="display:flex;align-items:center;justify-content:center;gap:8px;margin-bottom:12px;cursor:pointer;font-weight:900;">
+          📂 Scegli Video MP4 Bimbi / Musica dal Telefono (Offline)
+          <input id="igLocalVideoInput" type="file" accept="video/*" multiple style="display:none;" onchange="igLoadLocalVideos(this.files)">
+        </label>
+
+        <div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:12px;">
+          <a href="https://www.youtubekids.com/" target="_blank" rel="noopener" class="btn btn-outline btn-sm" style="width:auto;background:#1e3a8a;color:#fff;text-decoration:none;">🌈 YouTube Kids</a>
+          <a href="https://www.youtube.com/results?search_query=canzoni+per+bambini+cartoni" target="_blank" rel="noopener" class="btn btn-outline btn-sm" style="width:auto;background:#7c3aed;color:#fff;text-decoration:none;">🎵 Video Musicali &amp; Bimbi</a>
+          <a href="https://www.raiplay.it/dirette/raiyoyo" target="_blank" rel="noopener" class="btn btn-outline btn-sm" style="width:auto;background:#0284c7;color:#fff;text-decoration:none;">📺 RaiPlay YoYo</a>
+          <a href="https://www.youtube.com/@immobiliaregiancani761/live" target="_blank" rel="noopener" class="btn btn-outline btn-sm" style="width:auto;background:#b91c1c;color:#fff;text-decoration:none;">🔴 Diretta 24H Giancani</a>
+        </div>
+
+        <div id="igParkedPlaylistBox" style="display:flex;flex-direction:column;gap:8px;"></div>
+      </div>
     </section>
   </main>
 
@@ -3092,7 +3358,8 @@
   <!-- BARRA INFERIORE MODERNA OPZIONE 1 (4 VOCI + PULSANTE CENTRALE ORO +) -->
   <nav class="bottom-nav op1-nav">
     <button type="button" class="nav-btn active" data-step="0"><span>🏠</span>Home</button>
-    <button type="button" class="nav-btn" data-step="1" style="position:relative;"><span>📢</span>Annunci<span id="navBadgeAnnunci" style="display:none;position:absolute;top:4px;right:14px;background:#ef4444;color:#fff;font-size:10px;font-weight:900;min-width:16px;height:16px;border-radius:999px;align-items:center;justify-content:center;padding:0 4px;">0</span></button>
+    <button type="button" class="nav-btn" data-step="1" style="position:relative;"><span>🃏</span>Annunci<span id="navBadgeAnnunci" style="display:none;position:absolute;top:4px;right:10px;background:#ef4444;color:#fff;font-size:10px;font-weight:900;min-width:16px;height:16px;border-radius:999px;align-items:center;justify-content:center;padding:0 4px;">0</span></button>
+    <button type="button" class="nav-btn" data-step="10"><span>🗺️</span>Mappe</button>
     <div class="nav-plus-slot">
       <button id="btnQuickActionPlus" type="button" class="nav-plus-fab" title="Azione Rapida">+</button>
     </div>
@@ -3108,6 +3375,10 @@
         <button id="btnCloseQuickPlus" type="button" class="btn btn-outline btn-sm">✕</button>
       </div>
       <div class="quick-plus-sheet-grid">
+        <button type="button" class="quick-plus-btn" onclick="window.uiGoStep && window.uiGoStep(10); document.getElementById('modalQuickPlusSheet')?.classList.remove('open','show');" style="background:#fef3c7;border-color:#f59e0b;">
+          <span style="font-size:26px;">🗺️</span>
+          <div><strong style="color:#92400e;">Apri Giancani Maps — Favara</strong><span>Catasto OpenStreetMap, Misura metri quadri, Privati &amp; Agenzie</span></div>
+        </button>
         <button type="button" class="quick-plus-btn" data-quick-plus="upload">
           <span style="font-size:26px;">📸</span>
           <div><strong>Carica Foto/Video su Drive</strong><span>Scheda completa DarIA + controllo velocità MB/s</span></div>
@@ -3682,7 +3953,11 @@
         <input id="incCompPriceInput" type="number" placeholder="Prezzo da scrivere nell'Incarico (€)" style="width:100%;font-weight:800;">
       </div>
 
-      <button id="btnIncCompApplyAll" type="button" class="btn btn-gold" style="width:100%;background:#881337;color:#fff;border-color:#881337;">✅ Applica Tutto all'Incarico (Casa/Terreno, Proprietari, Prezzo &amp; Testo)</button>
+      <div style="display:flex;gap:6px;flex-wrap:wrap;">
+        <button id="btnIncCompMergePdf" type="button" class="btn btn-emerald btn-sm" style="flex:1;font-weight:800;">📑 Unisci File in 1 Unico PDF</button>
+        <button id="btnIncCompApplyAll" type="button" class="btn btn-gold" style="flex:1.4;background:#881337;color:#fff;border-color:#881337;">✅ Applica Tutto all'Incarico</button>
+      </div>
+      <div id="incCompMergeStatus" class="muted" style="font-size:11px;margin-top:6px;display:none;"></div>
     </div>
   </div>
 
@@ -3706,6 +3981,152 @@
   <script src="./js/xml_portali_viewer.js?v=1"></script>
   <script src="./js/video_immobile_window.js?v=1"></script>
   <script src="./js/documenti_clienti.js?v=1"></script>
+  <script src="./js/vendor/pdf-lib.min.js"></script>
+  <script src="./js/vendor/leaflet/leaflet.js"></script>
+  <script src="./js/favara_visura_parser.js?v=10"></script>
+  <script src="./js/sitr_multi_comune.js?v=10"></script>
+  <script src="./js/sitr_vincoli_live.js?v=10"></script>
+  <script src="./js/favara_maps_pro_suite.js?v=10"></script>
+  <script src="./js/favara_maps_onsite_multi.js?v=10"></script>
+  <script src="./js/favara_maps_ui.js?v=10"></script>
+  <script src="./js/pdf_merger.js?v=1"></script>
   <script src="./js/analisi_agrigento.js?v=1"></script>
+  <script src="./js/suite_pro_giancani.js?v=1"></script>
+  <script src="./js/reels_subtitles_ui.js?v=2"></script>
+  <script src="./js/reels_subtitles_editor.js?v=1"></script>
+  <script src="./js/reels_subtitles_export.js?v=1"></script>
+
+  <script id="ig-mappe-carousel-kids-upgrade">
+    (function() {
+      var xmlItems = [];
+      var xmlIdx = 0;
+      function normMetriQuadri(s) {
+        var t = String(s || '').replace(/\b(?:mq\.?|m²|m2)\b/gi, 'metri quadri').trim();
+        if (t && !/Immobiliare Giancani$/i.test(t)) t = t.replace(/[.\s—-]+$/, '') + '. — Immobiliare Giancani';
+        return t;
+      }
+      window.renderXmlSingleSlide = function() {
+        var box = document.getElementById('annunciXmlSingleCarousel');
+        if (!box || !xmlItems.length) return;
+        box.style.display = 'block';
+        var it = xmlItems[xmlIdx];
+        box.innerHTML =
+          '<div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:10px;">' +
+            '<span style="background:#f59e0b;color:#0f172a;font-weight:900;font-size:12px;padding:4px 10px;border-radius:999px;">🏠 Scheda ' + (xmlIdx + 1) + ' di ' + xmlItems.length + '</span>' +
+            '<button type="button" class="btn btn-emerald btn-sm" style="width:auto;" onclick="window.uiGoStep && window.uiGoStep(10)">🗺️ Apri Mappe</button>' +
+          '</div>' +
+          '<div style="display:flex;gap:8px;margin-bottom:10px;">' +
+            '<button type="button" class="btn btn-outline btn-sm" style="flex:1;background:#334155;color:#fef08a;border-color:#f59e0b;font-weight:900;" onclick="window.stepXmlSlide(-1)">⬅️ Indietro</button>' +
+            '<button type="button" class="btn btn-gold btn-sm" style="flex:1;font-weight:900;" onclick="window.stepXmlSlide(1)">Avanti ➡️</button>' +
+          '</div>' +
+          (it.pic ? '<img src="' + it.pic + '" style="width:100%;height:190px;object-fit:cover;border-radius:12px;margin-bottom:10px;">' : '') +
+          '<div style="font-size:16px;font-weight:900;color:#ffffff;margin-bottom:4px;">' + it.title + '</div>' +
+          '<div style="font-size:14px;font-weight:800;color:#4ade80;margin-bottom:6px;">' + it.priceFmt + (it.area ? ' • ' + it.area + ' metri quadri' : '') + (it.city ? ' • ' + it.city : '') + '</div>' +
+          '<div style="font-size:12.5px;color:#e2e8f0;line-height:1.45;margin-bottom:10px;">' + normMetriQuadri(it.content) + '</div>' +
+          '<a href="' + it.url + '" target="_blank" rel="noopener" class="btn btn-cyan btn-sm" style="display:inline-block;width:auto;text-decoration:none;">🌐 Apri Scheda Completa</a>';
+      };
+      window.stepXmlSlide = function(delta) {
+        if (!xmlItems.length) return;
+        xmlIdx = (xmlIdx + delta + xmlItems.length) % xmlItems.length;
+        window.renderXmlSingleSlide();
+      };
+
+      var origCarica = window.caricaAnnunciPubblicatiXML;
+      window.caricaAnnunciPubblicatiXML = function(force) {
+        if (origCarica) origCarica(force);
+        fetch('./data/feed-trovit.xml')
+          .then(function(r) { return r.ok ? r.text() : fetch('https://www.immobiliaregiancani.it/feed-trovit.xml').then(function(r2){return r2.text();}); })
+          .then(function(txt) {
+            var doc = new DOMParser().parseFromString(txt, 'text/xml');
+            var ads = Array.from(doc.querySelectorAll('ad'));
+            if (!ads.length) return;
+            xmlItems = ads.map(function(ad) {
+              var g = function(t) { var e = ad.querySelector(t); return e ? (e.textContent || '').trim() : ''; };
+              var pr = g('price');
+              return {
+                title: g('title') || 'Immobile',
+                url: g('url') || 'https://www.immobiliaregiancani.it/',
+                priceFmt: pr ? ('€ ' + Number(pr).toLocaleString('it-IT')) : 'Trattativa riservata',
+                area: g('floor_area'),
+                city: g('city'),
+                content: g('content'),
+                pic: g('picture_url')
+              };
+            });
+            xmlIdx = 0;
+            window.renderXmlSingleSlide();
+          }).catch(function(){});
+      };
+
+      // Sala Video Bimbi & Musica (Da Fermo)
+      var parkedList = [
+        { title: '🧸 Big Buck Bunny — Cartone Animato Bimbi HD', sub: 'Cartone divertente per la sosta — Immobiliare Giancani', url: 'https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/BigBuckBunny.mp4' },
+        { title: '🐉 Il Draghetto Sintel — Fiaba Animata', sub: 'Storia animata per bambini — Immobiliare Giancani', url: 'https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/Sintel.mp4' },
+        { title: '🎵 Ritmo & Viaggio — Clip Video Musicale', sub: 'Musica e panorami in sosta — Immobiliare Giancani', url: 'https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/ForBiggerJoyrides.mp4' },
+        { title: '🎶 Melodie Relax — Video Musicale Famiglia', sub: 'Intrattenimento musicale da fermo — Immobiliare Giancani', url: 'https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/ForBiggerEscapes.mp4' }
+      ];
+      var pIdx = 0;
+      var unlockTaps = 0;
+      var unlockTimer = null;
+
+      function renderParkedList() {
+        var box = document.getElementById('igParkedPlaylistBox');
+        if (!box) return;
+        box.innerHTML = parkedList.map(function(v, i) {
+          var act = i === pIdx;
+          return '<button type="button" onclick="window.igParkedPlay(' + i + ')" style="text-align:left;padding:10px 12px;border-radius:12px;border:1.5px solid ' + (act ? '#facc15' : '#334155') + ';background:' + (act ? '#1e3a8a' : '#0f172a') + ';color:#fff;cursor:pointer;">' +
+            '<div style="font-weight:800;font-size:13.5px;color:' + (act ? '#fef08a' : '#fff') + ';">' + (act ? '▶️ ' : '🎬 ') + v.title + '</div>' +
+            '<div style="font-size:11.5px;color:#94a3b8;margin-top:2px;">' + v.sub + '</div>' +
+          '</button>';
+        }).join('');
+      }
+      window.igParkedPlay = function(i) {
+        if (!parkedList.length) return;
+        pIdx = (i + parkedList.length) % parkedList.length;
+        var vid = document.getElementById('igParkedVideoPlayer');
+        var lbl = document.getElementById('igParkedNowTitle');
+        if (vid) {
+          vid.src = parkedList[pIdx].url;
+          vid.play().catch(function(){});
+          vid.onended = function() { window.igParkedPlay(pIdx + 1); };
+        }
+        if (lbl) lbl.textContent = (pIdx + 1) + '/' + parkedList.length + ' • ' + parkedList[pIdx].title;
+        renderParkedList();
+      };
+      window.igParkedStep = function(d) { window.igParkedPlay(pIdx + d); };
+      window.igParkedTogglePlay = function() {
+        var vid = document.getElementById('igParkedVideoPlayer');
+        if (!vid) return;
+        if (!vid.src) { window.igParkedPlay(0); return; }
+        if (vid.paused) vid.play().catch(function(){}); else vid.pause();
+      };
+      window.igLoadLocalVideos = function(files) {
+        if (!files || !files.length) return;
+        var added = [];
+        Array.from(files).forEach(function(f) {
+          added.push({
+            title: '📂 ' + f.name.replace(/\.[^.]+$/, ''),
+            sub: 'Tuo video personale offline — Immobiliare Giancani',
+            url: URL.createObjectURL(f)
+          });
+        });
+        parkedList = added.concat(parkedList);
+        window.igParkedPlay(0);
+      };
+      window.igAttivaBloccoBimbi = function(on) {
+        var l = document.getElementById('igChildLockLayer');
+        if (l) l.style.display = on ? 'flex' : 'none';
+        unlockTaps = 0;
+      };
+      window.igSbloccaBimbiTap = function() {
+        unlockTaps++;
+        clearTimeout(unlockTimer);
+        if (unlockTaps >= 3) { window.igAttivaBloccoBimbi(false); }
+        else { unlockTimer = setTimeout(function(){ unlockTaps = 0; }, 1800); }
+      };
+      document.addEventListener('DOMContentLoaded', renderParkedList);
+    })();
+  </script>
+
 </body>
 </html>

@@ -735,6 +735,24 @@ export async function loadCacciatoriDataset() {
   }
 
   if (liveRaw && liveRaw.immobili && typeof liveRaw.immobili === 'object') {
+    // Unisce eventuali alert email di Immobiliare.it se non già presenti nel dataset
+    try {
+      const alertUrl = `${CACCIATORI_SHEET_WEBAPP_URL}?action=get_alert_immobiliare&ts=${Date.now()}`;
+      const resAlert = await fetch(alertUrl, { cache: 'no-store' });
+      if (resAlert.ok) {
+        const txtAlert = await resAlert.text();
+        if (txtAlert && txtAlert.trim().startsWith('{')) {
+          const parsedAlert = JSON.parse(txtAlert);
+          if (parsedAlert && Array.isArray(parsedAlert.items)) {
+            parsedAlert.items.forEach((it) => {
+              if (it && it.id && !liveRaw.immobili[it.id]) {
+                liveRaw.immobili[it.id] = it;
+              }
+            });
+          }
+        }
+      }
+    } catch {}
     const aiCacheMap = (liveRaw.ai_contatto_cache && typeof liveRaw.ai_contatto_cache === 'object') ? liveRaw.ai_contatto_cache : {};
     const mapped = Object.entries(liveRaw.immobili)
       .map(([k, v]) => normalizzaItemCacciatoreLive(v, k, aiCacheMap[k] || null))
@@ -912,7 +930,7 @@ export function calcolaIncrociPerAcquirente(acq, { cacciatori = [], sheetImmobil
     kandidati.push({
       id: it.id,
       sourceKind: 'privato_cacciatori',
-      badgeFonte: it.cat === 'privato' ? '👤 Venditore Privato (Cacciatori)' : '🕵️ Sospetto Privato',
+      badgeFonte: (it.cat === 'privato' ? '👤 Venditore Privato' : '🕵️ Sospetto Privato') + (it.fonte && String(it.fonte).toLowerCase().includes('immobiliare.it') ? ' • Immobiliare.it' : ' (Cacciatori)'),
       titolo: it.titolo,
       comune: it.comune,
       tipologia: it.tipologia,

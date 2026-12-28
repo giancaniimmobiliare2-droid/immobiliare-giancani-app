@@ -173,112 +173,92 @@
     const standalone = Boolean(opts.standalone);
 
     root.innerHTML = `
-      <div class="gm-wrap ${standalone ? 'gm-standalone' : ''}">
-        <div class="gm-topbar">
-          <div class="gm-top-row">
-            <div class="gm-brand">🗺️ Giancani Maps <span class="gm-brand-sub" style="font-weight:600;color:#cbd5e1;font-size:11px;">AG · 11 Comuni</span></div>
-            <div class="gm-search-box">
-              <input id="gmSearchInp" type="search" placeholder="Via, Foglio/Particella/Sub o Cognome →">
-              <button type="button" id="gmBtnSearchPupino" class="gm-search-pupino-btn" title="Trova immobile col Pupino per Via, Foglio, Particella e Sub">
-                ${PUPINO_BTN_SVG}
-              </button>
-              <div id="gmSearchResults" class="gm-search-results"></div>
-              <div id="gmPupinoPopover" class="gm-pupino-popover">
-                <div style="display:flex;justify-content:space-between;align-items:center;">
-                  <strong style="font-size:12.5px;color:#92400e;">🧍‍♂️ Trova Immobile col Pupino</strong>
-                  <button type="button" id="gmClosePupinoPop" style="border:none;background:#f1f5f9;border-radius:6px;padding:2px 7px;cursor:pointer;font-weight:800;">✕</button>
-                </div>
-                <div>
-                  <label>📍 Comune (11 Comuni — incl. San Leone, Vill. Mosè, Giardina Gallotti, Lampedusa)</label>
-                  <select id="gmPopComune">
-                    <option value="D514">Favara (D514)</option>
-                    <option value="A089">Agrigento — San Leone / Vill. Mosè / Giardina G. (A089)</option>
-                    <option value="A351">Aragona (A351)</option>
-                    <option value="C928">Comitini (C928)</option>
-                    <option value="E209">Grotte (E209)</option>
-                    <option value="F299">Porto Empedocle (F299)</option>
-                    <option value="H205">Realmonte (H205)</option>
-                    <option value="I723">Siculiana (I723)</option>
-                    <option value="G282">Palma di Montechiaro (G282)</option>
-                    <option value="E573">Licata (E573)</option>
-                    <option value="E431">Lampedusa e Linosa (E431)</option>
-                  </select>
-                </div>
-                <div>
-                  <label>🛣️ Oppure cerca per Via / Piazza / Frazione</label>
-                  <input id="gmPopVia" type="text" placeholder="Es. San Leone, Villaggio Mosè, Viale Aldo Moro...">
-                </div>
-                <div style="text-align:center;font-size:10px;color:#64748b;font-weight:800;">— DATI CATASTALI ESATTI —</div>
-                <div class="gm-pupino-row3">
-                  <div>
-                    <label>📜 Foglio</label>
-                    <input id="gmPopFoglio" type="number" min="1" max="400" placeholder="Es. 162">
+      <div class="gm-wrap gm-luxury ${standalone ? 'gm-standalone' : ''}">
+        <div class="gm-body">
+          <div id="gmMapEl" class="gm-map"></div>
+
+          <!-- Barra di ricerca flottante stile Google Maps + Stack avvisi senza sovrapposizioni -->
+          <div class="gm-floating-top">
+            <div class="gm-floating-search">
+              <div class="gm-search-box">
+                <span class="gm-search-icon-l">🔍</span>
+                <input id="gmSearchInp" type="search" placeholder="Via, foglio, particella o cognome">
+                <button type="button" id="gmBtnSearchPupino" class="gm-search-pupino-btn" title="Trova immobile col Pupino per Comune, Via, Foglio, Particella e Sub">
+                  ${PUPINO_BTN_SVG}
+                </button>
+                <div id="gmSearchResults" class="gm-search-results"></div>
+                <div id="gmPupinoPopover" class="gm-pupino-popover">
+                  <div style="display:flex;justify-content:space-between;align-items:center;">
+                    <strong style="font-size:12.5px;color:#0F2342;">🧍‍♂️ Trova Immobile col Pupino</strong>
+                    <button type="button" id="gmClosePupinoPop" style="border:none;background:#f1f5f9;border-radius:6px;padding:2px 7px;cursor:pointer;font-weight:800;">✕</button>
                   </div>
                   <div>
-                    <label>🔢 Particella</label>
-                    <input id="gmPopPart" type="text" placeholder="Es. 318">
+                    <label>📍 Comune (11 Comuni — incl. San Leone, Vill. Mosè, Giardina Gallotti, Lampedusa)</label>
+                    <select id="gmPopComune">
+                      <option value="D514">Favara (D514)</option>
+                      <option value="A089">Agrigento — San Leone / Vill. Mosè / Giardina G. (A089)</option>
+                      <option value="A351">Aragona (A351)</option>
+                      <option value="C928">Comitini (C928)</option>
+                      <option value="E209">Grotte (E209)</option>
+                      <option value="F299">Porto Empedocle (F299)</option>
+                      <option value="H205">Realmonte (H205)</option>
+                      <option value="I723">Siculiana (I723)</option>
+                      <option value="G282">Palma di Montechiaro (G282)</option>
+                      <option value="E573">Licata (E573)</option>
+                      <option value="E431">Lampedusa e Linosa (E431)</option>
+                    </select>
                   </div>
                   <div>
-                    <label>🏢 Sub</label>
-                    <input id="gmPopSub" type="text" placeholder="Opz.">
+                    <label>🛣️ Oppure cerca per Via / Piazza / Frazione</label>
+                    <input id="gmPopVia" type="text" placeholder="Es. San Leone, Villaggio Mosè, Viale Aldo Moro...">
                   </div>
-                </div>
-                <div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:2px;">
-                  <button type="button" id="gmPopGoBtn" class="gm-act-btn" style="flex:1.4;justify-content:center;background:linear-gradient(135deg,#f59e0b,#d97706);color:#0f172a;border-color:#b45309;font-weight:900;padding:7px 10px;">🧍‍♂️ Vai all'Immobile &amp; Vedi Dati</button>
-                  <button type="button" id="gmPopDropMapBtn" class="gm-act-btn" style="flex:1;justify-content:center;background:#1b365d;color:#fff;border-color:#1b365d;">👆 Posa su Mappa</button>
+                  <div style="text-align:center;font-size:10px;color:#64748b;font-weight:800;">— DATI CATASTALI ESATTI —</div>
+                  <div class="gm-pupino-row3">
+                    <div>
+                      <label>📜 Foglio</label>
+                      <input id="gmPopFoglio" type="number" min="1" max="400" placeholder="Es. 162">
+                    </div>
+                    <div>
+                      <label>🔢 Particella</label>
+                      <input id="gmPopPart" type="text" placeholder="Es. 318">
+                    </div>
+                    <div>
+                      <label>🏢 Sub</label>
+                      <input id="gmPopSub" type="text" placeholder="Opz.">
+                    </div>
+                  </div>
+                  <div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:2px;">
+                    <button type="button" id="gmPopGoBtn" class="gm-act-btn" style="flex:1.4;justify-content:center;background:#0F2342;color:#D4A017;border-color:#D4A017;font-weight:900;padding:8px 10px;">🧍‍♂️ Vai all'Immobile</button>
+                    <button type="button" id="gmPopDropMapBtn" class="gm-act-btn" style="flex:1;justify-content:center;background:#F4F6FA;color:#0F2342;border-color:#cbd5e1;">👆 Posa</button>
+                  </div>
                 </div>
               </div>
             </div>
-            <button type="button" id="gmBtnGpsNow" class="gm-btn gm-btn-gps" title="Rileva dove ti trovi adesso sul posto col GPS e apri tutti i dati dell'immobile">📍<span class="gm-btn-lbl-hide-mob"> Dove Sono</span></button>
-            <button type="button" id="gmBtnUploadVisuraTop" class="gm-btn gm-btn-visura-top" title="Carica una Visura PDF dell'Agenzia delle Entrate per estrarre proprietario, data/età/luogo di nascita e cercarlo automaticamente in Rubrica">📄<span class="gm-btn-lbl-hide-mob"> Visura PDF</span></button>
-            <button type="button" id="gmBtnToggleDrawer" class="gm-btn gm-btn-menu-toggle" title="Apri o chiudi tutti i pulsanti e filtri">☰ Strumenti</button>
-          </div>
-          <div id="gmToolsDrawer" class="gm-tools-drawer">
-            <div class="gm-drawer-btns">
-              <button type="button" id="gmBtnComuniJump" class="gm-btn" style="background:linear-gradient(135deg,#1d4ed8,#2563eb);color:#fff;border-color:#93c5fd;font-weight:900;" title="Salta a Agrigento, San Leone, Villaggio Mosè, Aragona, Comitini, Grotte, Porto Empedocle, Lampedusa, Siculiana, Realmonte, Licata, Palma">📍 11 Comuni &amp; Zone</button>
-              <button type="button" id="gmBtnMultiMode" class="gm-btn" title="Seleziona più particelle insieme toccandole sulla mappa">✅ Più Particelle (<span id="gmCntMulti">0</span>)</button>
-              <button type="button" id="gmBtnSavedPins" class="gm-btn" title="Apri l'elenco di tutti i pallini salvati con foto e note">📌 Pallini (<span id="gmCntSavedPins">0</span>)</button>
-              <button type="button" id="gmBtnCatastoStyle" class="gm-btn gm-btn-catasto active-catasto" title="Vedi Fogli, tutte le Particelle e i Numeri Particella stile mappa catastale">📜 Fogli &amp; Particelle</button>
-              <button type="button" id="gmBtnApriPrivati" class="gm-btn gm-btn-privati" title="Mostra solo gli immobili di Venditori Privati su mappa">👤 Apri Privati (<span id="gmCntPrivTop">…</span>)</button>
-              <button type="button" id="gmBtnMenuAgenzie" class="gm-btn gm-btn-agenzie" title="Apri Menu e Sotto-menu delle Agenzie Immobiliari con prezzi e tipologie">🏢 Agenzie (<span id="gmCntAgTop">…</span>)</button>
-              <button type="button" id="gmBtnPinMode" class="gm-btn" title="Attiva e tocca la mappa per posare il Pupino e ottenere indicazioni e dati particella">🧍‍♂️ Posa Pupino</button>
-              <button type="button" id="gmBtnMeasureMode" class="gm-btn" title="Disegna un poligono o una linea per misurare metri quadri e perimetro">📐 Misura metri quadri</button>
-              <button type="button" id="gmBtnZoneMode" class="gm-btn" title="Trascina un rettangolo per vedere tutti gli immobili nella zona">▭ Seleziona Zona</button>
-              <label class="gm-btn" title="Importa rubrica .vcf o .csv per suggerimenti omonimi 'Forse è questo'">
-                📒 Rubrica
-                <input id="gmInpRubrica" type="file" accept=".vcf,.csv,.txt" style="display:none;">
-              </label>
-              <button type="button" id="gmBtnExportCsv" class="gm-btn gm-btn-gold" title="Esporta telefoni e note salvati su mappa">💾 Esporta CSV</button>
-            </div>
-            <div class="gm-chips-row">
-              <button type="button" class="gm-chip" id="gmChipGpsLive">🛰️ Seguimi LIVE</button>
-              <button type="button" class="gm-chip" id="gmChipVincoliLive">🛡️ Vincoli Live</button>
-              <button type="button" class="gm-chip" id="gmChipPrgLive">🏗️ PRG Zona Live</button>
-              <button type="button" class="gm-chip on-amber" id="gmChipNumeriPart">🔢 Numeri Particelle ON</button>
-              <button type="button" class="gm-chip" data-gm-type-filter="fabbricato">🏢 Solo Fabbricati</button>
-              <button type="button" class="gm-chip" data-gm-type-filter="terreno">🌿 Solo Terreni</button>
-              <button type="button" class="gm-chip" data-gm-filter="gt3">👨‍👩‍👧‍👦 Eredità &gt;3</button>
-              <button type="button" class="gm-chip" data-gm-filter="estero">🌍 Nati Estero</button>
-              <button type="button" class="gm-chip" data-gm-filter="over75">🎂 Over 75</button>
-              <button type="button" class="gm-chip" id="gmChipSaveOffline">📥 Salva Offline</button>
-              <button type="button" class="gm-chip on" data-gm-layer="owners">🏠 Proprietari (<span id="gmCntOwners">…</span>)</button>
-              <button type="button" class="gm-chip" data-gm-layer="cacciatori">📢 Annunci &amp; Agenzie (<span id="gmCntCacc">…</span>)</button>
-              <button type="button" class="gm-chip" data-gm-layer="fogli">🗺️ 80 Fogli Mappa</button>
-              <button type="button" class="gm-chip" id="gmChipResetAds">🔄 Tutte Agenzie + Privati</button>
-              <button type="button" class="gm-chip" data-gm-filter="tel">📞 Con Telefono</button>
-              <button type="button" class="gm-chip" data-gm-filter="pub">🏛️ Atti Pubblici</button>
-              <button type="button" class="gm-chip" data-gm-filter="sub">🏢 Con Sub</button>
-              <button type="button" class="gm-chip" id="gmChipResetView">🎯 Centro Favara</button>
-              <button type="button" class="gm-chip" id="gmChipGuida" style="background:#fef3c7;color:#92400e;border-color:#f59e0b;">❓ Come si usa</button>
+            <div class="gm-floating-alerts">
+              <button type="button" id="gmVincoliPill" class="gm-vincoli-pill" title="Tocca per leggere tutti i vincoli storici, paesaggistici, marittimi e PAI di questa posizione"></button>
+              <div id="gmGpsToast" class="gm-gps-toast"></div>
+              <div id="gmModeBanner" class="gm-mode-banner"></div>
             </div>
           </div>
-          <input id="gmInpVisuraPdf" type="file" accept=".pdf,.txt" style="display:none;">
-        </div>
-        <div class="gm-body">
-          <div id="gmMapEl" class="gm-map"></div>
-          <button type="button" id="gmVincoliPill" class="gm-vincoli-pill" title="Tocca per leggere tutti i vincoli storici, paesaggistici, marittimi e PAI di questa posizione"></button>
-          <div id="gmGpsToast" class="gm-gps-toast"></div>
-          <div id="gmModeBanner" class="gm-mode-banner"></div>
+
+          <!-- 3 bottoni rotondi flottanti sulla destra -->
+          <div class="gm-fab-stack">
+            <button type="button" id="gmBtnGpsNow" class="gm-fab" title="Dove Sono — rileva GPS sul posto">
+              <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.2"><circle cx="12" cy="12" r="4"/><circle cx="12" cy="12" r="8"/><path d="M12 1v3M12 20v3M1 12h3M20 12h3"/></svg>
+            </button>
+            <button type="button" id="gmBtnUploadVisuraTop" class="gm-fab" title="Carica ed estrai Visura PDF dell'Agenzia delle Entrate">
+              <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.1"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="8" y1="13" x2="16" y2="13"/><line x1="8" y1="17" x2="13" y2="17"/></svg>
+            </button>
+            <button type="button" id="gmBtnToggleDrawer" class="gm-fab gm-fab-primary" title="Apri Menu Strumenti">
+              <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.4"><line x1="4" y1="7" x2="20" y2="7"/><line x1="4" y1="12" x2="20" y2="12"/><line x1="4" y1="17" x2="20" y2="17"/></svg>
+            </button>
+          </div>
+
+          <button type="button" id="gmComuneBadge" class="gm-comune-pill" title="Tocca per saltare tra gli 11 Comuni e frazioni">
+            <span class="gm-comune-dot"></span>
+            <span id="gmComuneBadgeTxt">AG · 11 Comuni</span>
+          </button>
+
           <div id="gmMeasureHud" class="gm-measure-hud">
             <div class="gm-measure-stats">
               <span id="gmMeasureArea" class="gm-measure-val">0 metri quadri</span>
@@ -292,13 +272,81 @@
               <button type="button" id="gmBtnMeasureDone" class="gm-m-primary">✅ Fine</button>
             </div>
           </div>
+
           <button type="button" id="gmBtnLegendToggle" class="gm-legend-toggle">ℹ️ Legenda</button>
           <div id="gmLegendBox" class="gm-legend is-collapsed">
             <div class="gm-leg-row"><span class="gm-dot" style="background:#3b82f6;border:1px solid #1e3a8a;"></span> Fabbricato / Ente Urbano</div>
-            <div class="gm-leg-row"><span class="gm-dot" style="background:#10b981;border:1px solid #064e3b;"></span> Terreno / Particella con proprietari</div>
+            <div class="gm-leg-row"><span class="gm-dot" style="background:#10b981;border:1px solid #064e3b;"></span> Terreno con proprietari</div>
             <div class="gm-leg-row"><span class="gm-dot" style="background:#fef3c7;border:1px solid #b45309;"></span> Terreno catastale</div>
-            <div class="gm-leg-row"><span class="gm-dot" style="background:#dc2626;border:1px solid #7f1d1d;"></span> Atto pubblico comunale</div>
+            <div class="gm-leg-row"><span class="gm-dot" style="background:#dc2626;border:1px solid #7f1d1d;"></span> Atto pubblico / Vincolo critico</div>
           </div>
+
+          <!-- Backdrop + Menu Strumenti Bottom Sheet in 3 sezioni -->
+          <div id="gmSheetBackdrop" class="gm-sheet-backdrop"></div>
+          <div id="gmToolsDrawer" class="gm-tools-sheet">
+            <div class="gm-sheet-handle"></div>
+            <div class="gm-sheet-head">
+              <strong>Strumenti</strong>
+              <button type="button" id="gmCloseToolsSheet" class="gm-panel-close">✕</button>
+            </div>
+            <div class="gm-sheet-scroll">
+              <div>
+                <div class="gm-sec-label">Mappa &amp; Zone</div>
+                <div class="gm-tile-grid">
+                  <button type="button" id="gmBtnComuniJump" class="gm-tile gm-tile-navy"><span class="gm-tile-ic">📍</span>11 Comuni</button>
+                  <button type="button" class="gm-tile" data-gm-type-filter="fabbricato"><span class="gm-tile-ic">🏢</span>Fabbricati</button>
+                  <button type="button" class="gm-tile" data-gm-type-filter="terreno"><span class="gm-tile-ic">🌿</span>Terreni</button>
+                  <button type="button" class="gm-tile gm-tile-gold" id="gmChipPrgLive"><span class="gm-tile-ic">🏗️</span>PRG Live</button>
+                  <button type="button" class="gm-tile" id="gmChipVincoliLive"><span class="gm-tile-ic">🛡️</span>Vincoli</button>
+                  <button type="button" class="gm-tile" id="gmChipSaveOffline"><span class="gm-tile-ic">📥</span>Offline</button>
+                </div>
+              </div>
+              <div>
+                <div class="gm-sec-label">Acquisizione</div>
+                <div class="gm-tile-grid">
+                  <button type="button" id="gmBtnMultiMode" class="gm-tile"><span class="gm-tile-ic">✅</span>Più Part. (<span id="gmCntMulti">0</span>)</button>
+                  <button type="button" id="gmBtnMeasureMode" class="gm-tile"><span class="gm-tile-ic">📐</span>Misura</button>
+                  <button type="button" id="gmBtnZoneMode" class="gm-tile"><span class="gm-tile-ic">▭</span>Zona</button>
+                  <button type="button" id="gmBtnSavedPins" class="gm-tile"><span class="gm-tile-ic">📌</span>Pallini (<span id="gmCntSavedPins">0</span>)</button>
+                  <button type="button" id="gmBtnApriPrivati" class="gm-tile"><span class="gm-tile-ic">👤</span>Privati (<span id="gmCntPrivTop">…</span>)</button>
+                  <button type="button" id="gmBtnMenuAgenzie" class="gm-tile"><span class="gm-tile-ic">🏢</span>Agenzie (<span id="gmCntAgTop">…</span>)</button>
+                </div>
+              </div>
+              <div>
+                <div class="gm-sec-label">Documenti &amp; Opportunità</div>
+                <div class="gm-tile-grid">
+                  <button type="button" id="gmBtnSheetVisura" class="gm-tile gm-tile-navy"><span class="gm-tile-ic">📄</span>Visura PDF</button>
+                  <label class="gm-tile" style="cursor:pointer;"><span class="gm-tile-ic">📒</span>Rubrica<input id="gmInpRubrica" type="file" accept=".vcf,.csv,.txt" style="display:none;"></label>
+                  <button type="button" class="gm-tile" data-gm-filter="gt3"><span class="gm-tile-ic">👨‍👩‍👧‍👦</span>Eredità &gt;3</button>
+                  <button type="button" class="gm-tile gm-tile-gold" data-gm-filter="estero"><span class="gm-tile-ic">🌍</span>Estero</button>
+                  <button type="button" class="gm-tile" data-gm-filter="over75"><span class="gm-tile-ic">🎂</span>Over 75</button>
+                  <button type="button" id="gmBtnExportCsv" class="gm-tile"><span class="gm-tile-ic">💾</span>Esporta</button>
+                </div>
+              </div>
+              <div>
+                <div class="gm-sec-label">Controlli Rapidi</div>
+                <div class="gm-chips-row" style="flex-wrap:wrap;">
+                  <button type="button" class="gm-chip" id="gmChipGpsLive">🛰️ Seguimi LIVE</button>
+                  <button type="button" class="gm-chip on-amber" id="gmChipNumeriPart">🔢 Numeri Particelle ON</button>
+                  <button type="button" class="gm-chip" id="gmBtnCatastoStyle">📜 Fogli Favara</button>
+                  <button type="button" class="gm-chip" id="gmBtnPinMode">🧍‍♂️ Posa Pupino</button>
+                  <button type="button" class="gm-chip on" data-gm-layer="owners">🏠 Proprietari (<span id="gmCntOwners">…</span>)</button>
+                  <button type="button" class="gm-chip" data-gm-layer="cacciatori">📢 Annunci (<span id="gmCntCacc">…</span>)</button>
+                  <button type="button" class="gm-chip" data-gm-layer="fogli">🗺️ Griglia Fogli</button>
+                  <button type="button" class="gm-chip" id="gmChipResetAds">🔄 Reset Annunci</button>
+                  <button type="button" class="gm-chip" data-gm-filter="tel">📞 Tel</button>
+                  <button type="button" class="gm-chip" data-gm-filter="pub">🏛️ Atti</button>
+                  <button type="button" class="gm-chip" data-gm-filter="sub">🏢 Sub</button>
+                  <button type="button" class="gm-chip" id="gmChipResetView">🎯 Centro Favara</button>
+                  <button type="button" class="gm-chip" id="gmChipGuida">❓ Guida</button>
+                </div>
+              </div>
+              <div class="gm-brand-footer">— Immobiliare Giancani</div>
+            </div>
+          </div>
+
+          <input id="gmInpVisuraPdf" type="file" accept=".pdf,.txt" style="display:none;">
+
           <aside id="gmPanel" class="gm-panel">
             <div class="gm-panel-head">
               <strong id="gmPanelTitle">Dettaglio Immobile / Zona</strong>
@@ -859,28 +907,49 @@
 
       const proBlockHtml = proSuite ? proSuite.buildParcelProBlockHtml({ ...props, ow: owners }, owners, pType) : '';
       const vincoliSlotHtml = vincoliLive ? `<div id="gmLiveVincoliSlot"><div class="gm-card" style="font-size:11px;color:#475569;">⏳ Verifica LIVE vincoli storici, paesaggistici, marittimi (150/300 metri) e PAI...</div></div>` : '';
-      let html = extraBannerHtml + vincoliSlotHtml + proBlockHtml + `
+      const omiQuick = window.FavaraProSuite ? window.FavaraProSuite.estimateParcelValue({ ...props, ow: owners }, pType) : null;
+      const gdirQuick = `https://www.google.com/maps/dir/?api=1&destination=${lat},${lon}&travelmode=driving`;
+      const waQuick = `https://wa.me/?text=${encodeURIComponent(`${comName} (${codCom}) · Fg. ${Number(f)} · Part. ${p} (${normMq(props.mq)} metri quadri)\nIndicazioni: ${gdirQuick}\n🌐 https://www.immobiliaregiancani.it/\n— Immobiliare Giancani`)}`;
+
+      const overviewTabHtml = `
+        ${extraBannerHtml}
+        ${omiQuick && omiQuick.estMed ? `
+          <div class="gm-card" style="background:#ecfdf5;border:1.5px solid #34d399;">
+            <div style="font-size:10px;font-weight:900;text-transform:uppercase;color:#047857;">Stima OMI · ${esc(omiQuick.zoneName)}</div>
+            <div style="font-size:16px;font-weight:900;color:#064e3b;margin-top:2px;">${omiQuick.estMin.toLocaleString('it-IT')} € – ${omiQuick.estMax.toLocaleString('it-IT')} €</div>
+            <div style="font-size:10.5px;font-weight:700;color:#059669;">Media ${omiQuick.medUnit} €/metro quadro</div>
+          </div>
+        ` : ''}
+        <div id="gmOverviewVincoliSummary" class="gm-v-summary" data-switch-tab="vin">
+          <span class="gm-v-pulse is-yellow"></span>
+          <span>⏳ Verifica vincoli storici, paesaggistici e marittimi...</span>
+        </div>
+        <div class="gm-quick4">
+          <a class="gm-qbtn" href="${gdirQuick}" target="_blank" rel="noopener"><span>🧭</span>Vai lì</a>
+          <button type="button" class="gm-qbtn is-navy" data-open-ade="1" data-f="${esc(f)}" data-p="${esc(p)}" data-sub="${esc(props.s && props.s.length ? props.s[0] : '')}" data-mq="${esc(props.mq || '')}" data-comune="${esc(comName)}" data-cod="${esc(codCom)}"><span>🏛️</span>Visura AdE</button>
+          <button type="button" class="gm-qbtn is-gold" data-trigger-visura-pdf="${esc(f)}_${esc(p)}"><span>📄</span>PDF</button>
+          <a class="gm-qbtn is-green" href="${waQuick}" target="_blank" rel="noopener"><span>💬</span>WhatsApp</a>
+        </div>
         <div class="gm-card">
           <div class="gm-card-title">
-            <span>🏛️ ${esc(comName)} (${esc(codCom)}) — Fg. ${Number(f)} · Part. ${esc(p)}</span>
+            <span>🏛️ ${esc(comName)} (${esc(codCom)}) · Fg. ${Number(f)} · Part. ${esc(p)}</span>
             ${pTypeBadge}
           </div>
-          <div style="font-size:12px;font-weight:800;color:#0f172a;margin-bottom:3px;">📐 Superficie: ${normMq(props.mq)} metri quadri</div>
-          ${props.s && props.s.length ? `<div><strong>Subalterni:</strong> ${esc(props.s.join(', '))}</div>` : '<div style="color:#64748b;font-size:11px;">Subalterno non presente nella cartografia base</div>'}
+          <div style="font-size:12px;font-weight:800;color:#0F2342;">📐 ${normMq(props.mq)} metri quadri</div>
+          ${props.s && props.s.length ? `<div style="font-size:11px;margin-top:2px;"><strong>Subalterni:</strong> ${esc(props.s.join(', '))}</div>` : '<div style="color:#64748b;font-size:11px;">Subalterno non presente nella cartografia base</div>'}
           ${atti.map((a) => `<div style="margin-top:5px;padding:5px 7px;background:#fef2f2;border-radius:7px;color:#991b1b;font-size:11px;">⚠️ ${esc(normMq(a))}</div>`).join('')}
-          ${buildPinActionsHtml(lat, lon, `Immobile Favara Fg.${f} Part.${p}`)}
-          <div style="margin-top:6px;display:flex;gap:6px;flex-wrap:wrap;">
-            <button type="button" class="gm-act-btn" style="background:linear-gradient(135deg,#1d4ed8,#1e40af);color:#fff;border-color:#1e3a8a;font-weight:900;flex:1;justify-content:center;padding:8px 10px;" data-open-ade="1" data-f="${esc(f)}" data-p="${esc(p)}" data-sub="${esc(props.s && props.s.length ? props.s[0] : '')}" data-mq="${esc(props.mq || '')}" data-comune="${esc(comName)}" data-cod="${esc(codCom)}">🏛️ Visura AdE (${esc(comName)} Fg.${Number(f)} P.${esc(p)})</button>
-            <button type="button" class="gm-act-btn" style="background:linear-gradient(135deg,#0f766e,#0d9488);color:#fff;border-color:#115e59;font-weight:900;flex:1;justify-content:center;padding:8px 10px;" data-trigger-visura-pdf="${esc(f)}_${esc(p)}">📄 Estrai Visura PDF</button>
-            <button type="button" class="gm-act-btn" data-load-foglio="${esc(f)}">🗺️ Tutte le particelle Foglio ${Number(f)}</button>
-            <button type="button" class="gm-act-btn" style="background:#f5f3ff;border-color:#7c3aed;color:#5b21b6;" data-add-multi="${esc(f)}_${esc(p)}">${extTools?.multi?.isSelected(f, p) ? '✅ Già in Più Particelle (Rimuovi)' : '✅ Seleziona insieme ad altre'}</button>
-            <button type="button" class="gm-act-btn gm-btn-muse" data-toggle-sum="${esc(f)}_${esc(p)}" data-mq="${esc(props.mq || 0)}">${isInSum ? '✅ Rimuovi dalla Somma metri quadri' : '➕ Aggiungi a Somma metri quadri'}</button>
+          <div style="margin-top:7px;display:flex;gap:6px;flex-wrap:wrap;">
+            <button type="button" class="gm-act-btn" data-load-foglio="${esc(f)}">🗺️ Foglio ${Number(f)}</button>
+            <button type="button" class="gm-act-btn" style="background:#F4F6FA;border-color:#0F2342;color:#0F2342;" data-add-multi="${esc(f)}_${esc(p)}">${extTools?.multi?.isSelected(f, p) ? '✅ In Più Part.' : '➕ Più Part.'}</button>
+            <button type="button" class="gm-act-btn" data-toggle-sum="${esc(f)}_${esc(p)}" data-mq="${esc(props.mq || 0)}">${isInSum ? '✅ Togli Somma' : '➕ Somma m²'}</button>
           </div>
+          ${buildPinActionsHtml(lat, lon, `${comName} Fg.${Number(f)} Part.${p}`)}
         </div>
       `;
 
+      let ownersTabHtml = '';
       if (owners.length) {
-        html += `<div style="font-weight:900;color:#1b365d;font-size:12px;">👥 Proprietari / Intestatari (${owners.length})</div>`;
+        ownersTabHtml += `<div style="font-weight:900;color:#0F2342;font-size:12px;">👥 Proprietari / Intestatari (${owners.length})</div>`;
         for (const ow of owners) {
           const ek = getEditKey(f, p, ow.sub, ow.cf, ow.cognome);
           const ed = edits[ek] || {};
@@ -896,10 +965,10 @@
             ? VP.buildOwnerSearchCascadeHtml(ow, f, p, normMq(props.mq), rubMatches)
             : '';
 
-          html += `
+          ownersTabHtml += `
             <div class="gm-card">
               <div class="gm-card-title">
-                <span style="font-size:13px;">${esc(fullName || 'Intestatario')}</span>
+                <span style="font-size:13px;color:#0F2342;">${esc(fullName || 'Intestatario')}</span>
                 ${ow.quota ? `<span class="gm-badge gm-badge-blue">${esc(ow.quota)}</span>` : ''}
               </div>
               ${idHtml}
@@ -909,36 +978,54 @@
                 ${ow.cat ? `<div><strong>Qualità/Cat.:</strong> ${esc(normMq(ow.cat))}</div>` : ''}
                 ${ow.fonte ? `<div style="color:#64748b;font-size:10px;margin-top:2px;">Fonte: ${esc(normMq(ow.fonte))}</div>` : ''}
               </div>
-
               <div class="gm-edit-grid">
                 <input class="inp-t1" type="tel" placeholder="Telefono 1" value="${esc(tel1)}">
                 <input class="inp-t2" type="tel" placeholder="Telefono 2" value="${esc(tel2)}">
               </div>
               <input class="gm-edit-note" style="margin-top:5px;" type="text" placeholder="Note contatto / esito chiamata..." value="${esc(note)}">
               <div class="gm-actions">
-                <button type="button" class="gm-act-btn" style="background:#1b365d;color:#fff;" data-save-edit="${esc(ek)}" data-f="${esc(f)}" data-p="${esc(p)}" data-sub="${esc(ow.sub)}" data-cognome="${esc(ow.cognome)}" data-nome="${esc(ow.nome)}" data-cf="${esc(ow.cf)}">💾 Salva Numero</button>
+                <button type="button" class="gm-act-btn" style="background:#0F2342;color:#D4A017;" data-save-edit="${esc(ek)}" data-f="${esc(f)}" data-p="${esc(p)}" data-sub="${esc(ow.sub)}" data-cognome="${esc(ow.cognome)}" data-nome="${esc(ow.nome)}" data-cf="${esc(ow.cf)}">💾 Salva Numero</button>
                 ${tel1 ? `<a class="gm-act-btn gm-act-wa" href="tel:${esc(tel1)}">📞 Chiama</a><a class="gm-act-btn gm-act-wa" href="https://wa.me/39${esc(tel1.replace(/\D/g, '').replace(/^39/, ''))}" target="_blank" rel="noopener">💬 WA</a>` : ''}
               </div>
               ${searchCascadeHtml}
-              <div style="font-size:9.5px;color:#64748b;margin-top:3px;">Ricerca automatica in Rubrica locale/Android; se assente, pulsanti diretti Facebook/Google con data, età e luogo di nascita.</div>
             </div>
           `;
         }
       } else {
-        html += `<div class="gm-card" style="background:#f0fdfa;border-color:#5eead4;color:#115e59;">Nessun proprietario ancora collegato. Tocca <strong>🏛️ Visura AdE</strong> per scaricare la visura PDF, poi <strong>📄 Estrai Visura PDF</strong>: estrarremo automaticamente nome, data/età/luogo di nascita e avvieremo la ricerca in Rubrica → Facebook/Google!</div>`;
+        ownersTabHtml = `<div class="gm-card" style="background:#fef9e7;border-color:#D4A017;color:#0F2342;">Nessun proprietario ancora collegato. Nella tab <strong>Panoramica</strong> premi <strong>🏛️ Visura AdE</strong> per scaricare il PDF e poi <strong>📄 PDF</strong> per estrarlo automaticamente con ricerca in Rubrica → Facebook/Google!</div>`;
       }
 
-      html += `<div style="font-weight:900;color:#92400e;font-size:12px;">📢 Immobili in Vendita / Cacciatori in zona (${nearby.length})</div>`;
-      if (nearby.length) {
-        for (const { ad, dist } of nearby) {
-          html += renderAdCard(ad, dist);
-        }
-      } else {
-        html += `<div class="gm-card" style="color:#64748b;font-size:11px;">Nessun annuncio di Cacciatori di Immobili rilevato nel raggio di 400 metri o sullo stesso Foglio.</div>`;
-      }
+      const nearbyHtml = nearby.length
+        ? nearby.map(({ ad, dist }) => renderAdCard(ad, dist)).join('')
+        : `<div class="gm-card" style="color:#64748b;font-size:11px;">Nessun annuncio rilevato nel raggio di 400 metri o sullo stesso Foglio.</div>`;
 
-      html += `<div class="gm-brand-footer">— Immobiliare Giancani</div>`;
-      openPanel(`Fg. ${f} · Part. ${p} (${normMq(props.mq)} mq)`.replace('mq', 'metri quadri'), html);
+      const html = `
+        <div class="gm-p-tabs">
+          <button type="button" class="gm-p-tab active" data-p-tab="pan">Panoramica</button>
+          <button type="button" class="gm-p-tab" data-p-tab="pro">Proprietari${owners.length ? ` (${owners.length})` : ''}</button>
+          <button type="button" class="gm-p-tab" data-p-tab="crm">CRM</button>
+          <button type="button" class="gm-p-tab" data-p-tab="vin">Vincoli</button>
+        </div>
+        <div class="gm-p-tabpanel active" data-p-panel="pan">${overviewTabHtml}</div>
+        <div class="gm-p-tabpanel" data-p-panel="pro">${ownersTabHtml}</div>
+        <div class="gm-p-tabpanel" data-p-panel="crm">${proBlockHtml}</div>
+        <div class="gm-p-tabpanel" data-p-panel="vin">
+          ${vincoliSlotHtml}
+          <div style="font-weight:900;color:#0F2342;font-size:12px;">📢 Annunci in zona (${nearby.length})</div>
+          ${nearbyHtml}
+        </div>
+        <div class="gm-brand-footer">— Immobiliare Giancani</div>
+      `;
+
+      openPanel(`${comName} · Fg. ${Number(f)} · Part. ${p}`, html);
+      const pb = $('#gmPanelBody');
+      const switchTab = (name) => {
+        pb.querySelectorAll('.gm-p-tab').forEach((t) => t.classList.toggle('active', t.dataset.pTab === name));
+        pb.querySelectorAll('.gm-p-tabpanel').forEach((pn) => pn.classList.toggle('active', pn.dataset.pPanel === name));
+      };
+      pb.querySelectorAll('.gm-p-tab').forEach((t) => { t.onclick = () => switchTab(t.dataset.pTab); });
+      pb.querySelectorAll('[data-switch-tab]').forEach((el) => { el.onclick = () => switchTab(el.dataset.switchTab); });
+
       bindDynamicPanelEvents();
       if (proSuite) proSuite.bindParcelProEvents({ ...props, ow: owners }, owners, pType);
       if (vincoliLive) vincoliLive.inspectPoint(lat, lon, 'gmLiveVincoliSlot');
@@ -1762,13 +1849,23 @@
         updateMeasureHud();
       }
     }
+    const closeToolsSheet = () => {
+      $('#gmToolsDrawer')?.classList.remove('open');
+      $('#gmSheetBackdrop')?.classList.remove('open');
+    };
     $('#gmBtnToggleDrawer').onclick = () => {
       const dr = $('#gmToolsDrawer');
-      const bt = $('#gmBtnToggleDrawer');
       const open = dr.classList.toggle('open');
-      bt.classList.toggle('is-open', open);
-      bt.textContent = open ? '✕ Chiudi Menu' : '☰ Strumenti';
+      $('#gmSheetBackdrop')?.classList.toggle('open', open);
     };
+    if ($('#gmCloseToolsSheet')) $('#gmCloseToolsSheet').onclick = closeToolsSheet;
+    if ($('#gmSheetBackdrop')) $('#gmSheetBackdrop').onclick = closeToolsSheet;
+    if ($('#gmComuneBadge')) $('#gmComuneBadge').onclick = () => liveCatasto?.openComuniJumpPanel();
+    if ($('#gmBtnSheetVisura')) $('#gmBtnSheetVisura').onclick = () => { closeToolsSheet(); openVisuraImportPanel(currentActiveParcelProp?.f || '', currentActiveParcelProp?.p || ''); };
+    ['#gmBtnComuniJump', '#gmBtnMultiMode', '#gmBtnSavedPins', '#gmBtnApriPrivati', '#gmBtnMenuAgenzie', '#gmBtnMeasureMode', '#gmBtnZoneMode', '#gmBtnPinMode', '#gmBtnCatastoStyle'].forEach((sel) => {
+      const el = $(sel);
+      if (el) el.addEventListener('click', () => setTimeout(closeToolsSheet, 60));
+    });
     $('#gmBtnLegendToggle').onclick = () => {
       $('#gmLegendBox').classList.toggle('is-collapsed');
     };

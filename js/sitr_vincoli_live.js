@@ -247,6 +247,19 @@
           const el = ctx.$(`#${targetElId}`);
           if (el) el.innerHTML = renderVincoliCardHtml(res);
         }
+        // Aggiorna anche la pillola riassuntiva dentro la tab Panoramica (v73)
+        const sumEl = ctx.$('#gmOverviewVincoliSummary');
+        if (sumEl) {
+          sumEl.className = `gm-v-summary is-${res.overall}`;
+          const dot = `<span class="gm-v-pulse is-${res.overall}"></span>`;
+          if (res.overall === 'red') {
+            sumEl.innerHTML = `${dot}<div><div style="font-size:10px;opacity:0.85;text-transform:uppercase;">Vincoli critici attivi (${res.items.length})</div><div style="font-size:11.5px;">${esc(res.items.slice(0, 2).map((x) => x.title).join(' · '))}</div></div>`;
+          } else if (res.overall === 'yellow') {
+            sumEl.innerHTML = `${dot}<div><div style="font-size:10px;opacity:0.85;text-transform:uppercase;">Vincoli paesaggistici / costa (${res.items.length})</div><div style="font-size:11.5px;">${esc(res.items.slice(0, 2).map((x) => x.title).join(' · '))}</div></div>`;
+          } else {
+            sumEl.innerHTML = `${dot}<div><div style="font-size:10px;opacity:0.85;text-transform:uppercase;">Area libera SITR</div><div style="font-size:11.5px;">Nessun vincolo critico rilevato</div></div>`;
+          }
+        }
         return res;
       } catch {
         return null;

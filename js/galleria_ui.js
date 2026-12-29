@@ -2049,6 +2049,12 @@ const STILI_BOT_10 = [
   { id: 'appartamento_palazzina_trapezio', label: '🏢 Palazzina Trapezio' },
   { id: 'immobile_al_meglio_scatto', label: '📸 Al Meglio in Ogni Scatto' },
   { id: 'valutazione_gratuita_modern', label: '📊 Valutazione Gratuita' },
+  { id: 'cornice_zona_pin', label: '📍 Cornice Zona & Pin' },
+  { id: 'editorial_copertina_minimal', label: '🏛️ Editorial Copertina' },
+  { id: 'doppia_foto_split_etichette', label: '🖼️ Doppia Foto Split' },
+  { id: 'sidebar_vetro_dettagli', label: '🪟 Sidebar Vetro Dettagli' },
+  { id: 'footer_brand_panorama', label: '🌄 Footer Brand Panorama' },
+  { id: 'nuova_costruzione_pillole', label: '🏗️ Vendesi Pillole Hero' },
   { id: 'tempocasa_multiphoto', label: '🖼️ Multi-Foto Galleria' },
   { id: 'al_tuo_fianco_passo_dopo_passo', label: '🤝 Al Tuo Fianco' },
   { id: 'servizi_360', label: '⭐ Servizi 360° Giancani' }

@@ -424,6 +424,7 @@
           <button type="button" class="annunci-top-pill" data-ann-top="agenzie">🏢 Agenzie <span class="sub-badge" id="badgeVndAgenzieSwipe">0</span></button>
           <button type="button" class="annunci-top-pill" data-ann-top="immobiliare_it">🏠 Immobiliare.it <span class="sub-badge" id="badgeVndImmobiliareItSwipe">0</span></button>
           <button type="button" class="annunci-top-pill" data-ann-top="contattati">✅ Contattati <span class="sub-badge" id="badgeVndContattatiSwipe">0</span></button>
+          <button type="button" class="annunci-top-pill" id="btnOpenVerificaNumero">📞 Verifica Tel</button>
           <button type="button" class="annunci-top-pill" data-home-vnd-sub="fogli_visita">📝 Foglio Visita</button>
           <button type="button" class="annunci-top-pill" data-home-vnd-sub="incarico">📄 Incarico</button>
           <button type="button" class="annunci-top-pill" data-home-vnd-sub="documenti_clienti">📂 Documenti Clienti</button>
@@ -463,6 +464,20 @@
             <button id="btnCfgSavePresentazione" type="button" class="btn btn-gold" style="flex:2;">💾 Salva Messaggio in Memoria</button>
             <button id="btnCfgResetPresentazione" type="button" class="btn btn-outline btn-sm" style="flex:1;">↺ Default</button>
           </div>
+        </div>
+
+        <!-- Sezione Verifica Numero Proprietario (Annuncio + Data ultimo contatto) -->
+        <div id="vndVerificaNumeroBox" style="display:none; background:#f8fafc; border:1.5px solid #cbd5e1; border-radius:14px; padding:12px; margin-top:10px;">
+          <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; margin-bottom:8px;">
+            <strong style="font-size:14px; color:#0f172a;">📞 Verifica Numero Proprietario</strong>
+            <button id="btnCloseVerificaNumero" type="button" class="btn btn-outline btn-sm" style="width:auto; padding:4px 10px;">✕ Chiudi</button>
+          </div>
+          <div style="display:flex; gap:6px; flex-wrap:wrap; align-items:center;">
+            <input id="inpVerificaNumero" type="tel" placeholder="Inserisci o incolla telefono (es. 320 166 7156)" style="flex:1; min-width:190px; margin:0; font-weight:700;">
+            <button id="btnRunVerificaNumero" type="button" class="btn btn-gold btn-sm" style="width:auto;">🔍 Cerca</button>
+            <button id="btnClearVerificaNumero" type="button" class="btn btn-outline btn-sm" style="width:auto;">↺</button>
+          </div>
+          <div id="vndVerificaNumeroResult" style="margin-top:10px;"></div>
         </div>
       </div>
 

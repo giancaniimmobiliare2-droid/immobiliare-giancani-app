@@ -1150,7 +1150,7 @@ export function bindVenditoriEvents() {
     box.style.display = show ? 'block' : 'none';
     if (show) {
       $('#cfgYoutubeUrl').value = localStorage.getItem('GIANCANI_YT_URL') || DEFAULT_YT_PRESENTAZIONE;
-      $('#cfgMessaggioWa').value = localStorage.getItem('GIANCANI_MSG_PRESENTAZIONE_V4') || DEFAULT_TEMPLATE_PRESENTAZIONE_WA;
+      $('#cfgMessaggioWa').value = localStorage.getItem('GIANCANI_MSG_PRESENTAZIONE_V6') || DEFAULT_TEMPLATE_PRESENTAZIONE_WA;
     }
   };
   $$('[data-msg-preset]').forEach((b) => {
@@ -1162,7 +1162,7 @@ export function bindVenditoriEvents() {
       });
       const tpl = TEMPLATES_BREVI_WA[k] || DEFAULT_TEMPLATE_PRESENTAZIONE_WA;
       $('#cfgMessaggioWa').value = tpl;
-      localStorage.setItem('GIANCANI_MSG_PRESENTAZIONE_V4', tpl);
+      localStorage.setItem('GIANCANI_MSG_PRESENTAZIONE_V6', tpl);
       renderVenditoriAll();
       showToast(`✅ Attivato messaggio breve variante ${k.toUpperCase()}!`);
     };
@@ -1171,7 +1171,7 @@ export function bindVenditoriEvents() {
     const yt = $('#cfgYoutubeUrl').value.trim() || DEFAULT_YT_PRESENTAZIONE;
     const msg = forzaBrandingChiusura($('#cfgMessaggioWa').value.trim() || DEFAULT_TEMPLATE_PRESENTAZIONE_WA);
     localStorage.setItem('GIANCANI_YT_URL', yt);
-    localStorage.setItem('GIANCANI_MSG_PRESENTAZIONE_V4', msg);
+    localStorage.setItem('GIANCANI_MSG_PRESENTAZIONE_V6', msg);
     $('#vndConfigMsgBox').style.display = 'none';
     renderVenditoriAll();
     showToast('💾 Messaggio presentazione salvato!');
@@ -1179,7 +1179,7 @@ export function bindVenditoriEvents() {
   $('#btnCfgResetPresentazione').onclick = () => {
     $('#cfgYoutubeUrl').value = DEFAULT_YT_PRESENTAZIONE;
     $('#cfgMessaggioWa').value = DEFAULT_TEMPLATE_PRESENTAZIONE_WA;
-    localStorage.setItem('GIANCANI_MSG_PRESENTAZIONE_V4', DEFAULT_TEMPLATE_PRESENTAZIONE_WA);
+    localStorage.setItem('GIANCANI_MSG_PRESENTAZIONE_V6', DEFAULT_TEMPLATE_PRESENTAZIONE_WA);
   };
   $('#btnAddManualVendor').onclick = () => {
     const nuovo = aggiungiVenditoreCustom({
@@ -1196,7 +1196,151 @@ export function bindVenditoriEvents() {
     ponteImmobileAAcquirenti(nuovo);
   };
 
+  // Sezione Verifica Numero Proprietario (Annuncio + Data ultimo contatto)
+  const renderVerificaNumero = () => {
+    const resBox = $('#vndVerificaNumeroResult');
+    const raw = String($('#inpVerificaNumero')?.value || '').trim();
+    if (!resBox) return;
+    const digits = raw.replace(/\D/g, '');
+    const key = normalizzaTelefonoChiave(raw);
+    if (digits.length < 6) {
+      resBox.innerHTML = digits.length > 0
+        ? '<div class="muted" style="font-size:12.5px;">Inserisci almeno 6 cifre del numero da verificare...</div>'
+        : '<div class="muted" style="font-size:12.5px;">Inserisci un numero di telefono per vedere subito l\'annuncio corrispondente e quando l\'hai contattato.</div>';
+      return;
+    }
 
+    const tail = key.length >= 7 ? key.slice(-8) : digits.slice(-7);
+    const matchTel = (telVal) => {
+      const k = normalizzaTelefonoChiave(String(telVal || ''));
+      const d = String(telVal || '').replace(/\D/g, '');
+      if (!k && !d) return false;
+      return (k && key && (k === key || k.endsWith(tail) || key.endsWith(k.slice(-8))))
+        || (d && (d.endsWith(tail) || digits.endsWith(d.slice(-7))));
+    };
+
+    const allAds = Array.isArray(state.cacciatoriList) ? state.cacciatoriList : [];
+    const annunciTrovati = allAds.filter((it) => {
+      if (matchTel(it.telefono)) return true;
+      const estr = estraiTelefonoDaTesto(`${it.descrizione || ''} ${it.titolo || ''}`);
+      return estr ? matchTel(estr) : false;
+    });
+
+    const mem = caricaMemoria30Giorni(state.cacciatoriMemCloud);
+    const contattiMap = new Map();
+    Object.values(mem || {}).forEach((rec) => {
+      if (!rec || typeof rec !== 'object') return;
+      const matchByTel = matchTel(rec.telefono);
+      const matchByAd = annunciTrovati.some((ad) => ad.id && ad.id === rec.id);
+      if (matchByTel || matchByAd) {
+        const uk = `${rec.id || ''}_${rec.data_invio || ''}_${rec.canale || ''}`;
+        if (!contattiMap.has(uk)) contattiMap.set(uk, rec);
+      }
+    });
+    const contatti = Array.from(contattiMap.values()).sort((a, b) => (b.timestamp_ms || 0) - (a.timestamp_ms || 0));
+
+    let html = '';
+    if (contatti.length > 0) {
+      const last = contatti[0];
+      const gg = Number.isFinite(last.giorni_passati)
+        ? last.giorni_passati
+        : (last.timestamp_ms ? Math.max(0, Math.floor((Date.now() - last.timestamp_ms) / 86400000)) : null);
+      const statoBlocco = last.scaduto_15gg
+        ? `<span style="color:#b45309;font-weight:800;">• Blocco 15gg scaduto (${gg ?? '?'} gg fa)</span>`
+        : `<span style="color:#047857;font-weight:800;">• Contattato di recente (${gg === 0 ? 'oggi' : `${gg ?? '?'} gg fa`})</span>`;
+      html += `<div style="background:#ecfdf5;border:1.5px solid #10b981;border-radius:12px;padding:10px 12px;margin-bottom:8px;">
+        <div style="font-weight:900;color:#065f46;font-size:13.5px;">✅ GIÀ CONTATTATO — ${escapeHtml(last.data_invio || 'Data n/d')} (${escapeHtml(last.canale || 'CONTATTO')})</div>
+        <div style="font-size:12px;color:#064e3b;margin-top:3px;">${escapeHtml(last.nome || 'Proprietario')} • ${escapeHtml(last.comune || '')} ${statoBlocco}</div>
+      </div>`;
+      if (contatti.length > 1) {
+        html += `<div style="font-size:11.5px;color:#475569;margin:-4px 0 8px 2px;">Altri contatti registrati: ${contatti.slice(1, 5).map((c) => `${escapeHtml(c.data_invio || '')} (${escapeHtml(c.canale || '')})`).join(' · ')}</div>`;
+      }
+    } else {
+      html += `<div style="background:#eff6ff;border:1.5px solid #60a5fa;border-radius:12px;padding:10px 12px;margin-bottom:8px;">
+        <div style="font-weight:900;color:#1e40af;font-size:13.5px;">🆕 NON ANCORA CONTATTATO</div>
+        <div style="font-size:12px;color:#1e3a8a;margin-top:2px;">Nessun invio precedente trovato nella memoria contatti per <strong>${escapeHtml(raw)}</strong>.</div>
+      </div>`;
+    }
+
+    if (annunciTrovati.length > 0) {
+      html += `<div style="font-size:12px;font-weight:800;color:#334155;margin-bottom:6px;">🏠 Annunci trovati (${annunciTrovati.length}):</div>`;
+      annunciTrovati.forEach((ad, idx) => {
+        const descClean = String(pulisciDescrizioneAnnuncioInApp ? pulisciDescrizioneAnnuncioInApp(ad.descrizione || '') : (ad.descrizione || '')).trim();
+        const mqTxt = ad.superficie ? escapeHtml(normalizzaMetriQuadriStr(ad.superficie)) : '';
+        const catBadge = ad.cat === 'agenzia'
+          ? '<span class="badge" style="background:#fee2e2;color:#991b1b;">🏢 Agenzia</span>'
+          : (ad.cat === 'sospetto_agenzia'
+            ? '<span class="badge" style="background:#fef3c7;color:#92400e;">🕵️ Sospetto</span>'
+            : '<span class="badge" style="background:#dcfce7;color:#166534;">👤 Privato</span>');
+        const telHref = String(ad.telefono || raw).replace(/\D/g, '');
+        const urlSafe = /^https?:\/\//i.test(String(ad.url || '')) ? String(ad.url) : '';
+        html += `<div style="background:#fff;border:1px solid #cbd5e1;border-radius:12px;padding:10px 12px;margin-bottom:8px;">
+          <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:6px;flex-wrap:wrap;">
+            <strong style="font-size:13.5px;color:#0f172a;">${escapeHtml(ad.titolo || ad.tipologia || 'Immobile')}</strong>
+            ${catBadge}
+          </div>
+          <div style="font-size:12px;color:#334155;margin-top:4px;">
+            📍 ${escapeHtml(ad.comune || '')}${ad.via_zona ? ' — ' + escapeHtml(ad.via_zona) : ''}
+            ${mqTxt ? ' • 📐 ' + mqTxt : ''}
+            ${ad.prezzo ? ' • <strong>' + escapeHtml(ad.prezzo) + '</strong>' : ''}
+            ${ad.fonte ? ' • <em>' + escapeHtml(ad.fonte) + '</em>' : ''}
+          </div>
+          ${descClean ? `<div style="font-size:11.5px;color:#475569;margin-top:5px;">${escapeHtml(descClean.slice(0, 220))}${descClean.length > 220 ? '…' : ''}</div>` : ''}
+          <div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:8px;">
+            <button type="button" class="btn btn-emerald btn-sm" style="width:auto;" data-ver-wa="${idx}">💬 WhatsApp V6</button>
+            ${telHref ? `<a href="tel:${telHref}" class="btn btn-outline btn-sm" style="width:auto;text-decoration:none;">📞 Chiama</a>` : ''}
+            ${urlSafe ? `<a href="${escapeHtml(urlSafe)}" target="_blank" rel="noopener" class="btn btn-outline btn-sm" style="width:auto;text-decoration:none;">🔗 Apri Annuncio</a>` : ''}
+          </div>
+        </div>`;
+      });
+    } else {
+      html += `<div style="background:#fff;border:1px dashed #cbd5e1;border-radius:12px;padding:10px 12px;font-size:12.5px;color:#475569;">
+        Nessun annuncio trovato nel database attuale per questo numero (potrebbe essere già stato rimosso dal portale o non ancora sincronizzato).
+      </div>`;
+    }
+
+    resBox.innerHTML = html;
+    resBox.querySelectorAll('[data-ver-wa]').forEach((btn) => {
+      btn.onclick = () => {
+        const idx = Number(btn.getAttribute('data-ver-wa'));
+        const ad = annunciTrovati[idx];
+        if (ad) avviaWhatsAppVenditore(ad);
+      };
+    });
+  };
+
+  if ($('#btnOpenVerificaNumero')) {
+    $('#btnOpenVerificaNumero').onclick = () => {
+      const box = $('#vndVerificaNumeroBox');
+      if (!box) return;
+      const show = box.style.display === 'none';
+      box.style.display = show ? 'block' : 'none';
+      if (show) {
+        $('#vndConfigMsgBox').style.display = 'none';
+        renderVerificaNumero();
+        setTimeout(() => $('#inpVerificaNumero')?.focus(), 80);
+      }
+    };
+  }
+  if ($('#btnCloseVerificaNumero')) {
+    $('#btnCloseVerificaNumero').onclick = () => {
+      if ($('#vndVerificaNumeroBox')) $('#vndVerificaNumeroBox').style.display = 'none';
+    };
+  }
+  if ($('#btnRunVerificaNumero')) $('#btnRunVerificaNumero').onclick = renderVerificaNumero;
+  if ($('#btnClearVerificaNumero')) {
+    $('#btnClearVerificaNumero').onclick = () => {
+      if ($('#inpVerificaNumero')) $('#inpVerificaNumero').value = '';
+      renderVerificaNumero();
+      $('#inpVerificaNumero')?.focus();
+    };
+  }
+  if ($('#inpVerificaNumero')) {
+    $('#inpVerificaNumero').oninput = renderVerificaNumero;
+    $('#inpVerificaNumero').onkeydown = (e) => {
+      if (e.key === 'Enter') { e.preventDefault(); renderVerificaNumero(); }
+    };
+  }
 }
 
 export { renderVenditoriAll, selezionaVndSubTab, ponteVenditoreAInserzione };

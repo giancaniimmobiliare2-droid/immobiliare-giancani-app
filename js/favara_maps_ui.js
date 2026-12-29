@@ -315,12 +315,15 @@
               <div>
                 <div class="gm-sec-label">Documenti &amp; Opportunità</div>
                 <div class="gm-tile-grid">
+                  <button type="button" id="gmBtnControllati" class="gm-tile gm-tile-gold"><span class="gm-tile-ic">📂</span>Controllati (<span id="gmCntControllati">…</span>)</button>
                   <button type="button" id="gmBtnSheetVisura" class="gm-tile gm-tile-navy"><span class="gm-tile-ic">📄</span>Visura PDF</button>
                   <label class="gm-tile" style="cursor:pointer;"><span class="gm-tile-ic">📒</span>Rubrica<input id="gmInpRubrica" type="file" accept=".vcf,.csv,.txt" style="display:none;"></label>
                   <button type="button" class="gm-tile" data-gm-filter="gt3"><span class="gm-tile-ic">👨‍👩‍👧‍👦</span>Eredità &gt;3</button>
                   <button type="button" class="gm-tile gm-tile-gold" data-gm-filter="estero"><span class="gm-tile-ic">🌍</span>Estero</button>
                   <button type="button" class="gm-tile" data-gm-filter="over75"><span class="gm-tile-ic">🎂</span>Over 75</button>
-                  <button type="button" id="gmBtnExportCsv" class="gm-tile"><span class="gm-tile-ic">💾</span>Esporta</button>
+                </div>
+                <div style="margin-top:8px;">
+                  <button type="button" id="gmBtnExportCsv" class="gm-act-btn" style="width:100%;justify-content:center;background:#F4F6FA;color:#0F2342;border-color:#cbd5e1;font-weight:800;">💾 Esporta CSV Modifiche Telefoni</button>
                 </div>
               </div>
               <div>
@@ -927,6 +930,7 @@
         `   - Un elenco ordinato dei possibili profili / contatti da verificare (con motivo della corrispondenza e livello di affidabilità).`,
         `   - Una riga CSV pronta da incollare in Giancani Maps:`,
         `     foglio;particella;subalterno;cognome;nome;codice_fiscale;data_nascita;luogo_nascita;telefono;note`,
+        `   - Invia i PDF estratti a OpenClaw per l'archiviazione su Google Drive (Catasto Favara D514) e la conversione PDF → JPG per Google Foto.`,
         `— Immobiliare Giancani`,
       ].join('\n');
 
@@ -1871,6 +1875,118 @@
         updateMeasureHud();
       }
     }
+    function getControllatiEntries() {
+      const mapItems = new Map();
+      const VP = window.FavaraVisuraParser;
+      const imported = VP ? VP.loadImportedVisure() : {};
+      let crm = {};
+      try { crm = JSON.parse(localStorage.getItem('GIANCANI_FAVARA_CRM_PINS_V1') || '{}') || {}; } catch {}
+
+      // 1. Visure PDF importate da Muse / OpenClaw / Telefono
+      for (const [key, owList] of Object.entries(imported)) {
+        const [f, p] = key.split('_');
+        const dbMatch = (searchIdx.particelle || []).find((x) => Number(x.f) === Number(f) && String(x.p) === String(p));
+        mapItems.set(key, {
+          f, p,
+          comune: dbMatch?.comune || 'Favara',
+          mq: dbMatch?.mq || '',
+          ow: owList || [],
+          source: 'pdf',
+          badge: '📄 Visura PDF',
+          hasCrm: Boolean(crm[key]),
+          note: crm[key]?.note || '',
+          photo: crm[key]?.photo || '',
+        });
+      }
+      // 2. Pallini / Foto / Note CRM salvati
+      for (const [key, rec] of Object.entries(crm)) {
+        if (!rec || !rec.f || !rec.p) continue;
+        const prev = mapItems.get(key);
+        if (prev) { prev.hasCrm = true; prev.note = rec.note || prev.note; prev.photo = rec.photo || prev.photo; }
+        else {
+          mapItems.set(key, {
+            f: String(rec.f).padStart(4, '0'), p: String(rec.p),
+            comune: 'Favara', mq: rec.mq || '',
+            ow: rec.owner ? [{ cognome: rec.owner, nome: '' }] : [],
+            source: 'crm', badge: '📌 Foto/Nota CRM', hasCrm: true,
+            note: rec.note || '', photo: rec.photo || '',
+          });
+        }
+      }
+      // 3. Immobili già analizzati dal DB pubblico (810 particelle)
+      for (const pt of (searchIdx.particelle || [])) {
+        const key = `${pt.f}_${pt.p}`;
+        if (mapItems.has(key)) continue;
+        mapItems.set(key, {
+          f: pt.f, p: pt.p, comune: 'Favara', mq: pt.mq || '',
+          ow: pt.ow || [], source: 'db',
+          badge: pt.a ? '🏛️ Atto Pubblico' : '📋 DB Analizzato',
+          hasCrm: false, note: '', photo: '',
+        });
+      }
+      return [...mapItems.values()];
+    }
+
+    function openControllatiPanel(subFilter = 'all') {
+      const all = getControllatiEntries();
+      const cntPdf = all.filter((x) => x.source === 'pdf').length;
+      const cntCrm = all.filter((x) => x.hasCrm).length;
+      const cntDb = all.filter((x) => x.source === 'db').length;
+      const list = all.filter((x) => {
+        if (subFilter === 'pdf') return x.source === 'pdf';
+        if (subFilter === 'crm') return x.hasCrm;
+        if (subFilter === 'db') return x.source === 'db';
+        return true;
+      });
+      const shown = list.slice(0, 80);
+      const html = `
+        <div class="gm-card" style="background:#fef9e7;border:1.5px solid #D4A017;">
+          <div class="gm-card-title">
+            <span style="color:#0F2342;">📂 Immobili con Documenti Analizzati</span>
+            <span class="gm-badge" style="background:#0F2342;color:#D4A017;">${all.length}</span>
+          </div>
+          <div style="font-size:11px;color:#334155;margin-bottom:6px;">
+            Rivedi in 1 clic gli immobili già controllati (Visure PDF estratte, foto/note sul posto e archivio atti pubblici).
+          </div>
+          <div class="gm-actions">
+            <a class="gm-act-btn" style="background:#0F2342;color:#fff;" href="https://drive.google.com/drive/folders/10JOsXlUnMn9KX0YtNjd5k2fbUo1qJchw" target="_blank" rel="noopener">📁 Archivio Drive</a>
+            <a class="gm-act-btn" style="background:#fff;border-color:#D4A017;color:#0F2342;" href="https://photos.google.com/" target="_blank" rel="noopener">🖼️ Google Foto</a>
+          </div>
+        </div>
+        <div style="display:flex;flex-wrap:wrap;gap:5px;">
+          <button type="button" class="gm-act-btn" style="${subFilter === 'all' ? 'background:#0F2342;color:#D4A017;' : ''}" data-ctrl-filter="all">Tutti (${all.length})</button>
+          <button type="button" class="gm-act-btn" style="${subFilter === 'pdf' ? 'background:#0F2342;color:#D4A017;' : ''}" data-ctrl-filter="pdf">📄 Visure PDF (${cntPdf})</button>
+          <button type="button" class="gm-act-btn" style="${subFilter === 'crm' ? 'background:#0F2342;color:#D4A017;' : ''}" data-ctrl-filter="crm">📌 Foto/CRM (${cntCrm})</button>
+          <button type="button" class="gm-act-btn" style="${subFilter === 'db' ? 'background:#0F2342;color:#D4A017;' : ''}" data-ctrl-filter="db">📋 DB (${cntDb})</button>
+        </div>
+        <div style="display:flex;flex-direction:column;gap:7px;">
+          ${shown.length ? shown.map((it) => {
+            const ownTxt = (it.ow || []).map((o) => `${o.cognome || ''} ${o.nome || ''}`.trim()).filter(Boolean).slice(0, 2).join(', ');
+            return `
+              <div class="gm-card" style="cursor:pointer;border-left:4px solid ${it.source === 'pdf' ? '#16a34a' : (it.hasCrm ? '#D4A017' : '#0F2342')};" data-goto-fp="${esc(it.f)}_${esc(it.p)}">
+                <div class="gm-card-title">
+                  <span>${esc(it.comune)} · Fg. ${Number(it.f)} · Part. ${esc(it.p)}</span>
+                  <span class="gm-badge gm-badge-blue">${esc(it.badge)}</span>
+                </div>
+                <div style="font-size:11px;color:#334155;">
+                  ${it.mq ? `<strong>${normMq(it.mq)} metri quadri</strong> · ` : ''}${esc(ownTxt || 'Apri per vedere i dati')}
+                </div>
+                ${it.note ? `<div style="font-size:10.5px;color:#475569;margin-top:2px;">📝 ${esc(it.note)}</div>` : ''}
+                ${it.photo ? `<img src="${it.photo}" alt="Foto" style="width:100%;max-height:90px;object-fit:cover;border-radius:7px;margin-top:5px;">` : ''}
+              </div>
+            `;
+          }).join('') : '<div class="gm-card" style="color:#64748b;">Nessun immobile in questo filtro. Carica una visura PDF o salva un pallino!</div>'}
+          ${list.length > 80 ? `<div style="text-align:center;font-size:10.5px;color:#64748b;">Mostrati i primi 80 di ${list.length} immobili (usa i filtri sopra o la barra cerca).</div>` : ''}
+        </div>
+        <div class="gm-brand-footer">— Immobiliare Giancani</div>
+      `;
+      openPanel(`📂 Immobili Controllati (${list.length})`, html);
+      $('#gmPanelBody')?.querySelectorAll('[data-ctrl-filter]').forEach((b) => {
+        b.onclick = () => openControllatiPanel(b.dataset.ctrlFilter);
+      });
+      bindDynamicPanelEvents();
+    }
+
     const closeToolsSheet = () => {
       $('#gmToolsDrawer')?.classList.remove('open');
       $('#gmSheetBackdrop')?.classList.remove('open');
@@ -1883,6 +1999,7 @@
     if ($('#gmCloseToolsSheet')) $('#gmCloseToolsSheet').onclick = closeToolsSheet;
     if ($('#gmSheetBackdrop')) $('#gmSheetBackdrop').onclick = closeToolsSheet;
     if ($('#gmComuneBadge')) $('#gmComuneBadge').onclick = () => liveCatasto?.openComuniJumpPanel();
+    if ($('#gmBtnControllati')) $('#gmBtnControllati').onclick = () => { closeToolsSheet(); openControllatiPanel('all'); };
     if ($('#gmBtnSheetVisura')) $('#gmBtnSheetVisura').onclick = () => { closeToolsSheet(); openVisuraImportPanel(currentActiveParcelProp?.f || '', currentActiveParcelProp?.p || ''); };
     ['#gmBtnComuniJump', '#gmBtnMultiMode', '#gmBtnSavedPins', '#gmBtnApriPrivati', '#gmBtnMenuAgenzie', '#gmBtnMeasureMode', '#gmBtnZoneMode', '#gmBtnPinMode', '#gmBtnCatastoStyle'].forEach((sel) => {
       const el = $(sel);
@@ -2162,6 +2279,7 @@
       agenzieStats = await agRes.json();
 
       $('#gmCntOwners').textContent = String((searchIdx.particelle || []).length);
+      if ($('#gmCntControllati')) $('#gmCntControllati').textContent = String(getControllatiEntries().length);
       $('#gmCntCacc').textContent = String(cacciatoriList.length);
       $('#gmCntPrivTop').textContent = String(agenzieStats.privati?.count || 0);
       $('#gmCntAgTop').textContent = String((agenzieStats.agenzie || []).length);

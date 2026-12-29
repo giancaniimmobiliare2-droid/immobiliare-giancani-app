@@ -12,6 +12,7 @@
   <link rel="stylesheet" href="./css/home_scompartimenti.css?v=1">
   <link rel="stylesheet" href="./js/vendor/leaflet/leaflet.css">
   <link rel="stylesheet" href="./css/favara_maps.css?v=14">
+  <link rel="stylesheet" href="./css/openclaw_chat.css?v=1">
 </head>
 <body>
   <header>
@@ -134,6 +135,14 @@
         <div class="drawer-item-text">
           <strong>Immobiliare Giancani Maps</strong>
           <span>Catasto Favara OSM: 80 fogli, proprietari, Pin Maps &amp; Cacciatori</span>
+        </div>
+      </button>
+
+      <button type="button" class="drawer-item" data-drawer-step="12">
+        <div class="drawer-icon" style="background:#075e54; color:#ffffff;">🤖</div>
+        <div class="drawer-item-text">
+          <strong>Chat OpenClaw (stile WhatsApp)</strong>
+          <span>Messaggi, Visure PDF, documenti e foto • ibrido 0 token</span>
         </div>
       </button>
 
@@ -424,7 +433,6 @@
           <button type="button" class="annunci-top-pill" data-ann-top="agenzie">🏢 Agenzie <span class="sub-badge" id="badgeVndAgenzieSwipe">0</span></button>
           <button type="button" class="annunci-top-pill" data-ann-top="immobiliare_it">🏠 Immobiliare.it <span class="sub-badge" id="badgeVndImmobiliareItSwipe">0</span></button>
           <button type="button" class="annunci-top-pill" data-ann-top="contattati">✅ Contattati <span class="sub-badge" id="badgeVndContattatiSwipe">0</span></button>
-          <button type="button" class="annunci-top-pill" id="btnOpenVerificaNumero">📞 Verifica Tel</button>
           <button type="button" class="annunci-top-pill" data-home-vnd-sub="fogli_visita">📝 Foglio Visita</button>
           <button type="button" class="annunci-top-pill" data-home-vnd-sub="incarico">📄 Incarico</button>
           <button type="button" class="annunci-top-pill" data-home-vnd-sub="documenti_clienti">📂 Documenti Clienti</button>
@@ -464,20 +472,6 @@
             <button id="btnCfgSavePresentazione" type="button" class="btn btn-gold" style="flex:2;">💾 Salva Messaggio in Memoria</button>
             <button id="btnCfgResetPresentazione" type="button" class="btn btn-outline btn-sm" style="flex:1;">↺ Default</button>
           </div>
-        </div>
-
-        <!-- Sezione Verifica Numero Proprietario (Annuncio + Data ultimo contatto) -->
-        <div id="vndVerificaNumeroBox" style="display:none; background:#f8fafc; border:1.5px solid #cbd5e1; border-radius:14px; padding:12px; margin-top:10px;">
-          <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; margin-bottom:8px;">
-            <strong style="font-size:14px; color:#0f172a;">📞 Verifica Numero Proprietario</strong>
-            <button id="btnCloseVerificaNumero" type="button" class="btn btn-outline btn-sm" style="width:auto; padding:4px 10px;">✕ Chiudi</button>
-          </div>
-          <div style="display:flex; gap:6px; flex-wrap:wrap; align-items:center;">
-            <input id="inpVerificaNumero" type="tel" placeholder="Inserisci o incolla telefono (es. 320 166 7156)" style="flex:1; min-width:190px; margin:0; font-weight:700;">
-            <button id="btnRunVerificaNumero" type="button" class="btn btn-gold btn-sm" style="width:auto;">🔍 Cerca</button>
-            <button id="btnClearVerificaNumero" type="button" class="btn btn-outline btn-sm" style="width:auto;">↺</button>
-          </div>
-          <div id="vndVerificaNumeroResult" style="margin-top:10px;"></div>
         </div>
       </div>
 
@@ -3114,6 +3108,11 @@
         <div id="igParkedPlaylistBox" style="display:flex;flex-direction:column;gap:8px;"></div>
       </div>
     </section>
+
+    <!-- STEP 12: CHAT OPENCLAW STILE WHATSAPP -->
+    <section class="step-panel" data-step="12" id="step-openclaw-chat">
+      <div id="openclawChatRoot"></div>
+    </section>
   </main>
 
   <script>
@@ -3393,6 +3392,10 @@
         <button type="button" class="quick-plus-btn" onclick="window.uiGoStep && window.uiGoStep(10); document.getElementById('modalQuickPlusSheet')?.classList.remove('open','show');" style="background:#fef3c7;border-color:#f59e0b;">
           <span style="font-size:26px;">🗺️</span>
           <div><strong style="color:#92400e;">Apri Giancani Maps — Favara</strong><span>Catasto OpenStreetMap, Misura metri quadri, Privati &amp; Agenzie</span></div>
+        </button>
+        <button type="button" class="quick-plus-btn" onclick="window.uiGoStep && window.uiGoStep(12); document.getElementById('modalQuickPlusSheet')?.classList.remove('open','show');" style="background:#ecfdf5;border-color:#10b981;">
+          <span style="font-size:26px;">🤖</span>
+          <div><strong style="color:#065f46;">Chat OpenClaw (WhatsApp)</strong><span>Invia messaggi, Visure PDF (0 token) &amp; foto</span></div>
         </button>
         <button type="button" class="quick-plus-btn" data-quick-plus="upload">
           <span style="font-size:26px;">📸</span>
@@ -4004,6 +4007,7 @@
   <script src="./js/favara_maps_pro_suite.js?v=11"></script>
   <script src="./js/favara_maps_onsite_multi.js?v=11"></script>
   <script src="./js/favara_maps_ui.js?v=14"></script>
+  <script src="./js/openclaw_chat_ui.js?v=1"></script>
   <script src="./js/pdf_merger.js?v=1"></script>
   <script src="./js/analisi_agrigento.js?v=1"></script>
   <script src="./js/suite_pro_giancani.js?v=1"></script>

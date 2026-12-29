@@ -34,6 +34,7 @@ import { initSezioneTecnicoUI } from './sezione_tecnico_ui.js';
 let caveauInit = false;
 let tecnicoInit = false;
 let favaraMapsInit = false;
+let openclawChatInit = false;
 
 const STEP_AREA_TITLES = {
   0: '🏠 Home • 6 Aree Rapide',
@@ -46,7 +47,8 @@ const STEP_AREA_TITLES = {
   7: '🔐 Pubblicazioni Clienti Venditori',
   8: '💬 Caveau Clienti (Chat Privata)',
   9: '📐 Ufficio Tecnico',
-  10: '🗺️ Giancani Maps — Favara'
+  10: '🗺️ Giancani Maps — Favara',
+  12: '🤖 Chat OpenClaw — Messaggi, PDF & Foto'
 };
 
 function aggiornaBadgeNatAndroid(count) {
@@ -159,6 +161,9 @@ function goStep(n) {
   if (n === 10 && window.initFavaraMapsUI) {
     if (!favaraMapsInit) { favaraMapsInit = true; window.initFavaraMapsUI('favaraMapsRoot', { dataBase: './data' }); }
     setTimeout(() => window.dispatchEvent(new Event('resize')), 180);
+  }
+  if (n === 12 && window.initOpenClawChatUI) {
+    if (!openclawChatInit) { openclawChatInit = true; window.initOpenClawChatUI('openclawChatRoot'); }
   }
   window.scrollTo({ top: 0, behavior: 'smooth' });
 }

@@ -911,6 +911,27 @@
       const gdirQuick = `https://www.google.com/maps/dir/?api=1&destination=${lat},${lon}&travelmode=driving`;
       const waQuick = `https://wa.me/?text=${encodeURIComponent(`${comName} (${codCom}) · Fg. ${Number(f)} · Part. ${p} (${normMq(props.mq)} metri quadri)\nIndicazioni: ${gdirQuick}\n🌐 https://www.immobiliaregiancani.it/\n— Immobiliare Giancani`)}`;
 
+      const museSubPrompt = [
+        `Ciao Muse, ho bisogno di una scheda completa per questo immobile:`,
+        `- Comune: ${comName} (Cod. Catastale ${codCom}, Prov. AG)`,
+        `- Foglio: ${Number(f)} | Particella: ${p}`,
+        `- Superficie catastale: ${normMq(props.mq)} metri quadri`,
+        owners.length ? `- Intestatari già noti: ${owners.map((o) => `${o.cognome || ''} ${o.nome || ''}${o.cf ? ' (' + o.cf + ')' : ''}`).join(', ')}` : `- Intestatari già noti: nessuno ancora`,
+        ``,
+        `Esegui in ordine (o in parallelo):`,
+        `1) Elenca TUTTI i SUBALTERNI presenti in questa particella (Foglio ${Number(f)}, Particella ${p}) con categoria e superficie.`,
+        `2) Estrai TUTTI i nomi e cognomi dei proprietari / intestatari per ogni subalterno (con Codice Fiscale, quota, data e luogo di nascita).`,
+        `3) Per ciascun proprietario, controlla possibili corrispondenze per trovare il contatto giusto (partendo da eventuali omonimi / conoscenze dirette e poi profili pubblici e web).`,
+        `   ⚠️ IMPORTANTE: usa date di nascita e luoghi in modo INDICATIVO (tolleranza ±3–5 anni, perché online molti mettono date sfasate o nascoste). Se nato all'estero (es. Belgio, Germania, Francia, Regno Unito), controlla anche in quella nazione!`,
+        `4) Dammi alla fine:`,
+        `   - Un elenco ordinato dei possibili profili / contatti da verificare (con motivo della corrispondenza e livello di affidabilità).`,
+        `   - Una riga CSV pronta da incollare in Giancani Maps:`,
+        `     foglio;particella;subalterno;cognome;nome;codice_fiscale;data_nascita;luogo_nascita;telefono;note`,
+        `— Immobiliare Giancani`,
+      ].join('\n');
+
+      const museBtnHtml = `<button type="button" class="gm-act-btn gm-btn-muse" style="width:100%;justify-content:center;padding:9px 10px;font-size:12px;font-weight:900;background:#0F2342;color:#D4A017;border:1.5px solid #D4A017;" data-ask-muse="${esc(museSubPrompt)}" data-muse-title="${esc(`${comName} Fg.${Number(f)} P.${p} — Tutti i Sub`)}">✨ Chiedi a Muse: Tutti i Sub + Proprietari + Ricerca FB</button>`;
+
       const overviewTabHtml = `
         ${extraBannerHtml}
         ${omiQuick && omiQuick.estMed ? `
@@ -930,6 +951,7 @@
           <button type="button" class="gm-qbtn is-gold" data-trigger-visura-pdf="${esc(f)}_${esc(p)}"><span>📄</span>PDF</button>
           <a class="gm-qbtn is-green" href="${waQuick}" target="_blank" rel="noopener"><span>💬</span>WhatsApp</a>
         </div>
+        ${museBtnHtml}
         <div class="gm-card">
           <div class="gm-card-title">
             <span>🏛️ ${esc(comName)} (${esc(codCom)}) · Fg. ${Number(f)} · Part. ${esc(p)}</span>
@@ -947,7 +969,7 @@
         </div>
       `;
 
-      let ownersTabHtml = '';
+      let ownersTabHtml = museBtnHtml;
       if (owners.length) {
         ownersTabHtml += `<div style="font-weight:900;color:#0F2342;font-size:12px;">👥 Proprietari / Intestatari (${owners.length})</div>`;
         for (const ow of owners) {

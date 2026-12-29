@@ -15,40 +15,25 @@ export const MS_30_GIORNI = GIORNI_SCADENZA_MEMORIA * 24 * 60 * 60 * 1000;
 export const ORDINE_COMUNI_TARGET = ['Favara', 'Aragona', 'Agrigento', 'Comitini', 'Porto Empedocle', 'Siculiana', 'Realmonte'];
 
 export const TEMPLATES_BREVI_WA = {
-  v1: `{{SALUTO_ORARIO}}, {{NOME_SALUTO}}! Sono Antonio Giancani dell'agenzia *Immobiliare Giancani* (Corso Vittorio Veneto 151, Favara).
+  v1: `☀️ {{SALUTO_ORARIO}}, sono Antonio Giancani dell'agenzia Immobiliare Giancani 📍 (Corso Vittorio Veneto 151, Favara).
 
-Ho letto con attenzione il Suo annuncio e Le scrivo perché abbiamo *clienti già in ricerca* che cercano una soluzione con queste caratteristiche:
+🏡 Ho visto il Suo immobile in vendita: a questo link può vedere in un minuto la nostra presentazione interattiva, tutti i servizi che offriamo (anche in collaborazione con 🤝 UniCredit RE Services) e i documenti utili per una vendita sicura al miglior valore per tutti i metri quadri della casa:
+👉 https://tv-immobiliare-giancani.pages.dev/venditoriVistaVerticale.html
 
-{{RIEPILOGO_IMMOBILE}}
-
-Se ha piacere di risolvere la vendita in modo rapido e sicuro (anche in collaborazione con UniCredit RE Services), qui può vedere in 1 minuto come lavoriamo:
-🔗 https://tv-immobiliare-giancani.pages.dev/venditoriVistaVerticale.html
-
-Resto volentieri a disposizione al 320 166 7156.
+📞 Resto a disposizione al 320 166 7156.
 — Immobiliare Giancani`,
 
-  v2: `{{SALUTO_ORARIO}}, {{NOME_SALUTO}}! Sono Antonio Giancani di *Immobiliare Giancani* (Corso Vittorio Veneto 151, Favara).
-
-Ho letto il Suo annuncio e Le scrivo perché abbiamo *clienti interessati in ricerca in zona* che potrebbero valutare proprio un immobile come il Suo:
-
-{{RIEPILOGO_IMMOBILE}}
-
-Se desidera valutare un supporto concreto per la vendita (visite selezionate, promozione e gestione documenti in sicurezza anche con UniCredit RE Services), può vedere i nostri servizi in 1 minuto qui:
+  v2: `👋 {{SALUTO_ORARIO}}! Sono Antonio Giancani di Immobiliare Giancani (Corso Vittorio Veneto 151, Favara).
+🏡 Ho visto il Suo immobile in vendita: qui trova in 1 minuto la presentazione interattiva, i nostri servizi (anche con 🏦 UniCredit RE Services) e i documenti utili per vendere in sicurezza valorizzando tutti i metri quadri della casa:
 🔗 https://tv-immobiliare-giancani.pages.dev/venditoriVistaVerticale.html
+📱 A disposizione al 320 166 7156. — Immobiliare Giancani`,
 
-Le farebbe piacere sentirci 2 minuti? Mi trova al 320 166 7156.
-— Immobiliare Giancani`,
+  v3: `✨ {{SALUTO_ORARIO}}, sono Antonio Giancani dell'agenzia Immobiliare Giancani 📍 (Corso Vittorio Veneto 151, Favara).
 
-  v3: `{{SALUTO_ORARIO}}, {{NOME_SALUTO}}! Sono Antonio Giancani di *Immobiliare Giancani* (Corso Vittorio Veneto 151, Favara).
+🏠 Ho visto il Suo immobile in vendita a {{COMUNE}} ({{METRI_QUADRI}}): a questo link può vedere in un minuto la nostra presentazione interattiva, tutti i servizi che offriamo (anche in collaborazione con 🤝 UniCredit RE Services) e i documenti utili per una vendita sicura al miglior valore per tutti i metri quadri della casa:
+👉 https://tv-immobiliare-giancani.pages.dev/venditoriVistaVerticale.html
 
-Stiamo seguendo diversi acquirenti seriamente interessati alla zona e ho appena letto il Suo annuncio:
-
-{{RIEPILOGO_IMMOBILE}}
-
-Mi piacerebbe capire se l'immobile è ancora disponibile e mostrarLe come possiamo aiutarLa a venderlo al miglior valore, senza perdite di tempo:
-🔗 https://tv-immobiliare-giancani.pages.dev/venditoriVistaVerticale.html
-
-A disposizione al 320 166 7156.
+📞 Resto a disposizione al 320 166 7156.
 — Immobiliare Giancani`
 };
 
@@ -634,119 +619,24 @@ export function getSalutoOrario() {
   return 'Buonasera';
 }
 
-export function costruisciRiepilogoImmobile(item = {}) {
-  const cleanStr = (v) => String(v || '').replace(/\s+/g, ' ').trim();
-  const titolo = cleanStr(item.titolo);
-  const tipologia = cleanStr(item.tipologia);
-  const comune = cleanStr(item.comune);
-  const viaZona = cleanStr(item.via_zona);
-  const prezzo = cleanStr(item.prezzo);
-  const mqRaw = cleanStr(item.superficie);
-  const mq = (mqRaw && !/non\s+specificat/i.test(mqRaw)) ? safeMq(mqRaw) : '';
-
-  // Riga principale (serve anche come appunto rapido per l'agente)
-  const parts = [];
-  const intestazione = (tipologia && !/immobile$/i.test(tipologia))
-    ? tipologia
-    : (titolo ? titolo.slice(0, 55) : 'Immobile in vendita');
-  let loc = intestazione;
-  if (comune && !loc.toLowerCase().includes(comune.toLowerCase())) {
-    loc += ` a ${comune}`;
-  }
-  if (viaZona && !loc.toLowerCase().includes(viaZona.toLowerCase())) {
-    loc += ` (${viaZona.slice(0, 38)})`;
-  }
-  parts.push(loc);
-  if (mq) parts.push(mq);
-  if (prezzo && !/su\s+richiesta/i.test(prezzo)) parts.push(prezzo);
-
-  const lines = [`• *${parts.join(' — ')}*`];
-
-  // Se c'è una descrizione ben scritta, estrai un riassunto sintetico e dettagli chiave
-  let desc = cleanStr(item.descrizione);
-  if (typeof pulisciDescrizioneAnnuncioInApp === 'function' && desc) {
-    try { desc = cleanStr(pulisciDescrizioneAnnuncioInApp(desc)); } catch {}
-  }
-  desc = desc
-    .replace(/https?:\/\/\S+/gi, '')
-    .replace(/(?:\+?39[\s.-]?)?3\d{2}[\s.-]?\d{3}[\s.-]?\d{3,4}/g, '')
-    .replace(/\b(no\s+agenzie|no\s+perditempo|astenersi\s+agenzie|chiamare\s+ore\s+pasti|solo\s+contatto\s+telefonico)\b[^.!?]*[.!?]*/gi, '')
-    .replace(/\s{2,}/g, ' ')
-    .replace(/[\s,.;:]+$/g, '')
-    .trim();
-
-  if (desc.length >= 35) {
-    // Rileva caratteristiche concrete presenti nell'annuncio
-    const tags = [];
-    const checks = [
-      [/\b(\d+)\s*(?:°|º)?\s*piano\b/i, (m) => `${m[1]}° piano`],
-      [/\bpiano\s+terra\b/i, 'piano terra'],
-      [/\bascensor[ei]\b/i, 'ascensore'],
-      [/\b(garage|box\s+auto|posto\s+auto)\b/i, (m) => m[1].toLowerCase()],
-      [/\b(terrazz[oa]|veranda)\b/i, (m) => m[1].toLowerCase()],
-      [/\bgiardino\b/i, 'giardino'],
-      [/\bvista\s+(mare|panoramica)\b/i, (m) => `vista ${m[1].toLowerCase()}`],
-      [/\b(\d+)\s*(?:camere|vani|locali)\b/i, (m) => `${m[1]} vani/camere`],
-      [/\b(\d+)\s*bagn[oi]\b/i, (m) => `${m[1]} bagni`],
-      [/\bristrutturat[oa]\b/i, 'ristrutturato'],
-      [/\b(da\s+ristrutturare|grezzo)\b/i, (m) => m[1].toLowerCase()],
-      [/\b(nuova\s+costruzione|recente\s+costruzione)\b/i, 'recente costruzione'],
-    ];
-    for (const [rx, label] of checks) {
-      const m = desc.match(rx);
-      if (m) {
-        const val = typeof label === 'function' ? label(m) : label;
-        if (!tags.includes(val)) tags.push(val);
-      }
-      if (tags.length >= 5) break;
-    }
-
-    // Taglia un estratto naturale fino a ~165 caratteri senza spezzare parole
-    let estratto = desc;
-    if (estratto.length > 165) {
-      const cut = estratto.slice(0, 165);
-      const lastPunct = Math.max(cut.lastIndexOf('. '), cut.lastIndexOf('; '), cut.lastIndexOf(', '));
-      estratto = (lastPunct > 75 ? cut.slice(0, lastPunct) : cut.slice(0, cut.lastIndexOf(' '))).trim() + '…';
-    }
-    if (tags.length >= 2) {
-      lines.push(`• Caratteristiche lette: ${tags.join(', ')}`);
-    }
-    lines.push(`• Dettagli: "${estratto}"`);
-  }
-
-  return lines.join('\n');
-}
-
 export function compilaMessaggioPresentazione(item) {
   let ytUrl = DEFAULT_YT_PRESENTAZIONE;
   let tpl = DEFAULT_TEMPLATE_PRESENTAZIONE_WA;
   try {
     ytUrl = localStorage.getItem('GIANCANI_YT_URL') || DEFAULT_YT_PRESENTAZIONE;
-    tpl = localStorage.getItem('GIANCANI_MSG_PRESENTAZIONE_V5') || DEFAULT_TEMPLATE_PRESENTAZIONE_WA;
+    tpl = localStorage.getItem('GIANCANI_MSG_PRESENTAZIONE_V4') || DEFAULT_TEMPLATE_PRESENTAZIONE_WA;
   } catch {}
-  const nomeRaw = String(item.nome_privato || '').trim();
-  const hasNome = nomeRaw && !/proprietario\s+privato|sconosciuto|privato/i.test(nomeRaw);
-  const nome = hasNome ? nomeRaw : 'proprietario';
-  const nomeSaluto = hasNome ? `Sig./Sig.ra ${nomeRaw}` : 'gentile proprietario';
+  const nome = (item.nome_privato && item.nome_privato !== 'Proprietario Privato') ? item.nome_privato : 'proprietario';
   const salutoOrario = getSalutoOrario();
-  const riepilogo = costruisciRiepilogoImmobile(item);
-
   let msg = tpl
     .replace(/\{\{SALUTO_ORARIO\}\}/g, salutoOrario)
     .replace(/\bbuongiorno\b/i, salutoOrario)
-    .replace(/\{\{NOME_SALUTO\}\}/g, nomeSaluto)
     .replace(/\{\{NOME\}\}/g, nome)
-    .replace(/\{\{RIEPILOGO_IMMOBILE\}\}/g, riepilogo)
     .replace(/\{\{COMUNE\}\}/g, item.comune || 'Agrigento')
     .replace(/\{\{VIA_ZONA\}\}/g, item.via_zona || item.titolo || '')
     .replace(/\{\{METRI_QUADRI\}\}/g, safeMq(item.superficie) || 'Non specificata')
     .replace(/\{\{PREZZO\}\}/g, item.prezzo || 'Su richiesta')
     .replace(/\{\{LINK_YOUTUBE\}\}/g, ytUrl);
-
-  // Garantisce che il riepilogo immobile sia sempre presente anche se un template custom lo omette
-  if (!tpl.includes('{{RIEPILOGO_IMMOBILE}}') && riepilogo) {
-    msg = msg.replace(/\n*(— Immobiliare Giancani\s*)?$/i, `\n\n${riepilogo}\n\n— Immobiliare Giancani`);
-  }
 
   msg = safeMq(msg);
   if (!msg.includes('— Immobiliare Giancani')) {

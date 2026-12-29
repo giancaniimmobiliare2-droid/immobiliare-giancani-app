@@ -936,8 +936,59 @@
 
       const museBtnHtml = `<button type="button" class="gm-act-btn gm-btn-muse" style="width:100%;justify-content:center;padding:9px 10px;font-size:12px;font-weight:900;background:#0F2342;color:#D4A017;border:1.5px solid #D4A017;" data-ask-muse="${esc(museSubPrompt)}" data-muse-title="${esc(`${comName} Fg.${Number(f)} P.${p} — Tutti i Sub`)}">✨ Chiedi a Muse: Tutti i Sub + Proprietari + Ricerca FB</button>`;
 
+      // Box alta visibilità Proprietari estratti direttamente dentro Panoramica (senza scorrere!)
+      const ownersQuickPreviewHtml = owners.length
+        ? `
+          <div class="gm-owners-quick">
+            <div class="gm-owners-quick-head">
+              <span>👥 Proprietari Estratti (${owners.length})</span>
+              <button type="button" class="gm-act-btn" style="padding:3px 8px;font-size:10.5px;background:#0F2342;color:#D4A017;" data-switch-tab="pro">Dettagli &amp; FB →</button>
+            </div>
+            ${owners.slice(0, 4).map((ow) => {
+              const dec = VP ? VP.decodeCodiceFiscale(ow.cf, ow.dob) : null;
+              const fullN = `${ow.cognome || ''} ${ow.nome || ''}`.trim() || 'Intestatario';
+              const ek = getEditKey(f, p, ow.sub, ow.cf, ow.cognome);
+              const t1 = (edits[ek] && edits[ek].tel1) ? edits[ek].tel1 : (ow.tel1 || '');
+              const metaBits = [];
+              if (dec?.dob) metaBits.push(`🎂 ${dec.dob}${dec.age != null ? ' (' + dec.age + ' anni)' : ''}`);
+              if (dec?.luogo) metaBits.push(`${dec.flag} ${dec.luogo}`);
+              return `
+                <div class="gm-owner-row-bold ${dec?.isEstero ? 'is-estero' : ''}">
+                  <div style="min-width:0;flex:1;">
+                    <div class="gm-owner-name-big">${esc(fullN)}</div>
+                    ${metaBits.length ? `<div class="gm-owner-meta-big">${esc(metaBits.join(' · '))}</div>` : ''}
+                  </div>
+                  ${t1 ? `<a class="gm-act-btn gm-act-wa" style="padding:6px 9px;font-size:12px;font-weight:900;shrink:0;" href="tel:${esc(t1)}">📞</a>` : (ow.quota ? `<span class="gm-badge gm-badge-blue">${esc(ow.quota)}</span>` : '')}
+                </div>
+              `;
+            }).join('')}
+            ${owners.length > 4 ? `<div style="text-align:center;font-size:11px;font-weight:800;color:#0F2342;margin-top:6px;cursor:pointer;" data-switch-tab="pro">+ altri ${owners.length - 4} proprietari (tocca per vederli tutti)</div>` : ''}
+          </div>
+        `
+        : `
+          <div class="gm-owners-quick" style="border-color:#D4A017;background:#fef9e7;">
+            <div class="gm-owners-quick-head">
+              <span>👥 Nessun proprietario ancora estratto</span>
+            </div>
+            <div style="font-size:11.5px;color:#0F2342;font-weight:600;">Tocca <strong>🏛️ Visura AdE</strong> o <strong>✨ Chiedi a Muse</strong> qui sotto per estrarre subito tutti i sub e i nomi dei proprietari!</div>
+          </div>
+        `;
+
+      const heroCadHtml = `
+        <div class="gm-hero-cad">
+          <div class="gm-hero-cad-top">
+            <span class="gm-hero-cad-com">${esc(comName)} (${esc(codCom)})</span>
+            ${pTypeBadge}
+          </div>
+          <div class="gm-hero-cad-num">FG. ${Number(f)} · PART. ${esc(p)}${props.s && props.s.length ? ` · SUB ${esc(props.s[0])}` : ''}</div>
+          <div class="gm-hero-cad-sub">📐 ${normMq(props.mq)} metri quadri${props.s && props.s.length > 1 ? ` · ${props.s.length} subalterni` : ''}</div>
+        </div>
+      `;
+
       const overviewTabHtml = `
         ${extraBannerHtml}
+        ${heroCadHtml}
+        ${ownersQuickPreviewHtml}
         ${omiQuick && omiQuick.estMed ? `
           <div class="gm-card" style="background:#ecfdf5;border:1.5px solid #34d399;">
             <div style="font-size:10px;font-weight:900;text-transform:uppercase;color:#047857;">Stima OMI · ${esc(omiQuick.zoneName)}</div>
@@ -992,10 +1043,13 @@
             : '';
 
           ownersTabHtml += `
-            <div class="gm-card">
+            <div class="gm-card" style="border:1.5px solid #cbd5e1;border-left:5px solid #D4A017;">
               <div class="gm-card-title">
-                <span style="font-size:13px;color:#0F2342;">${esc(fullName || 'Intestatario')}</span>
-                ${ow.quota ? `<span class="gm-badge gm-badge-blue">${esc(ow.quota)}</span>` : ''}
+                <span style="font-size:16px;font-weight:900;color:#0F2342;">${esc(fullName || 'Intestatario')}</span>
+                ${ow.quota ? `<span class="gm-badge" style="background:#0F2342;color:#D4A017;font-size:11px;">${esc(ow.quota)}</span>` : ''}
+              </div>
+              <div style="font-size:11.5px;font-weight:800;color:#0F2342;background:#F4F6FA;padding:4px 8px;border-radius:7px;margin-bottom:5px;">
+                🏛️ ${esc(comName)} · <strong>FG. ${Number(f)} · PART. ${esc(p)}</strong>${ow.sub ? ` · SUB ${esc(ow.sub)}` : ''}
               </div>
               ${idHtml}
               <div style="font-size:11px;color:#334155;line-height:1.45;">
@@ -1963,13 +2017,16 @@
           ${shown.length ? shown.map((it) => {
             const ownTxt = (it.ow || []).map((o) => `${o.cognome || ''} ${o.nome || ''}`.trim()).filter(Boolean).slice(0, 2).join(', ');
             return `
-              <div class="gm-card" style="cursor:pointer;border-left:4px solid ${it.source === 'pdf' ? '#16a34a' : (it.hasCrm ? '#D4A017' : '#0F2342')};" data-goto-fp="${esc(it.f)}_${esc(it.p)}">
+              <div class="gm-card" style="cursor:pointer;border:1.5px solid #e2e8f0;border-left:5px solid ${it.source === 'pdf' ? '#16a34a' : (it.hasCrm ? '#D4A017' : '#0F2342')};" data-goto-fp="${esc(it.f)}_${esc(it.p)}">
                 <div class="gm-card-title">
-                  <span>${esc(it.comune)} · Fg. ${Number(it.f)} · Part. ${esc(it.p)}</span>
-                  <span class="gm-badge gm-badge-blue">${esc(it.badge)}</span>
+                  <span style="font-size:14.5px;font-weight:900;color:#0F2342;">${esc(it.comune)} · FG. ${Number(it.f)} · PART. ${esc(it.p)}</span>
+                  <span class="gm-badge" style="background:#0F2342;color:#D4A017;">${esc(it.badge)}</span>
                 </div>
-                <div style="font-size:11px;color:#334155;">
-                  ${it.mq ? `<strong>${normMq(it.mq)} metri quadri</strong> · ` : ''}${esc(ownTxt || 'Apri per vedere i dati')}
+                <div style="font-size:13px;font-weight:800;color:#0F2342;margin-top:2px;">
+                  👤 ${esc(ownTxt || 'Apri per vedere i dati')}
+                </div>
+                <div style="font-size:11.5px;color:#475569;font-weight:700;margin-top:2px;">
+                  ${it.mq ? `📐 ${normMq(it.mq)} metri quadri` : ''}
                 </div>
                 ${it.note ? `<div style="font-size:10.5px;color:#475569;margin-top:2px;">📝 ${esc(it.note)}</div>` : ''}
                 ${it.photo ? `<img src="${it.photo}" alt="Foto" style="width:100%;max-height:90px;object-fit:cover;border-radius:7px;margin-top:5px;">` : ''}

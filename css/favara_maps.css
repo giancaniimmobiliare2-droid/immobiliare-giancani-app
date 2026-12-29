@@ -1376,3 +1376,94 @@
   border-color: #e2e8f0;
   box-shadow: 0 2px 8px rgba(15, 35, 66, 0.04);
 }
+
+/* === v77 — Alta Visibilità Dati Estratti, Foglio/Particella e Proprietari === */
+.gm-hero-cad {
+  background: linear-gradient(135deg, #0F2342 0%, #1b3a6b 100%);
+  color: #FFFFFF;
+  border-radius: 16px;
+  padding: 12px 14px;
+  border: 2px solid #D4A017;
+  box-shadow: 0 6px 18px rgba(15, 35, 66, 0.22);
+}
+.gm-hero-cad-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.gm-hero-cad-com {
+  font-size: 11px;
+  font-weight: 800;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: #fde68a;
+}
+.gm-hero-cad-num {
+  font-size: 21px;
+  font-weight: 900;
+  letter-spacing: -0.01em;
+  color: #FFFFFF;
+  line-height: 1.15;
+  margin-top: 2px;
+}
+.gm-hero-cad-sub {
+  font-size: 12.5px;
+  font-weight: 700;
+  color: #e2e8f0;
+  margin-top: 4px;
+}
+.gm-owners-quick {
+  background: #FFFFFF;
+  border: 2px solid #0F2342;
+  border-radius: 14px;
+  padding: 10px 12px;
+  box-shadow: 0 4px 12px rgba(15, 35, 66, 0.08);
+}
+.gm-owners-quick-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-size: 11px;
+  font-weight: 900;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: #0F2342;
+  margin-bottom: 6px;
+}
+.gm-owner-row-bold {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 7px 9px;
+  border-radius: 10px;
+  background: #F4F6FA;
+  border-left: 4px solid #D4A017;
+  margin-top: 5px;
+}
+.gm-owner-row-bold.is-estero {
+  background: #fffbeb;
+  border-left-color: #d97706;
+}
+.gm-owner-name-big {
+  font-size: 15px;
+  font-weight: 900;
+  color: #0F2342;
+  line-height: 1.2;
+}
+.gm-owner-meta-big {
+  font-size: 11.5px;
+  font-weight: 700;
+  color: #334155;
+  margin-top: 2px;
+}
+.gm-parcel-num.has-owner {
+  background: #0F2342 !important;
+  color: #D4A017 !important;
+  border: 2px solid #D4A017 !important;
+  font-weight: 900 !important;
+  font-size: 11px !important;
+  padding: 2px 6px !important;
+  box-shadow: 0 3px 8px rgba(15, 35, 66, 0.35) !important;
+}

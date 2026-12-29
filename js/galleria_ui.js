@@ -2044,6 +2044,11 @@ const STILI_BOT_10 = [
   { id: 'editorial', label: '📰 Editorial Chic' },
   { id: 'marketing_banner', label: '📢 Marketing Banner' },
   { id: 'cam_hero_badge', label: '🎯 Hero Badge Prestige' },
+  { id: 'visibilita_portali', label: '🌐 Più Visibilità Portali' },
+  { id: 'terrazzo_prezzo_badge', label: '🏡 Terrazzo & Prezzo Hero' },
+  { id: 'appartamento_palazzina_trapezio', label: '🏢 Palazzina Trapezio' },
+  { id: 'immobile_al_meglio_scatto', label: '📸 Al Meglio in Ogni Scatto' },
+  { id: 'valutazione_gratuita_modern', label: '📊 Valutazione Gratuita' },
   { id: 'tempocasa_multiphoto', label: '🖼️ Multi-Foto Galleria' },
   { id: 'al_tuo_fianco_passo_dopo_passo', label: '🤝 Al Tuo Fianco' },
   { id: 'servizi_360', label: '⭐ Servizi 360° Giancani' }

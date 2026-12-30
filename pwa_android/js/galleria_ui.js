@@ -2015,7 +2015,10 @@ const MUSICA_BOT_LIST = [
   { id: './assets/musica/pianoforte_armonia.mp3', label: '🎹 Pianoforte Armonia' },
   { id: './assets/musica/cinematic_emozione.mp3', label: '🎻 Cinematic Emozione' },
   { id: './assets/musica/ambient_calma.mp3', label: '🌊 Ambient Calma & Relax' },
-  { id: './assets/musica/electronic_modern.mp3', label: '⚡ Electronic Modern House' }
+  { id: './assets/musica/electronic_modern.mp3', label: '⚡ Electronic Modern House' },
+  { id: './assets/musica/sole_di_sicilia.mp3', label: '☀️ Sole di Sicilia (Allegra Pop)' },
+  { id: './assets/musica/casa_felice.mp3', label: '🎸 Casa Felice (Sunny Folk & Archi)' },
+  { id: './assets/musica/nuova_vita.mp3', label: '🎉 Nuova Vita (Upbeat Piano & Marimba)' }
 ];
 
 const STILI_BOT_10 = [

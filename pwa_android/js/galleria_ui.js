@@ -2055,6 +2055,7 @@ const STILI_BOT_10 = [
   { id: 'sidebar_vetro_dettagli', label: '🪟 Sidebar Vetro Dettagli' },
   { id: 'footer_brand_panorama', label: '🌄 Footer Brand Panorama' },
   { id: 'nuova_costruzione_pillole', label: '🏗️ Vendesi Pillole Hero' },
+  { id: 'in_vendita_banner_tab', label: '🏷️ In Vendita Banner Tab' },
   { id: 'tempocasa_multiphoto', label: '🖼️ Multi-Foto Galleria' },
   { id: 'al_tuo_fianco_passo_dopo_passo', label: '🤝 Al Tuo Fianco' },
   { id: 'servizi_360', label: '⭐ Servizi 360° Giancani' }

@@ -428,6 +428,14 @@ function renderVenditoriAll() {
   if (state.vndSoloRibassi) immobiliareItVisibili = immobiliareItVisibili.filter((x) => x.ha_ribasso || x.ribasso_importo < 0);
   immobiliareItVisibili = ordinaConRimandatiInFondo(immobiliareItVisibili, defMap);
 
+  let idealistaItVisibili = filtraListaVenditori(state.cacciatoriList.filter((x) => String(x.fonte || '').toLowerCase().includes('idealista') || String(x.url || '').toLowerCase().includes('idealista.it')));
+  if (state.vndSoloRibassi) idealistaItVisibili = idealistaItVisibili.filter((x) => x.ha_ribasso || x.ribasso_importo < 0);
+  idealistaItVisibili = ordinaConRimandatiInFondo(idealistaItVisibili, defMap);
+
+  let casaItVisibili = filtraListaVenditori(state.cacciatoriList.filter((x) => String(x.fonte || '').toLowerCase().includes('casa.it') || String(x.url || '').toLowerCase().includes('casa.it')));
+  if (state.vndSoloRibassi) casaItVisibili = casaItVisibili.filter((x) => x.ha_ribasso || x.ribasso_importo < 0);
+  casaItVisibili = ordinaConRimandatiInFondo(casaItVisibili, defMap);
+
   const vistiList = filtraListaVenditori(state.cacciatoriList.filter((x) => visti.includes(x.id) || Boolean(getStatoMemoriaItem(x, mem))));
   const contattatiRecords = collectContattatiRecords(mem);
 
@@ -436,6 +444,8 @@ function renderVenditoriAll() {
   if ($('#badgeVndPrivatiSwipe')) $('#badgeVndPrivatiSwipe').textContent = String(privVisibili.length);
   if ($('#badgeVndAgenzieSwipe')) $('#badgeVndAgenzieSwipe').textContent = String(agenzieVisibili.length);
   if ($('#badgeVndImmobiliareItSwipe')) $('#badgeVndImmobiliareItSwipe').textContent = String(immobiliareItVisibili.length);
+  if ($('#badgeVndIdealistaItSwipe')) $('#badgeVndIdealistaItSwipe').textContent = String(idealistaItVisibili.length);
+  if ($('#badgeVndCasaItSwipe')) $('#badgeVndCasaItSwipe').textContent = String(casaItVisibili.length);
   if ($('#badgeVndSenzaSwipe')) $('#badgeVndSenzaSwipe').textContent = String(senzaRecapitiList.length);
   if ($('#badgeVndContattatiSwipe')) $('#badgeVndContattatiSwipe').textContent = String(contattatiRecords.length);
   if ($('#badgeVndSenzaRecapiti')) $('#badgeVndSenzaRecapiti').textContent = String(senzaRecapitiList.length);
@@ -446,7 +456,7 @@ function renderVenditoriAll() {
   if ($('#lblVndCountMem')) $('#lblVndCountMem').textContent = String(inMemoriaList.length);
   if ($('#lblVndCountAll')) $('#lblVndCountAll').textContent = String(privatiAll.length);
 
-  renderSwipeDeckVenditori(privVisibili, agenzieVisibili, senzaRecapitiList, mem, contattatiRecords, immobiliareItVisibili);
+  renderSwipeDeckVenditori(privVisibili, agenzieVisibili, senzaRecapitiList, mem, contattatiRecords, immobiliareItVisibili, idealistaItVisibili, casaItVisibili);
   if ($('#btnVndAskRubrica') && window.GiancaniNative && typeof window.GiancaniNative.hasContactsPermission === 'function') {
     $('#btnVndAskRubrica').style.display = window.GiancaniNative.hasContactsPermission() ? 'none' : 'inline-flex';
   }
@@ -714,7 +724,7 @@ function renderContattatiSection(deckWrap, records) {
   });
 }
 
-function renderSwipeDeckVenditori(privList, agenzieList, senzaList, mem, contattatiRecords = [], immobiliareItList = []) {
+function renderSwipeDeckVenditori(privList, agenzieList, senzaList, mem, contattatiRecords = [], immobiliareItList = [], idealistaItList = [], casaItList = []) {
   const deckWrap = $('#vndSwipeDeckContainer');
   const swipeSection = state.vndSwipeSection || 'privati';
   const isSwipeView = (state.vndViewMode || 'swipe') === 'swipe';
@@ -798,7 +808,9 @@ function renderSwipeDeckVenditori(privList, agenzieList, senzaList, mem, contatt
   const isAgenzie = swipeSection === 'agenzie';
   const isSenza = swipeSection === 'senza_numero';
   const isImmIt = swipeSection === 'immobiliare_it';
-  const list = isImmIt ? (immobiliareItList || []) : (isAgenzie ? agenzieList : (isSenza ? (senzaList || []) : privList));
+  const isIdealistaIt = swipeSection === 'idealista_it';
+  const isCasaIt = swipeSection === 'casa_it';
+  const list = isImmIt ? (immobiliareItList || []) : (isIdealistaIt ? (idealistaItList || []) : (isCasaIt ? (casaItList || []) : (isAgenzie ? agenzieList : (isSenza ? (senzaList || []) : privList))));
   if (!list.length) {
     deckWrap.innerHTML = isImmIt ? `
       <div class="card" style="text-align:center; padding:24px 16px;">
@@ -808,6 +820,24 @@ function renderSwipeDeckVenditori(privList, agenzieList, senzaList, mem, contatt
         <div style="display:flex; gap:8px; justify-content:center; flex-wrap:wrap;">
           <a href="https://www.immobiliare.it/vendita-case/agrigento-provincia/?criterio=dataModifica&amp;ordine=desc" target="_blank" rel="noopener noreferrer" class="btn btn-gold btn-sm" style="width:auto; text-decoration:none;">🌐 Apri Immobiliare.it (AG)</a>
           <a href="https://docs.google.com/spreadsheets/d/1YJkAPMHQYIsRSGwy0aZfhXx2hPOL1GaSSdt2gTHyY60/edit" target="_blank" rel="noopener noreferrer" class="btn btn-outline btn-sm" style="width:auto; text-decoration:none;">📊 Foglio ALERT_IMMOBILIARE_IT</a>
+        </div>
+      </div>` : isIdealistaIt ? `
+      <div class="card" style="text-align:center; padding:24px 16px;">
+        <div style="font-size:36px;">🏡</div>
+        <h3 style="margin:8px 0 4px;">Idealista.it — Ricerca diretta attiva</h3>
+        <p class="muted" style="margin:0 0 12px;">Apri subito gli ultimi annunci pubblicati su <strong>Idealista.it</strong> per Favara e provincia di Agrigento. — Immobiliare Giancani</p>
+        <div style="display:flex; gap:8px; justify-content:center; flex-wrap:wrap;">
+          <a href="https://www.idealista.it/vendita-case/agrigento-provincia/?ordine=pubblicazione-desc" target="_blank" rel="noopener noreferrer" class="btn btn-gold btn-sm" style="width:auto; text-decoration:none;">🌐 Apri Idealista.it (Provincia AG)</a>
+          <a href="https://www.idealista.it/vendita-case/favara-agrigento/?ordine=pubblicazione-desc" target="_blank" rel="noopener noreferrer" class="btn btn-outline btn-sm" style="width:auto; text-decoration:none;">📍 Idealista.it Favara</a>
+        </div>
+      </div>` : isCasaIt ? `
+      <div class="card" style="text-align:center; padding:24px 16px;">
+        <div style="font-size:36px;">🏘️</div>
+        <h3 style="margin:8px 0 4px;">Casa.it — Ricerca diretta attiva</h3>
+        <p class="muted" style="margin:0 0 12px;">Apri subito gli ultimi annunci pubblicati su <strong>Casa.it</strong> per Favara e provincia di Agrigento. — Immobiliare Giancani</p>
+        <div style="display:flex; gap:8px; justify-content:center; flex-wrap:wrap;">
+          <a href="https://www.casa.it/vendita/residenziale/agrigento/?sortType=date_desc" target="_blank" rel="noopener noreferrer" class="btn btn-gold btn-sm" style="width:auto; text-decoration:none;">🌐 Apri Casa.it (Provincia AG)</a>
+          <a href="https://www.casa.it/vendita/residenziale/favara/?sortType=date_desc" target="_blank" rel="noopener noreferrer" class="btn btn-outline btn-sm" style="width:auto; text-decoration:none;">📍 Casa.it Favara</a>
         </div>
       </div>` : `
       <div class="card" style="text-align:center; padding:24px 16px;">

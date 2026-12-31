@@ -52,6 +52,8 @@ export const INDICE_PORTALI_MINORI = [
   { nome: 'Caasa.it Favara/AG', tipo: 'Meta-Aggregatore AI', url: 'https://www.caasa.it/agrigento/favara/in-vendita.html' },
   { nome: 'Trovit Case Favara', tipo: 'Aggregatore Multi-Sito', url: 'https://case.trovit.it/vendita-casa-favara' },
   { nome: 'Immobiliare.it (Ordinati per Modifica)', tipo: 'Monitoraggio Ribassi', url: 'https://www.immobiliare.it/vendita-case/agrigento-provincia/?criterio=dataModifica&ordine=desc' },
+  { nome: 'Idealista.it (Favara & Provincia AG)', tipo: 'Nuovi Annunci & Privati', url: 'https://www.idealista.it/vendita-case/agrigento-provincia/?ordine=pubblicazione-desc' },
+  { nome: 'Casa.it (Favara & Provincia AG)', tipo: 'Nuovi Annunci & Privati', url: 'https://www.casa.it/vendita/residenziale/agrigento/?sortType=date_desc' },
   { nome: 'Astalegale.net Tribunale AG', tipo: 'Aste & Saldo e Stralcio', url: 'https://www.astalegale.net/Immobili/Ricerca?provincia=AG' }
 ];
 

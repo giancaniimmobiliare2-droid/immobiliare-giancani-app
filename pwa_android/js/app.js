@@ -33,6 +33,8 @@ import { initSezioneTecnicoUI } from './sezione_tecnico_ui.js';
 
 let caveauInit = false;
 let tecnicoInit = false;
+let favaraMapsInit = false;
+let openclawChatInit = false;
 
 const STEP_AREA_TITLES = {
   0: '🏠 Home • 6 Aree Rapide',
@@ -44,7 +46,9 @@ const STEP_AREA_TITLES = {
   6: '📡 Annunci Pubblicati (Feed XML)',
   7: '🔐 Pubblicazioni Clienti Venditori',
   8: '💬 Caveau Clienti (Chat Privata)',
-  9: '📐 Ufficio Tecnico'
+  9: '📐 Ufficio Tecnico',
+  10: '🗺️ Giancani Maps — Favara',
+  12: '🤖 Chat OpenClaw — Messaggi, PDF & Foto'
 };
 
 function aggiornaBadgeNatAndroid(count) {
@@ -154,6 +158,13 @@ function goStep(n) {
   if (n === 7) caricaPubblicazioniVenditori();
   if (n === 8 && !caveauInit) { caveauInit = true; initCaveauWhatsappUI(); }
   if (n === 9 && !tecnicoInit) { tecnicoInit = true; initSezioneTecnicoUI(); }
+  if (n === 10 && window.initFavaraMapsUI) {
+    if (!favaraMapsInit) { favaraMapsInit = true; window.initFavaraMapsUI('favaraMapsRoot', { dataBase: './data' }); }
+    setTimeout(() => window.dispatchEvent(new Event('resize')), 180);
+  }
+  if (n === 12 && window.initOpenClawChatUI) {
+    if (!openclawChatInit) { openclawChatInit = true; window.initOpenClawChatUI('openclawChatRoot'); }
+  }
   window.scrollTo({ top: 0, behavior: 'smooth' });
 }
 
@@ -211,7 +222,9 @@ function bindNavigationEvents() {
     }
     const navBtn = e.target.closest('.nav-btn');
     if (navBtn) {
-      goStep(Number(navBtn.dataset.step));
+      const st = Number(navBtn.dataset.step);
+      if (st === 1) state.vndViewMode = 'swipe';
+      goStep(st);
       return;
     }
     const tileBtn = e.target.closest('[data-tile-step]');
@@ -226,8 +239,9 @@ function bindNavigationEvents() {
           try { window.GiancaniNative?.clearSeenNotification?.('grafiche'); } catch {}
         }
       }
-      if (targetStep === 1 && sub) {
-        state.vndSwipeSection = sub;
+      if (targetStep === 1) {
+        state.vndViewMode = 'swipe'; // auto-restore swipe
+        if (sub) state.vndSwipeSection = sub;
         try { renderVenditoriAll(); } catch {}
       }
       return;

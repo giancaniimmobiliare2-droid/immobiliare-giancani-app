@@ -11,7 +11,8 @@
   <link rel="stylesheet" href="./css/app.css?v=16">
   <link rel="stylesheet" href="./css/home_scompartimenti.css?v=1">
   <link rel="stylesheet" href="./js/vendor/leaflet/leaflet.css">
-  <link rel="stylesheet" href="./css/favara_maps.css?v=10">
+  <link rel="stylesheet" href="./css/favara_maps.css?v=14">
+  <link rel="stylesheet" href="./css/openclaw_chat.css?v=1">
 </head>
 <body>
   <header>
@@ -134,6 +135,14 @@
         <div class="drawer-item-text">
           <strong>Immobiliare Giancani Maps</strong>
           <span>Catasto Favara OSM: 80 fogli, proprietari, Pin Maps &amp; Cacciatori</span>
+        </div>
+      </button>
+
+      <button type="button" class="drawer-item" data-drawer-step="12">
+        <div class="drawer-icon" style="background:#075e54; color:#ffffff;">🤖</div>
+        <div class="drawer-item-text">
+          <strong>Chat OpenClaw (stile WhatsApp)</strong>
+          <span>Messaggi, Visure PDF, documenti e foto • ibrido 0 token</span>
         </div>
       </button>
 
@@ -3136,6 +3145,11 @@
         <div id="igParkedPlaylistBox" style="display:flex;flex-direction:column;gap:8px;"></div>
       </div>
     </section>
+
+    <!-- STEP 12: CHAT OPENCLAW STILE WHATSAPP -->
+    <section class="step-panel" data-step="12" id="step-openclaw-chat">
+      <div id="openclawChatRoot"></div>
+    </section>
   </main>
 
   <script>
@@ -3415,6 +3429,10 @@
         <button type="button" class="quick-plus-btn" onclick="window.uiGoStep && window.uiGoStep(10); document.getElementById('modalQuickPlusSheet')?.classList.remove('open','show');" style="background:#fef3c7;border-color:#f59e0b;">
           <span style="font-size:26px;">🗺️</span>
           <div><strong style="color:#92400e;">Apri Giancani Maps — Favara</strong><span>Catasto OpenStreetMap, Misura metri quadri, Privati &amp; Agenzie</span></div>
+        </button>
+        <button type="button" class="quick-plus-btn" onclick="window.uiGoStep && window.uiGoStep(12); document.getElementById('modalQuickPlusSheet')?.classList.remove('open','show');" style="background:#ecfdf5;border-color:#10b981;">
+          <span style="font-size:26px;">🤖</span>
+          <div><strong style="color:#065f46;">Chat OpenClaw (WhatsApp)</strong><span>Invia messaggi, Visure PDF (0 token) &amp; foto</span></div>
         </button>
         <button type="button" class="quick-plus-btn" data-quick-plus="upload">
           <span style="font-size:26px;">📸</span>
@@ -4020,12 +4038,13 @@
   <script src="./js/documenti_clienti.js?v=1"></script>
   <script src="./js/vendor/pdf-lib.min.js"></script>
   <script src="./js/vendor/leaflet/leaflet.js"></script>
-  <script src="./js/favara_visura_parser.js?v=10"></script>
-  <script src="./js/sitr_multi_comune.js?v=10"></script>
-  <script src="./js/sitr_vincoli_live.js?v=10"></script>
-  <script src="./js/favara_maps_pro_suite.js?v=10"></script>
-  <script src="./js/favara_maps_onsite_multi.js?v=10"></script>
-  <script src="./js/favara_maps_ui.js?v=10"></script>
+  <script src="./js/favara_visura_parser.js?v=11"></script>
+  <script src="./js/sitr_multi_comune.js?v=11"></script>
+  <script src="./js/sitr_vincoli_live.js?v=11"></script>
+  <script src="./js/favara_maps_pro_suite.js?v=11"></script>
+  <script src="./js/favara_maps_onsite_multi.js?v=11"></script>
+  <script src="./js/favara_maps_ui.js?v=14"></script>
+  <script src="./js/openclaw_chat_ui.js?v=1"></script>
   <script src="./js/pdf_merger.js?v=1"></script>
   <script src="./js/analisi_agrigento.js?v=1"></script>
   <script src="./js/suite_pro_giancani.js?v=1"></script>

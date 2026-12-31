@@ -1,4 +1,4 @@
-const CACHE_NAME = 'giancani-studio-pwa-v74';
+const CACHE_NAME = 'giancani-studio-pwa-v78';
 const ASSETS = [
   './',
   './index.html',
@@ -7,6 +7,7 @@ const ASSETS = [
   './css/app.css',
   './css/home_scompartimenti.css',
   './css/favara_maps.css',
+  './css/openclaw_chat.css',
   './js/vendor/leaflet/leaflet.js',
   './js/vendor/leaflet/leaflet.css',
   './js/favara_visura_parser.js',
@@ -15,6 +16,7 @@ const ASSETS = [
   './js/favara_maps_pro_suite.js',
   './js/favara_maps_onsite_multi.js',
   './js/favara_maps_ui.js',
+  './js/openclaw_chat_ui.js',
   './js/storage.js',
   './js/gemini_client.js',
   './js/beat_detector.js',

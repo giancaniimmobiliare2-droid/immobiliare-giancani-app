@@ -1,15 +1,20 @@
 import { state, uiHooks, $, $$, showToast, escapeHtml } from './app_core.js';
 import { forzaBrandingChiusura, normalizzaMetriQuadriStr, estraiTipoImmobileDaNomeCartella, TIPO_IMMOBILE_LIST } from './generator_engine.js';
 import {
-  WEBHOOK_CACCIATORI, DEFAULT_YT_PRESENTAZIONE, DEFAULT_TEMPLATE_PRESENTAZIONE_WA, TEMPLATES_BREVI_WA,
+  WEBHOOK_CACCIATORI, DEFAULT_YT_PRESENTAZIONE, DEFAULT_TEMPLATE_PRESENTAZIONE_WA, TEMPLATES_BREVI_WA, MSG_PRESENTAZIONE_STORAGE_KEY,
   INDICE_PORTALI_MINORI, caricaMemoria30Giorni, getStatoMemoriaItem, getStatoScaduto15gg,
-  registraInvioInMemoria30Giorni, sbloccaContattoMemoria, sincronizzaMemoriaCloud, normalizzaTelefonoChiave,
+  registraInvioInMemoria30Giorni, sbloccaContattoMemoria, sincronizzaMemoriaCloud, sincronizzaLinkNumeriCloud, normalizzaTelefonoChiave,
   caricaVisti, segnaComeVistoStorage, rimuoviDaVistiStorage, salvaNumeroManualeVenditore,
+  caricaRegistroLinkNumeri, salvaRecordLinkNumero, rimuoviRecordLinkNumero,
+  isAutoRubricaAttiva, setAutoRubricaAttiva, salvaContattoInRubricaAndroid,
   promuoviSospettoAVeroPrivatoStorage, segnaComeAgenziaStorage,
-  getIndiceOrdineComune, compilaMessaggioPresentazione, loadCacciatoriDataset,
+  getIndiceOrdineComune, compilaMessaggioPresentazione, estraiNomeCaldoInserzionista, loadCacciatoriDataset,
   aggiungiVenditoreCustom, parseMqNumerico,
   pulisciDescrizioneAnnuncioInApp, estraiTelefonoDaTesto, valutaPrezzoMetroQuadro, renderBadgeValutazioneMqHtml
 } from './crm_venditori_acquirenti.js';
+import {
+  normalizzaUrlChiave, cercaLinkNumeri, costruisciCsvLinkNumeri, formattaRiepilogoContatto, costruisciVcardContatti
+} from './trova_contatti_helper.js';
 
 const contactNameCache = new Map();
 const LS_VND_DEFERRED_KEY = 'GIANCANI_VND_DEFERRED_V1';
@@ -86,6 +91,7 @@ function avviaWhatsAppVenditore(item) {
     telClean = inp.replace(/\D/g, '');
     if (telClean.length < 8) return;
     item.telefono = telClean;
+    salvaNumeroManualeVenditore(item.id, telClean, state.cacciatoriList, { item, canale: 'WHATSAPP' });
   }
   if (telClean.startsWith('0')) telClean = '39' + telClean;
   else if (!telClean.startsWith('39')) telClean = '39' + telClean;
@@ -241,8 +247,8 @@ function bindCardVenditoreEvents(containerEl, list) {
         if (act === 'wa') avviaWhatsAppVenditore(item);
         else if (act === 'addphone') {
           const inp = prompt('Inserisci il numero preso di presenza (es. da Subito.it):', item.telefono || '');
-          if (inp && salvaNumeroManualeVenditore(item.id, inp, state.cacciatoriList)) {
-            showToast('✅ Numero collegato a WhatsApp normale e monitoraggio!');
+          if (inp && salvaNumeroManualeVenditore(item.id, inp, state.cacciatoriList, { item, canale: 'SALVA_COLLEGA_WA' })) {
+            showToast('✅ Numero salvato e collegato al link in Trova Contatti!');
             renderVenditoriAll();
           }
         }
@@ -257,8 +263,10 @@ function bindCardVenditoreEvents(containerEl, list) {
           showToast('✅ Spostato tra i Privati Verificati!');
           renderVenditoriAll();
         } else if (act === 'agenzia') {
-          segnaComeAgenziaStorage(item.id, item.telefono, state.cacciatoriList);
-          showToast('🏢 Segnato come Agenzia!');
+          const nomeAg = prompt('Nome dell\'agenzia immobiliare? (Lascia vuoto per "Agenzia non nominata")', '');
+          if (nomeAg === null) return;
+          const savedName = segnaComeAgenziaStorage(item.id, item.telefono, state.cacciatoriList, nomeAg);
+          showToast(`🏢 Rimosso e spostato in Agenzie → ${savedName}!`);
           renderVenditoriAll();
         } else if (act === 'visto') {
           segnaComeVistoStorage(item, 'VISTO', state.cacciatoriMemCloud);
@@ -428,26 +436,28 @@ function renderVenditoriAll() {
   if (state.vndSoloRibassi) immobiliareItVisibili = immobiliareItVisibili.filter((x) => x.ha_ribasso || x.ribasso_importo < 0);
   immobiliareItVisibili = ordinaConRimandatiInFondo(immobiliareItVisibili, defMap);
 
-  let idealistaItVisibili = filtraListaVenditori(state.cacciatoriList.filter((x) => String(x.fonte || '').toLowerCase().includes('idealista') || String(x.url || '').toLowerCase().includes('idealista.it')));
-  if (state.vndSoloRibassi) idealistaItVisibili = idealistaItVisibili.filter((x) => x.ha_ribasso || x.ribasso_importo < 0);
-  idealistaItVisibili = ordinaConRimandatiInFondo(idealistaItVisibili, defMap);
-
   let casaItVisibili = filtraListaVenditori(state.cacciatoriList.filter((x) => String(x.fonte || '').toLowerCase().includes('casa.it') || String(x.url || '').toLowerCase().includes('casa.it')));
   if (state.vndSoloRibassi) casaItVisibili = casaItVisibili.filter((x) => x.ha_ribasso || x.ribasso_importo < 0);
   casaItVisibili = ordinaConRimandatiInFondo(casaItVisibili, defMap);
 
+  let idealistaItVisibili = filtraListaVenditori(state.cacciatoriList.filter((x) => String(x.fonte || '').toLowerCase().includes('idealista.it') || String(x.url || '').toLowerCase().includes('idealista.it')));
+  if (state.vndSoloRibassi) idealistaItVisibili = idealistaItVisibili.filter((x) => x.ha_ribasso || x.ribasso_importo < 0);
+  idealistaItVisibili = ordinaConRimandatiInFondo(idealistaItVisibili, defMap);
+
   const vistiList = filtraListaVenditori(state.cacciatoriList.filter((x) => visti.includes(x.id) || Boolean(getStatoMemoriaItem(x, mem))));
   const contattatiRecords = collectContattatiRecords(mem);
+  const trovaRecords = collectTrovaContattiRecords(mem);
 
   if ($('#badgeVndCoda')) $('#badgeVndCoda').textContent = String(prontiConRecapito.length);
   if ($('#badgeVndPrivati')) $('#badgeVndPrivati').textContent = String(privVisibili.length);
   if ($('#badgeVndPrivatiSwipe')) $('#badgeVndPrivatiSwipe').textContent = String(privVisibili.length);
   if ($('#badgeVndAgenzieSwipe')) $('#badgeVndAgenzieSwipe').textContent = String(agenzieVisibili.length);
   if ($('#badgeVndImmobiliareItSwipe')) $('#badgeVndImmobiliareItSwipe').textContent = String(immobiliareItVisibili.length);
-  if ($('#badgeVndIdealistaItSwipe')) $('#badgeVndIdealistaItSwipe').textContent = String(idealistaItVisibili.length);
   if ($('#badgeVndCasaItSwipe')) $('#badgeVndCasaItSwipe').textContent = String(casaItVisibili.length);
+  if ($('#badgeVndIdealistaItSwipe')) $('#badgeVndIdealistaItSwipe').textContent = String(idealistaItVisibili.length);
   if ($('#badgeVndSenzaSwipe')) $('#badgeVndSenzaSwipe').textContent = String(senzaRecapitiList.length);
   if ($('#badgeVndContattatiSwipe')) $('#badgeVndContattatiSwipe').textContent = String(contattatiRecords.length);
+  if ($('#badgeVndTrovaSwipe')) $('#badgeVndTrovaSwipe').textContent = String(trovaRecords.length);
   if ($('#badgeVndSenzaRecapiti')) $('#badgeVndSenzaRecapiti').textContent = String(senzaRecapitiList.length);
   if ($('#badgeVndSospetti')) $('#badgeVndSospetti').textContent = String(sospettiVisibili.length);
   if ($('#badgeVndAgenzie')) $('#badgeVndAgenzie').textContent = String(agenzieVisibili.length);
@@ -456,7 +466,7 @@ function renderVenditoriAll() {
   if ($('#lblVndCountMem')) $('#lblVndCountMem').textContent = String(inMemoriaList.length);
   if ($('#lblVndCountAll')) $('#lblVndCountAll').textContent = String(privatiAll.length);
 
-  renderSwipeDeckVenditori(privVisibili, agenzieVisibili, senzaRecapitiList, mem, contattatiRecords, immobiliareItVisibili, idealistaItVisibili, casaItVisibili);
+  renderSwipeDeckVenditori(privVisibili, agenzieVisibili, senzaRecapitiList, mem, contattatiRecords, immobiliareItVisibili, trovaRecords, casaItVisibili, idealistaItVisibili);
   if ($('#btnVndAskRubrica') && window.GiancaniNative && typeof window.GiancaniNative.hasContactsPermission === 'function') {
     $('#btnVndAskRubrica').style.display = window.GiancaniNative.hasContactsPermission() ? 'none' : 'inline-flex';
   }
@@ -602,13 +612,538 @@ function collectContattatiRecords(mem) {
       timestamp_ms: Number(rec.timestamp_ms || 0),
       giorni_rimanenti: Number(rec.giorni_rimanenti || 0),
       scaduto_15gg: Boolean(rec.scaduto_15gg),
-      titolo: matched?.titolo || '',
-      prezzo: matched?.prezzo || '',
-      link_portale: matched?.link_portale || ''
+      titolo: rec.titolo || matched?.titolo || '',
+      prezzo: rec.prezzo || matched?.prezzo || '',
+      link_portale: rec.url || matched?.url || matched?.link_portale || ''
     });
   }
   list.sort((a, b) => b.timestamp_ms - a.timestamp_ms);
   return list;
+}
+
+function collectTrovaContattiRecords(mem) {
+  const linkMap = caricaRegistroLinkNumeri();
+  const allAds = Array.isArray(state.cacciatoriList) ? state.cacciatoriList : [];
+  const seen = new Set();
+  const list = [];
+
+  const buildCronologia = (id, urlKey, telKey, email) => {
+    const events = [];
+    const seenEv = new Set();
+    const pushEv = (data, canale, nota, ts) => {
+      const k = `${data}|${canale}`;
+      if (!data && !canale) return;
+      if (seenEv.has(k)) return;
+      seenEv.add(k);
+      events.push({ data: data || 'Data n/d', canale: canale || 'EVENTO', nota: nota || '', ts: Number(ts || 0) });
+    };
+    Object.values(linkMap).forEach((r) => {
+      if (!r || typeof r !== 'object') return;
+      const rTel = normalizzaTelefonoChiave(r.telefono || r.tel_key || '');
+      const rUrl = normalizzaUrlChiave(r.url || r.url_key || '');
+      if ((id && r.id === id) || (urlKey && rUrl === urlKey) || (telKey.length >= 8 && rTel === telKey)) {
+        pushEv(r.data_salvataggio, r.canale || 'SALVA_COLLEGA_WA', 'Salvato in Registro Link ↔ Numero', r.timestamp_ms);
+      }
+    });
+    Object.values(mem || {}).forEach((r) => {
+      if (!r || typeof r !== 'object') return;
+      const rTel = normalizzaTelefonoChiave(r.telefono || '');
+      const rUrl = normalizzaUrlChiave(r.url || r.url_key || '');
+      const rEm = String(r.email_contatto || '').toLowerCase().trim();
+      if ((id && r.id === id) || (urlKey && rUrl === urlKey) || (telKey.length >= 8 && rTel === telKey) || (email && rEm === email)) {
+        const notaSt = r.scaduto_15gg ? 'Scaduti 15 gg — pronto al richiamo' : (r.giorni_rimanenti ? `Bloccato ancora ${r.giorni_rimanenti} gg` : 'In memoria contatti');
+        pushEv(r.data_invio, r.canale || 'CONTATTO', notaSt, r.timestamp_ms);
+      }
+    });
+    events.sort((a, b) => b.ts - a.ts);
+    return events;
+  };
+
+  const pushEntry = (raw, fallbackCanale) => {
+    if (!raw || typeof raw !== 'object') return;
+    const tel = String(raw.telefono || '').trim();
+    const telKey = normalizzaTelefonoChiave(tel);
+    const email = String(raw.email_contatto || '').toLowerCase().trim();
+    const id = String(raw.id || '').trim();
+    const rawUrl = String(raw.url || raw.link_annuncio || '').trim();
+    const urlKey = normalizzaUrlChiave(rawUrl);
+    if (telKey.length < 8 && !email && !rawUrl) return;
+
+    const matched = allAds.find((x) =>
+      (id && x.id === id)
+      || (urlKey && normalizzaUrlChiave(x.url || '') === urlKey)
+      || (telKey.length >= 8 && normalizzaTelefonoChiave(x.telefono || '') === telKey)
+      || (email && String(x.email_contatto || '').toLowerCase().trim() === email)
+    ) || null;
+
+    const finalUrl = rawUrl || matched?.url || '';
+    const finalUrlKey = normalizzaUrlChiave(finalUrl);
+    const finalTel = tel || matched?.telefono || '';
+    const finalTelKey = normalizzaTelefonoChiave(finalTel);
+    const dedupKey = `${finalUrlKey || id}|${finalTelKey || email}`;
+    if (seen.has(dedupKey)) return;
+    seen.add(dedupKey);
+
+    const rubricaNome = getNomeRubricaTelefono(finalTel);
+    const cronologia = buildCronologia(id || matched?.id || '', finalUrlKey, finalTelKey, email || String(matched?.email_contatto || '').toLowerCase().trim());
+    const statoMem = matched ? getStatoMemoriaItem(matched, mem) : (raw.timestamp_ms && !raw.scaduto_15gg && raw.__fromMem ? raw : null);
+    const statoScad = matched ? getStatoScaduto15gg(matched, mem) : (raw.scaduto_15gg && raw.__fromMem ? raw : null);
+
+    list.push({
+      id: id || matched?.id || `TEL_${finalTelKey || Date.now()}`,
+      url: finalUrl,
+      url_key: finalUrlKey,
+      telefono: finalTel,
+      tel_key: finalTelKey,
+      email_contatto: email || matched?.email_contatto || '',
+      nome: raw.nome || matched?.nome_privato || 'Proprietario Privato',
+      nome_privato: raw.nome || matched?.nome_privato || 'Proprietario Privato',
+      rubricaNome,
+      comune: raw.comune || matched?.comune || '',
+      via_zona: raw.via_zona || matched?.via_zona || '',
+      tipologia: raw.tipologia || matched?.tipologia || '',
+      superficie: raw.superficie || matched?.superficie || '',
+      titolo: raw.titolo || matched?.titolo || '',
+      prezzo: raw.prezzo || matched?.prezzo || '',
+      prezzo_iniziale: matched?.prezzo_iniziale || '',
+      ha_ribasso: Boolean(matched?.ha_ribasso || (matched?.ribasso_importo < 0)),
+      ribasso_importo: Number(matched?.ribasso_importo || 0),
+      ribasso_percentuale: Number(matched?.ribasso_percentuale || 0),
+      fonte: raw.fonte || matched?.fonte || '',
+      foto_url: matched?.foto_url || '',
+      descrizione: raw.descrizione || matched?.descrizione || '',
+      canale: raw.canale || fallbackCanale || 'SALVA_COLLEGA_WA',
+      data_salvataggio: cronologia[0]?.data || raw.data_salvataggio || raw.data_invio || '',
+      timestamp_ms: Math.max(Number(raw.timestamp_ms || 0), Number(cronologia[0]?.ts || 0)),
+      cronologia,
+      statoMem,
+      statoScad,
+      inLinkMap: Boolean(raw.__fromLinkMap),
+      saved: true
+    });
+  };
+
+  Object.values(linkMap).forEach((rec) => {
+    if (rec && typeof rec === 'object') pushEntry({ ...rec, __fromLinkMap: true }, 'SALVA_COLLEGA_WA');
+  });
+  Object.values(mem || {}).forEach((rec) => {
+    if (rec && typeof rec === 'object') pushEntry({ ...rec, __fromMem: true }, rec.canale || 'WHATSAPP');
+  });
+
+  list.sort((a, b) => b.timestamp_ms - a.timestamp_ms);
+  return list;
+}
+
+function collectAltriAnnunciSearch(query, savedRecords) {
+  const rawQ = String(query || '').trim();
+  if (rawQ.length < 2) return [];
+  const allAds = Array.isArray(state.cacciatoriList) ? state.cacciatoriList : [];
+  const savedKeys = new Set();
+  savedRecords.forEach((r) => {
+    if (r.id) savedKeys.add(r.id);
+    if (r.url_key) savedKeys.add(r.url_key);
+  });
+  const candidates = allAds
+    .filter((x) => !savedKeys.has(x.id) && !(x.url && savedKeys.has(normalizzaUrlChiave(x.url))))
+    .map((x) => ({
+      id: x.id,
+      url: x.url || '',
+      url_key: normalizzaUrlChiave(x.url || ''),
+      telefono: x.telefono || '',
+      tel_key: normalizzaTelefonoChiave(x.telefono || ''),
+      email_contatto: x.email_contatto || '',
+      nome: x.nome_privato || 'Proprietario Privato',
+      nome_privato: x.nome_privato || 'Proprietario Privato',
+      rubricaNome: getNomeRubricaTelefono(x.telefono || ''),
+      comune: x.comune || '',
+      via_zona: x.via_zona || '',
+      tipologia: x.tipologia || '',
+      superficie: x.superficie || '',
+      titolo: x.titolo || '',
+      prezzo: x.prezzo || '',
+      prezzo_iniziale: x.prezzo_iniziale || '',
+      ha_ribasso: Boolean(x.ha_ribasso || x.ribasso_importo < 0),
+      ribasso_importo: Number(x.ribasso_importo || 0),
+      ribasso_percentuale: Number(x.ribasso_percentuale || 0),
+      fonte: x.fonte || '',
+      foto_url: x.foto_url || '',
+      descrizione: x.descrizione || '',
+      canale: 'NON_CONTATTATO',
+      data_salvataggio: x.timestamp || '',
+      timestamp_ms: 0,
+      cronologia: [],
+      statoMem: null,
+      statoScad: null,
+      saved: false
+    }));
+  return cercaLinkNumeri(candidates, rawQ).slice(0, 30);
+}
+
+function openSchedaContattoModal(rec) {
+  if (!rec) return;
+  document.getElementById('tcDetailOverlay')?.remove();
+  const overlay = document.createElement('div');
+  overlay.id = 'tcDetailOverlay';
+  overlay.className = 'tc-detail-overlay';
+
+  let telWa = String(rec.tel_key || normalizzaTelefonoChiave(rec.telefono || ''));
+  if (telWa.startsWith('0')) telWa = '39' + telWa;
+  else if (telWa && !telWa.startsWith('39')) telWa = '39' + telWa;
+
+  const waMsg = compilaMessaggioPresentazione({
+    ...rec,
+    nome_privato: rec.nome_privato || rec.nome || 'Proprietario Privato'
+  });
+
+  const statoHtml = rec.statoMem
+    ? `<span class="badge-canale-mem is-manual">⏳ Contattato • nascosto ${rec.statoMem.giorni_rimanenti || 1} gg</span>`
+    : (rec.statoScad
+      ? `<span class="badge-canale-mem is-wa">🔄 Scaduti i 15 gg — Pronto al richiamo</span>`
+      : (rec.saved ? `<span class="badge-canale-mem">💾 Salvato nel registro</span>` : `<span class="badge-canale-mem">ℹ️ Non ancora contattato</span>`));
+
+  const cronHtml = (Array.isArray(rec.cronologia) && rec.cronologia.length)
+    ? rec.cronologia.map((ev) => `
+      <div class="tc-timeline-item">
+        <strong>${escapeHtml(ev.data)}</strong> — <span style="font-weight:700; color:#b45309;">${escapeHtml(ev.canale)}</span>
+        ${ev.nota ? `<div style="font-size:11px; color:#475569;">${escapeHtml(ev.nota)}</div>` : ''}
+      </div>
+    `).join('')
+    : '<div style="font-size:12px; color:#64748b;">Nessun contatto registrato finora.</div>';
+
+  overlay.innerHTML = `
+    <div class="tc-detail-sheet" role="dialog" aria-modal="true">
+      <div class="tc-detail-head">
+        <div style="min-width:0;">
+          <div style="font-size:11px; font-weight:800; opacity:.9; text-transform:uppercase;">Scheda Contatto Completa</div>
+          <h3 style="margin:2px 0 0; font-size:17px; line-height:1.2;">👤 ${escapeHtml(rec.rubricaNome || rec.nome || 'Proprietario Privato')}</h3>
+          ${rec.rubricaNome && rec.rubricaNome !== rec.nome ? `<div style="font-size:11.5px; opacity:.9;">Nome annuncio: ${escapeHtml(rec.nome)}</div>` : ''}
+        </div>
+        <button type="button" id="btnCloseTcDetail" class="btn btn-sm" style="width:auto; background:rgba(255,255,255,.22); border-color:rgba(255,255,255,.5); color:#fff;">✕</button>
+      </div>
+      <div class="tc-detail-body">
+        <div style="display:flex; gap:6px; flex-wrap:wrap; align-items:center;">
+          ${statoHtml}
+          ${rec.fonte ? `<span class="badge-canale-mem">🌐 ${escapeHtml(rec.fonte)}</span>` : ''}
+          ${rec.id ? `<span class="badge-canale-mem" style="background:#f1f5f9; color:#334155; border-color:#cbd5e1;">ID: ${escapeHtml(rec.id)}</span>` : ''}
+        </div>
+
+        ${rec.foto_url ? `<img src="${escapeHtml(rec.foto_url)}" alt="${escapeHtml(rec.titolo)}" style="width:100%; max-height:180px; object-fit:cover; border-radius:12px; border:1px solid #e2e8f0;" onerror="this.style.display='none'">` : ''}
+
+        <div class="tc-detail-box">
+          <div style="font-weight:800; margin-bottom:5px; color:#92400e;">📞 Recapiti &amp; Link Annuncio</div>
+          <div>Telefono: ${rec.telefono ? `<strong style="color:#047857;">${escapeHtml(rec.telefono)}</strong>` : '<span style="color:#64748b;">Non presente</span>'}</div>
+          ${rec.email_contatto ? `<div>Email: <strong>${escapeHtml(rec.email_contatto)}</strong></div>` : ''}
+          ${rec.url ? `<div style="margin-top:4px;"><a href="${escapeHtml(rec.url)}" target="_blank" rel="noopener noreferrer" class="trova-link-pill">🔗 ${escapeHtml(rec.url)}</a></div>` : ''}
+        </div>
+
+        <div class="tc-detail-box">
+          <div style="font-weight:800; margin-bottom:5px; color:#92400e;">🕒 Quando l'ho contattato (Cronologia)</div>
+          ${cronHtml}
+        </div>
+
+        <div class="tc-detail-box">
+          <div style="font-weight:800; margin-bottom:5px; color:#92400e;">🏠 Informazioni Complete Immobile</div>
+          ${rec.titolo ? `<div><strong>${escapeHtml(rec.titolo)}</strong></div>` : ''}
+          ${(rec.comune || rec.via_zona) ? `<div>📍 Zona: ${escapeHtml([rec.comune, rec.via_zona].filter(Boolean).join(' — '))}</div>` : ''}
+          ${rec.tipologia ? `<div>🏷️ Tipologia: ${escapeHtml(rec.tipologia)}</div>` : ''}
+          ${rec.superficie ? `<div>📐 Superficie: ${escapeHtml(normalizzaMetriQuadriStr(rec.superficie))}</div>` : ''}
+          ${rec.prezzo ? `<div>💶 Prezzo: <strong>${escapeHtml(rec.prezzo)}</strong>${rec.ha_ribasso ? ` <span style="color:#dc2626;">(Ribasso ${rec.ribasso_importo} € / ${rec.ribasso_percentuale}%)</span>` : ''}</div>` : ''}
+          ${rec.descrizione ? `<div style="margin-top:6px; padding-top:6px; border-top:1px dashed #cbd5e1; white-space:pre-line; font-size:12px;">${escapeHtml(pulisciDescrizioneAnnuncioInApp(rec.descrizione))}</div>` : ''}
+        </div>
+
+        <div class="tc-detail-box">
+          <div style="font-weight:800; margin-bottom:5px; color:#047857;">💬 Anteprima Messaggio WhatsApp (con Riassunto Immobile)</div>
+          <div class="tc-detail-msg">${escapeHtml(waMsg)}</div>
+        </div>
+
+        <div style="display:flex; gap:6px; flex-wrap:wrap;">
+          ${rec.telefono ? `<a href="tel:${escapeHtml(rec.tel_key || rec.telefono)}" class="btn btn-outline btn-sm" style="width:auto; text-decoration:none;">📞 Chiama</a>` : ''}
+          ${rec.telefono ? `<button type="button" id="btnTcModalSaveRubrica" class="btn btn-gold btn-sm" style="width:auto;">📇 Salva in Rubrica</button>` : ''}
+          <button type="button" id="btnTcModalSendWa" class="btn btn-emerald btn-sm" style="width:auto;">💬 Invia WA (nuovo msg)</button>
+          ${rec.email_contatto ? `<button type="button" id="btnTcModalSendEmail" class="btn btn-cyan btn-sm" style="width:auto;">✉️ Email</button>` : ''}
+          <button type="button" id="btnTcModalCopyCard" class="btn btn-gold btn-sm" style="width:auto;">📋 Copia Scheda</button>
+          ${rec.statoMem ? `<button type="button" id="btnTcModalUnlock" class="btn btn-outline btn-sm" style="width:auto;">🔓 Sblocca 15gg</button>` : ''}
+          ${rec.saved ? `<button type="button" id="btnTcModalDelete" class="btn btn-outline btn-sm" style="width:auto; color:#b91c1c; border-color:#fca5a5;">🗑️ Elimina</button>` : ''}
+        </div>
+        <div class="muted" style="text-align:center; font-size:10.5px;">— <strong>Immobiliare Giancani</strong></div>
+      </div>
+    </div>
+  `;
+
+  document.body.appendChild(overlay);
+  const close = () => overlay.remove();
+  overlay.onclick = (e) => { if (e.target === overlay) close(); };
+  overlay.querySelector('#btnCloseTcDetail').onclick = close;
+  overlay.querySelector('#btnTcModalCopyCard').onclick = () => {
+    navigator.clipboard?.writeText(formattaRiepilogoContatto(rec)).catch(() => {});
+    showToast('📋 Scheda completa copiata! — Immobiliare Giancani');
+  };
+  if (overlay.querySelector('#btnTcModalSaveRubrica')) {
+    overlay.querySelector('#btnTcModalSaveRubrica').onclick = () => {
+      if (salvaContattoInRubricaAndroid(rec, { silent: false })) {
+        showToast('📇 Salvataggio in Rubrica Google avviato (con foto e note)...');
+      } else {
+        esportaVcardContatti([rec]);
+      }
+    };
+  }
+  overlay.querySelector('#btnTcModalSendWa').onclick = () => {
+    avviaWhatsAppVenditore({ ...rec, nome_privato: rec.nome_privato || rec.nome || 'Proprietario Privato' });
+    close();
+  };
+  if (overlay.querySelector('#btnTcModalSendEmail')) {
+    overlay.querySelector('#btnTcModalSendEmail').onclick = () => {
+      avviaEmailVenditore({ ...rec, nome_privato: rec.nome_privato || rec.nome || 'Proprietario Privato' }, true);
+      close();
+    };
+  }
+  if (overlay.querySelector('#btnTcModalUnlock')) {
+    overlay.querySelector('#btnTcModalUnlock').onclick = () => {
+      sbloccaContattoMemoria(rec.id, rec.telefono, rec.email_contatto, state.cacciatoriMemCloud);
+      showToast('🔓 Contatto sbloccato!');
+      close();
+      renderVenditoriAll();
+    };
+  }
+  if (overlay.querySelector('#btnTcModalDelete')) {
+    overlay.querySelector('#btnTcModalDelete').onclick = () => {
+      if (!confirm(`Eliminare il collegamento ${rec.telefono || rec.nome}?`)) return;
+      rimuoviRecordLinkNumero(rec.id);
+      if (rec.url_key) rimuoviRecordLinkNumero(rec.url_key);
+      showToast('🗑️ Collegamento rimosso dal registro e dal Cloud!');
+      close();
+      renderVenditoriAll();
+    };
+  }
+}
+
+function esportaVcardContatti(records) {
+  const vcf = costruisciVcardContatti(records);
+  if (!vcf) { showToast('⚠️ Nessun contatto con numero valido da esportare.'); return; }
+  const blob = new Blob([vcf], { type: 'text/vcard;charset=utf-8;' });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = `rubrica_immobiliare_giancani_${new Date().toISOString().slice(0, 10)}.vcf`;
+  document.body.appendChild(a);
+  a.click();
+  setTimeout(() => {
+    document.body.removeChild(a);
+    URL.revokeObjectURL(url);
+  }, 500);
+  showToast(`📇 Esportati ${records.length} contatti in formato Rubrica (.vcf)! — Immobiliare Giancani`);
+}
+
+function esportaTrovaContattiCsv(records) {
+  const csvContent = costruisciCsvLinkNumeri(records);
+  const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = `trova_contatti_link_numeri_giancani_${new Date().toISOString().slice(0, 10)}.csv`;
+  document.body.appendChild(a);
+  a.click();
+  setTimeout(() => {
+    document.body.removeChild(a);
+    URL.revokeObjectURL(url);
+  }, 500);
+  showToast(`📥 Esportati ${records.length} collegamenti Link ↔ Numero in CSV! — Immobiliare Giancani`);
+}
+
+function renderTrovaContattiRows(records, isOther = false) {
+  if (!records.length) {
+    if (isOther) return '';
+    return '<div class="card muted" style="text-align:center; padding:18px; color:#475569;">Nessun contatto salvato trovato per questa ricerca.<br>Cerca per <strong>numero</strong>, <strong>link annuncio</strong>, <strong>nome</strong> o <strong>cognome</strong>. — Immobiliare Giancani</div>';
+  }
+  return records.slice(0, 180).map((r, idx) => {
+    const isManual = String(r.canale || '').toUpperCase().includes('SALVA_COLLEGA') || String(r.canale || '').toUpperCase().includes('MANUAL');
+    const isWa = String(r.canale || '').toUpperCase() === 'WHATSAPP';
+    const badgeCls = isWa ? 'is-wa' : (isManual ? 'is-manual' : '');
+    const badgeLbl = isOther ? 'NON SALVATO' : (isWa ? 'WA INVIATO' : (isManual ? 'SALVA & COLLEGA WA' : r.canale));
+    let telWa = String(r.tel_key || normalizzaTelefonoChiave(r.telefono || ''));
+    if (telWa.startsWith('0')) telWa = '39' + telWa;
+    else if (telWa && !telWa.startsWith('39')) telWa = '39' + telWa;
+    const prefix = isOther ? 'tco' : 'tc';
+
+    return `
+      <div class="contattato-row-card" style="margin-bottom:8px;${isOther ? ' border-style:dashed; background:#f8fafc;' : ''}">
+        <div style="display:flex; justify-content:space-between; align-items:flex-start; gap:8px; flex-wrap:wrap;">
+          <div style="min-width:0;">
+            <strong style="font-size:14.5px; color:#0f172a;">👤 ${escapeHtml(r.rubricaNome || r.nome || 'Proprietario Privato')}</strong>
+            ${r.rubricaNome && r.rubricaNome !== r.nome ? `<span class="badge-rubrica" style="margin-left:4px;">📒 Rubrica</span>` : ''}
+            <span class="badge-canale-mem ${badgeCls}" style="margin-left:4px;">${escapeHtml(badgeLbl)}</span>
+          </div>
+          <span class="muted" style="font-size:11px;">🕒 ${escapeHtml(r.data_salvataggio || 'n/d')}</span>
+        </div>
+        <div style="font-size:12.5px; color:#047857; font-weight:800;">
+          ${r.telefono ? `📞 ${escapeHtml(r.telefono)}` : '<span style="color:#64748b; font-weight:600;">📵 Senza numero</span>'}
+          ${r.email_contatto ? ` • <span style="color:#0369a1; font-weight:600;">✉️ ${escapeHtml(r.email_contatto)}</span>` : ''}
+        </div>
+        <div style="font-size:12px; color:#0f172a; font-weight:700;">
+          ${escapeHtml(r.titolo || 'Immobile')}
+          ${r.prezzo ? `<span style="color:#b45309;"> • ${escapeHtml(r.prezzo)}</span>` : ''}
+        </div>
+        <div style="font-size:11.5px; color:#475569;">
+          ${r.comune ? `📍 <strong>${escapeHtml(r.comune)}</strong>` : ''}
+          ${r.superficie ? ` • 📐 ${escapeHtml(normalizzaMetriQuadriStr(r.superficie))}` : ''}
+          ${r.fonte ? ` • 🌐 ${escapeHtml(r.fonte)}` : ''}
+        </div>
+        ${r.url ? `<a href="${escapeHtml(r.url)}" target="_blank" rel="noopener noreferrer" class="trova-link-pill" title="${escapeHtml(r.url)}">🔗 ${escapeHtml(r.url)}</a>` : ''}
+        <div style="display:flex; gap:6px; flex-wrap:wrap; margin-top:4px;">
+          <button type="button" class="btn btn-gold btn-sm" style="width:auto;" data-${prefix}-open="${idx}">📋 Scheda Completa</button>
+          ${r.telefono ? `<a href="tel:${escapeHtml(r.tel_key || r.telefono)}" class="btn btn-outline btn-sm" style="width:auto; text-decoration:none;">📞 Chiama</a>` : ''}
+          ${telWa ? `<a href="https://api.whatsapp.com/send?phone=${encodeURIComponent(telWa)}" target="_blank" rel="noopener noreferrer" class="btn btn-emerald btn-sm" style="width:auto; text-decoration:none;">💬 WA</a>` : ''}
+          ${!isOther ? `<button type="button" class="btn btn-outline btn-sm" style="width:auto; color:#b91c1c; border-color:#fca5a5;" data-tc-del="${idx}">🗑️</button>` : ''}
+        </div>
+      </div>
+    `;
+  }).join('');
+}
+
+function renderTrovaContattiSection(deckWrap, allRecords) {
+  const currentQuery = state.vndTrovaQuery || '';
+  const filtered = cercaLinkNumeri(allRecords, currentQuery);
+  const others = collectAltriAnnunciSearch(currentQuery, allRecords);
+
+  deckWrap.innerHTML = `
+    <div class="card" style="padding:14px; border:1.5px solid #f59e0b; background:#fffbeb;">
+      <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; flex-wrap:wrap;">
+        <div style="font-weight:900; font-size:14.5px; color:#92400e;">🔍 Trova Contatti — Scheda &amp; Registro Cloud</div>
+        <span class="badge-canale-mem is-manual">${allRecords.length} salvati</span>
+      </div>
+      <div style="font-size:11.5px; color:#475569; margin-top:4px; line-height:1.4;">
+        Cerca per <strong>numero</strong>, <strong>link annuncio</strong> (anche con <code>?utm=…</code>), <strong>nome o cognome</strong> dell'inserzionista per aprire la <strong>scheda completa</strong> con data del contatto e tutti i dettagli. Ogni salvataggio si <strong>auto-invia al Cloud</strong> (Google Sheet).
+      </div>
+      <div class="trova-search-bar">
+        <input id="inpTrovaContattiSearch" type="search" value="${escapeHtml(currentQuery)}" placeholder="Numero, link annuncio, nome o cognome…" autocomplete="off">
+        <button type="button" id="btnTrovaContattiClear" class="btn btn-outline btn-sm" style="width:auto;${currentQuery ? '' : 'display:none;'}">✕</button>
+      </div>
+      <div class="row-actions" style="margin-top:8px;">
+        <button type="button" class="btn btn-emerald btn-sm" id="btnExportTrovaCsv" ${allRecords.length ? '' : 'disabled'}>📥 CSV (${filtered.length})</button>
+        <button type="button" class="btn btn-outline btn-sm" id="btnExportTrovaVcf" ${allRecords.length ? '' : 'disabled'}>📇 Rubrica (.vcf)</button>
+        <button type="button" class="btn btn-cyan btn-sm" id="btnSyncTrovaCloud">☁️ Sync Cloud</button>
+        <button type="button" class="btn btn-gold btn-sm" id="btnToggleAddManualLink">➕ Collega Link</button>
+      </div>
+      <label style="display:flex; align-items:center; gap:8px; margin-top:8px; font-size:11.5px; font-weight:700; color:#78350f; cursor:pointer;">
+        <input type="checkbox" id="chkAutoRubrica" ${isAutoRubricaAttiva() ? 'checked' : ''} style="width:auto; margin:0;">
+        📇 Salva automaticamente in Rubrica Google (nome, dettagli, link e foto)
+      </label>
+      <div id="boxAddManualLink" style="display:none; margin-top:10px; padding:10px; background:#ffffff; border:1.5px solid #cbd5e1; border-radius:12px;">
+        <div style="font-size:12px; font-weight:800; color:#0f172a; margin-bottom:6px;">Collega manualmente un annuncio al numero (auto-sync Cloud)</div>
+        <input id="inpManualLinkUrl" type="url" placeholder="Link annuncio (es. https://www.subito.it/...)" style="margin-bottom:6px;">
+        <div style="display:flex; gap:6px; flex-wrap:wrap;">
+          <input id="inpManualLinkTel" type="tel" placeholder="Telefono (es. 320 123 4567)" style="flex:1; min-width:140px; margin:0;">
+          <input id="inpManualLinkNome" type="text" placeholder="Nome/Cognome" style="flex:1; min-width:130px; margin:0;">
+        </div>
+        <div style="display:flex; gap:6px; flex-wrap:wrap; margin-top:6px;">
+          <input id="inpManualLinkComune" type="text" placeholder="Comune (es. Favara)" style="flex:1; min-width:120px; margin:0;">
+          <input id="inpManualLinkTitolo" type="text" placeholder="Titolo / Note brevi" style="flex:1; min-width:130px; margin:0;">
+        </div>
+        <button type="button" id="btnSaveManualLink" class="btn btn-emerald btn-sm" style="margin-top:8px; width:100%;">💾 Salva &amp; Invia al Cloud — Immobiliare Giancani</button>
+      </div>
+    </div>
+    <div id="trovaResultsWrap" style="margin-top:10px;">
+      ${renderTrovaContattiRows(filtered, false)}
+      ${others.length ? `<div style="margin:12px 0 6px; font-size:12px; font-weight:800; color:#475569;">🔎 Altri annunci trovati nel database (non ancora salvati: ${others.length})</div>${renderTrovaContattiRows(others, true)}` : ''}
+    </div>
+    <div class="muted" style="text-align:center; font-size:11px; margin-top:10px;">Auto-sync Cloud su <code>NUMERI_LINK_MAP</code> + copia locale <code>GIANCANI_NUMERI_LINK_MAP</code> — <strong>Immobiliare Giancani</strong></div>
+  `;
+
+  const bindRowButtons = (shownList, otherList) => {
+    const resWrap = $('#trovaResultsWrap');
+    if (!resWrap) return;
+    resWrap.querySelectorAll('[data-tc-open]').forEach((b) => {
+      b.onclick = () => {
+        const r = shownList[Number(b.dataset.tcOpen)];
+        if (r) openSchedaContattoModal(r);
+      };
+    });
+    resWrap.querySelectorAll('[data-tco-open]').forEach((b) => {
+      b.onclick = () => {
+        const r = otherList[Number(b.dataset.tcoOpen)];
+        if (r) openSchedaContattoModal(r);
+      };
+    });
+    resWrap.querySelectorAll('[data-tc-del]').forEach((b) => {
+      b.onclick = () => {
+        const r = shownList[Number(b.dataset.tcDel)];
+        if (!r) return;
+        if (!confirm(`Eliminare il collegamento ${r.telefono || r.nome}${r.url ? ` ↔ ${r.url}` : ''} dal registro e dal Cloud?`)) return;
+        rimuoviRecordLinkNumero(r.id);
+        if (r.url_key) rimuoviRecordLinkNumero(r.url_key);
+        showToast('🗑️ Collegamento rimosso dal registro Trova Contatti!');
+        renderVenditoriAll();
+      };
+    });
+  };
+  bindRowButtons(filtered, others);
+
+  const searchInp = $('#inpTrovaContattiSearch');
+  const clearBtn = $('#btnTrovaContattiClear');
+  const updateSearch = (val) => {
+    state.vndTrovaQuery = val;
+    if (clearBtn) clearBtn.style.display = val ? 'inline-flex' : 'none';
+    const nextFiltered = cercaLinkNumeri(allRecords, val);
+    const nextOthers = collectAltriAnnunciSearch(val, allRecords);
+    const resWrap = $('#trovaResultsWrap');
+    if (resWrap) {
+      resWrap.innerHTML = renderTrovaContattiRows(nextFiltered, false)
+        + (nextOthers.length ? `<div style="margin:12px 0 6px; font-size:12px; font-weight:800; color:#475569;">🔎 Altri annunci trovati nel database (non ancora salvati: ${nextOthers.length})</div>${renderTrovaContattiRows(nextOthers, true)}` : '');
+      bindRowButtons(nextFiltered, nextOthers);
+    }
+    const expBtn = $('#btnExportTrovaCsv');
+    if (expBtn) {
+      expBtn.textContent = `📥 CSV (${nextFiltered.length})`;
+      expBtn.onclick = () => esportaTrovaContattiCsv(nextFiltered);
+    }
+  };
+  if (searchInp) searchInp.oninput = (e) => updateSearch(e.target.value);
+  if (clearBtn) clearBtn.onclick = () => { if (searchInp) searchInp.value = ''; updateSearch(''); searchInp?.focus(); };
+  if ($('#btnExportTrovaCsv')) $('#btnExportTrovaCsv').onclick = () => esportaTrovaContattiCsv(filtered);
+  if ($('#btnExportTrovaVcf')) $('#btnExportTrovaVcf').onclick = () => esportaVcardContatti(filtered);
+  if ($('#chkAutoRubrica')) {
+    $('#chkAutoRubrica').onchange = (e) => {
+      setAutoRubricaAttiva(Boolean(e.target.checked));
+      showToast(e.target.checked
+        ? '📇 Salvataggio automatico in Rubrica Google ATTIVO!'
+        : 'ℹ️ Salvataggio automatico in Rubrica disattivato (puoi usare il pulsante manuale).');
+    };
+  }
+  if ($('#btnSyncTrovaCloud')) {
+    $('#btnSyncTrovaCloud').onclick = async () => {
+      try {
+        showToast('☁️ Sincronizzazione contatti e link dal Cloud...');
+        const synced = await sincronizzaLinkNumeriCloud();
+        if (synced?.memoria) state.cacciatoriMemCloud = synced.memoria;
+        showToast('✅ Registro Cloud aggiornato! — Immobiliare Giancani');
+        renderVenditoriAll();
+      } catch (e) {
+        showToast('⚠️ Sync Cloud: ' + e.message);
+      }
+    };
+  }
+  if ($('#btnToggleAddManualLink')) {
+    $('#btnToggleAddManualLink').onclick = () => {
+      const box = $('#boxAddManualLink');
+      if (box) box.style.display = box.style.display === 'none' ? 'block' : 'none';
+    };
+  }
+  if ($('#btnSaveManualLink')) {
+    $('#btnSaveManualLink').onclick = () => {
+      const url = ($('#inpManualLinkUrl')?.value || '').trim();
+      const tel = ($('#inpManualLinkTel')?.value || '').trim();
+      const nome = ($('#inpManualLinkNome')?.value || '').trim();
+      const comune = ($('#inpManualLinkComune')?.value || '').trim();
+      const titolo = ($('#inpManualLinkTitolo')?.value || '').trim();
+      const saved = salvaRecordLinkNumero({ url, nome_privato: nome, comune, titolo }, tel, 'MANUALE');
+      if (!saved) {
+        showToast('⚠️ Inserisci un numero valido di almeno 8 cifre!');
+        return;
+      }
+      showToast('✅ Salvato e inviato al Cloud in Trova Contatti! — Immobiliare Giancani');
+      renderVenditoriAll();
+    };
+  }
 }
 
 function esportaContattatiCsv(records) {
@@ -651,27 +1186,28 @@ function renderContattatiSection(deckWrap, records) {
   const scaduti = records.length - attivi;
   const rowsHtml = records.length
     ? records.slice(0, 150).map((r, idx) => `
-      <div class="contattato-row-card">
+      <div class="contattato-row-card" style="margin-bottom:8px;">
         <div style="display:flex; justify-content:space-between; align-items:flex-start; gap:8px; flex-wrap:wrap;">
           <div>
-            <strong style="font-size:14px; color:#f8fafc;">👤 ${escapeHtml(r.rubricaNome || r.nome)}</strong>
+            <strong style="font-size:14px; color:#0f172a;">👤 ${escapeHtml(r.rubricaNome || r.nome)}</strong>
             ${r.rubricaNome && r.rubricaNome !== r.nome ? `<span class="badge-rubrica" style="margin-left:4px;">📱 Rubrica</span>` : ''}
-            <span class="badge-canale-mem" style="margin-left:4px;">${escapeHtml(r.canale)}</span>
+            <span class="badge-canale-mem ${String(r.canale || '').toUpperCase() === 'WHATSAPP' ? 'is-wa' : ''}" style="margin-left:4px;">${escapeHtml(r.canale)}</span>
           </div>
           <span class="muted" style="font-size:11px;">🕒 ${escapeHtml(r.data_invio || 'Data n/d')}</span>
         </div>
-        <div style="font-size:12px; color:#cbd5e1; margin-top:4px;">
+        <div style="font-size:12px; color:#334155; margin-top:4px;">
           📍 <strong>${escapeHtml(r.comune)}</strong>
-          ${r.telefono ? ` • 📞 <span style="color:#6ee7b7;">${escapeHtml(r.telefono)}</span>` : ''}
-          ${r.email_contatto ? ` • ✉️ <span style="color:#7dd3fc;">${escapeHtml(r.email_contatto)}</span>` : ''}
+          ${r.telefono ? ` • 📞 <span style="color:#047857; font-weight:800;">${escapeHtml(r.telefono)}</span>` : ''}
+          ${r.email_contatto ? ` • ✉️ <span style="color:#0369a1; font-weight:700;">${escapeHtml(r.email_contatto)}</span>` : ''}
         </div>
         ${r.titolo ? `<div class="muted" style="font-size:11.5px; margin-top:3px;">🏠 ${escapeHtml(r.titolo)} ${r.prezzo ? `(${escapeHtml(r.prezzo)})` : ''}</div>` : ''}
+        ${r.link_portale ? `<a href="${escapeHtml(r.link_portale)}" target="_blank" rel="noopener noreferrer" class="trova-link-pill" style="margin-top:3px;">🔗 ${escapeHtml(r.link_portale)}</a>` : ''}
         <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; flex-wrap:wrap; margin-top:8px;">
-          <span style="font-size:11px; font-weight:700; color:${r.scaduto_15gg ? '#34d399' : '#fbbf24'};">
+          <span style="font-size:11px; font-weight:700; color:${r.scaduto_15gg ? '#047857' : '#b45309'};">
             ${r.scaduto_15gg ? '🔄 Scaduti i 15 gg — Pronto al richiamo' : `⏳ Nascosto ancora ${r.giorni_rimanenti || 1} gg`}
           </span>
           <div style="display:flex; gap:6px; flex-wrap:wrap;">
-            ${r.link_portale ? `<a href="${escapeHtml(r.link_portale)}" target="_blank" class="btn btn-outline btn-sm">🔗 Annuncio</a>` : ''}
+            ${r.link_portale ? `<a href="${escapeHtml(r.link_portale)}" target="_blank" rel="noopener noreferrer" class="btn btn-outline btn-sm" style="text-decoration:none;">🔗 Annuncio</a>` : ''}
             <button type="button" class="btn btn-outline btn-sm" data-unlock-contattato="${idx}">↺ Rimetti in Coda Ora</button>
           </div>
         </div>
@@ -680,16 +1216,18 @@ function renderContattatiSection(deckWrap, records) {
     : '<div class="card muted" style="text-align:center; padding:18px;">Nessun annuncio contattato o visto registrato al momento. — Immobiliare Giancani</div>';
 
   deckWrap.innerHTML = `
-    <div class="card" style="padding:14px; border-color:rgba(16,185,129,0.4);">
-      <div style="font-weight:800; font-size:14px; color:#6ee7b7; margin-bottom:6px;">🗄️ Dove vanno i dati degli annunci contattati?</div>
-      <div class="muted" style="font-size:12px; line-height:1.45;">
-        1. <strong>Sul Telefono (Memoria Locale)</strong>: salvati subito in <code>localStorage['GIANCANI_MEMORIA_30GG']</code> (insieme ai numeri manuali in <code>GIANCANI_NUMERI_AGGIUNTI_MANUALI</code>).<br>
-        2. <strong>Sul Cloud Google Apps Script</strong>: inviati all'archivio <em>Cacciatori Immobiliari</em> (<code>MEMORIA_INVII_30GG</code>) per non perdere i dati tra dispositivi.<br>
-        3. <strong>Ciclo 15 Giorni</strong>: restano nascosti dalla coda per <strong>15 giorni</strong> (${attivi} attivi, ${scaduti} scaduti pronti), poi riaffiorano automaticamente per il richiamo.
+    <div class="card" style="padding:14px; border-color:rgba(16,185,129,0.5);">
+      <div style="font-weight:800; font-size:14px; color:#047857; margin-bottom:6px;">🗄️ Dove vanno i dati degli annunci contattati?</div>
+      <div class="muted" style="font-size:12px; line-height:1.45; color:#334155;">
+        1. <strong>Registro Link ↔ Numero (Trova Contatti)</strong>: salvato permanentemente in <code>localStorage['GIANCANI_NUMERI_LINK_MAP']</code> (include sia <em>Salva &amp; Collega WhatsApp</em> sia <em>Salva &amp; Invia Subito</em>).<br>
+        2. <strong>Sul Telefono (Memoria 15gg)</strong>: salvati in <code>localStorage['GIANCANI_MEMORIA_30GG']</code> (insieme ai numeri manuali in <code>GIANCANI_NUMERI_AGGIUNTI_MANUALI</code>).<br>
+        3. <strong>Sul Cloud Google Apps Script</strong>: inviati all'archivio <em>Cacciatori Immobiliari</em> (<code>MEMORIA_INVII_30GG</code>) su <em>Salva &amp; Invia Subito</em> / Email / Visto.<br>
+        4. <strong>Ciclo 15 Giorni</strong>: restano nascosti dalla coda per <strong>15 giorni</strong> (${attivi} attivi, ${scaduti} scaduti pronti), poi riaffiorano automaticamente per il richiamo.
       </div>
       <div class="row-actions" style="margin-top:10px;">
-        <button type="button" class="btn btn-emerald btn-sm" id="btnExportContattatiCsv" ${records.length ? '' : 'disabled'}>📥 Esporta Elenco CSV (Excel) (${records.length})</button>
-        <button type="button" class="btn btn-cyan btn-sm" id="btnSyncContattatiCloud">☁️ Sincronizza Cloud</button>
+        <button type="button" class="btn btn-emerald btn-sm" id="btnExportContattatiCsv" ${records.length ? '' : 'disabled'}>📥 Esporta CSV (${records.length})</button>
+        <button type="button" class="btn btn-gold btn-sm" id="btnJumpTrovaContatti">🔍 Apri Trova Contatti</button>
+        <button type="button" class="btn btn-cyan btn-sm" id="btnSyncContattatiCloud">☁️ Sync Cloud</button>
       </div>
     </div>
     <div style="margin-top:10px;">${rowsHtml}</div>
@@ -697,6 +1235,12 @@ function renderContattatiSection(deckWrap, records) {
 
   if ($('#btnExportContattatiCsv')) {
     $('#btnExportContattatiCsv').onclick = () => esportaContattatiCsv(records);
+  }
+  if ($('#btnJumpTrovaContatti')) {
+    $('#btnJumpTrovaContatti').onclick = () => {
+      state.vndSwipeSection = 'trova_contatti';
+      renderVenditoriAll();
+    };
   }
   if ($('#btnSyncContattatiCloud')) {
     $('#btnSyncContattatiCloud').onclick = async () => {
@@ -724,11 +1268,12 @@ function renderContattatiSection(deckWrap, records) {
   });
 }
 
-function renderSwipeDeckVenditori(privList, agenzieList, senzaList, mem, contattatiRecords = [], immobiliareItList = [], idealistaItList = [], casaItList = []) {
+function renderSwipeDeckVenditori(privList, agenzieList, senzaList, mem, contattatiRecords = [], immobiliareItList = [], trovaRecords = [], casaItList = [], idealistaItList = []) {
   const deckWrap = $('#vndSwipeDeckContainer');
   const swipeSection = state.vndSwipeSection || 'privati';
   const isSwipeView = (state.vndViewMode || 'swipe') === 'swipe';
   const isContattatiView = swipeSection === 'contattati';
+  const isTrovaView = swipeSection === 'trova_contatti';
 
   $$('[data-ann-top]').forEach((b) => b.classList.toggle('active', b.dataset.annTop === swipeSection));
   if ($('#btnVndToggleViewMode')) {
@@ -791,12 +1336,16 @@ function renderSwipeDeckVenditori(privList, agenzieList, senzaList, mem, contatt
       subAgBox.style.display = 'none';
     }
   }
-  if ($('#vndSwipeModeWrap')) $('#vndSwipeModeWrap').style.display = (isContattatiView || (isSwipeView && swipeSection !== 'xml')) ? 'block' : 'none';
-  if ($('#vndClassicModeWrap')) $('#vndClassicModeWrap').style.display = (!isContattatiView && !isSwipeView && swipeSection !== 'xml') ? 'block' : 'none';
+  if ($('#vndSwipeModeWrap')) $('#vndSwipeModeWrap').style.display = (isContattatiView || isTrovaView || (isSwipeView && swipeSection !== 'xml')) ? 'block' : 'none';
+  if ($('#vndClassicModeWrap')) $('#vndClassicModeWrap').style.display = (!isContattatiView && !isTrovaView && !isSwipeView && swipeSection !== 'xml') ? 'block' : 'none';
   if ($('#vndInlineXmlWrap')) $('#vndInlineXmlWrap').style.display = (swipeSection === 'xml') ? 'block' : 'none';
 
   if (swipeSection === 'xml') {
     if (typeof window.caricaAnnunciPubblicatiXML === 'function') window.caricaAnnunciPubblicatiXML(false);
+    return;
+  }
+  if (isTrovaView && deckWrap) {
+    renderTrovaContattiSection(deckWrap, trovaRecords);
     return;
   }
   if (isContattatiView && deckWrap) {
@@ -808,36 +1357,23 @@ function renderSwipeDeckVenditori(privList, agenzieList, senzaList, mem, contatt
   const isAgenzie = swipeSection === 'agenzie';
   const isSenza = swipeSection === 'senza_numero';
   const isImmIt = swipeSection === 'immobiliare_it';
-  const isIdealistaIt = swipeSection === 'idealista_it';
   const isCasaIt = swipeSection === 'casa_it';
-  const list = isImmIt ? (immobiliareItList || []) : (isIdealistaIt ? (idealistaItList || []) : (isCasaIt ? (casaItList || []) : (isAgenzie ? agenzieList : (isSenza ? (senzaList || []) : privList))));
+  const isIdealistaIt = swipeSection === 'idealista_it';
+  const isPortaleCustom = isImmIt || isCasaIt || isIdealistaIt;
+  const portaleLabel = isCasaIt ? '🏡 Casa.it' : (isIdealistaIt ? '🟢 Idealista.it' : '🏠 Immobiliare.it');
+  const portaleUrl = isCasaIt
+    ? 'https://www.casa.it/vendita/residenziale/agrigento-provincia/'
+    : (isIdealistaIt ? 'https://www.idealista.it/vendita-case/agrigento-provincia/' : 'https://www.immobiliare.it/vendita-case/agrigento-provincia/?criterio=dataModifica&amp;ordine=desc');
+  const list = isImmIt ? (immobiliareItList || []) : (isCasaIt ? (casaItList || []) : (isIdealistaIt ? (idealistaItList || []) : (isAgenzie ? agenzieList : (isSenza ? (senzaList || []) : privList))));
   if (!list.length) {
-    deckWrap.innerHTML = isImmIt ? `
+    deckWrap.innerHTML = isPortaleCustom ? `
       <div class="card" style="text-align:center; padding:24px 16px;">
-        <div style="font-size:36px;">🏠</div>
-        <h3 style="margin:8px 0 4px;">Immobiliare.it — In attesa di nuovi alert</h3>
+        <div style="font-size:36px;">${isCasaIt ? '🏡' : (isIdealistaIt ? '🟢' : '🏠')}</div>
+        <h3 style="margin:8px 0 4px;">${portaleLabel} — In attesa di nuovi alert</h3>
         <p class="muted" style="margin:0 0 12px;">Il ponte su <strong>grecamitologia@gmail.com</strong> controlla ogni 30 minuti sia <strong>Privati</strong> sia <strong>Agenzie</strong> e li salva automaticamente qui. — Immobiliare Giancani</p>
         <div style="display:flex; gap:8px; justify-content:center; flex-wrap:wrap;">
-          <a href="https://www.immobiliare.it/vendita-case/agrigento-provincia/?criterio=dataModifica&amp;ordine=desc" target="_blank" rel="noopener noreferrer" class="btn btn-gold btn-sm" style="width:auto; text-decoration:none;">🌐 Apri Immobiliare.it (AG)</a>
+          <a href="${portaleUrl}" target="_blank" rel="noopener noreferrer" class="btn btn-gold btn-sm" style="width:auto; text-decoration:none;">🌐 Apri ${portaleLabel} (AG)</a>
           <a href="https://docs.google.com/spreadsheets/d/1YJkAPMHQYIsRSGwy0aZfhXx2hPOL1GaSSdt2gTHyY60/edit" target="_blank" rel="noopener noreferrer" class="btn btn-outline btn-sm" style="width:auto; text-decoration:none;">📊 Foglio ALERT_IMMOBILIARE_IT</a>
-        </div>
-      </div>` : isIdealistaIt ? `
-      <div class="card" style="text-align:center; padding:24px 16px;">
-        <div style="font-size:36px;">🏡</div>
-        <h3 style="margin:8px 0 4px;">Idealista.it — Ricerca diretta attiva</h3>
-        <p class="muted" style="margin:0 0 12px;">Apri subito gli ultimi annunci pubblicati su <strong>Idealista.it</strong> per Favara e provincia di Agrigento. — Immobiliare Giancani</p>
-        <div style="display:flex; gap:8px; justify-content:center; flex-wrap:wrap;">
-          <a href="https://www.idealista.it/vendita-case/agrigento-provincia/?ordine=pubblicazione-desc" target="_blank" rel="noopener noreferrer" class="btn btn-gold btn-sm" style="width:auto; text-decoration:none;">🌐 Apri Idealista.it (Provincia AG)</a>
-          <a href="https://www.idealista.it/vendita-case/favara-agrigento/?ordine=pubblicazione-desc" target="_blank" rel="noopener noreferrer" class="btn btn-outline btn-sm" style="width:auto; text-decoration:none;">📍 Idealista.it Favara</a>
-        </div>
-      </div>` : isCasaIt ? `
-      <div class="card" style="text-align:center; padding:24px 16px;">
-        <div style="font-size:36px;">🏘️</div>
-        <h3 style="margin:8px 0 4px;">Casa.it — Ricerca diretta attiva</h3>
-        <p class="muted" style="margin:0 0 12px;">Apri subito gli ultimi annunci pubblicati su <strong>Casa.it</strong> per Favara e provincia di Agrigento. — Immobiliare Giancani</p>
-        <div style="display:flex; gap:8px; justify-content:center; flex-wrap:wrap;">
-          <a href="https://www.casa.it/vendita/residenziale/agrigento/?sortType=date_desc" target="_blank" rel="noopener noreferrer" class="btn btn-gold btn-sm" style="width:auto; text-decoration:none;">🌐 Apri Casa.it (Provincia AG)</a>
-          <a href="https://www.casa.it/vendita/residenziale/favara/?sortType=date_desc" target="_blank" rel="noopener noreferrer" class="btn btn-outline btn-sm" style="width:auto; text-decoration:none;">📍 Casa.it Favara</a>
         </div>
       </div>` : `
       <div class="card" style="text-align:center; padding:24px 16px;">
@@ -883,7 +1419,7 @@ function renderSwipeDeckVenditori(privList, agenzieList, senzaList, mem, contatt
     <div class="swipe-deck-wrap">
       <div style="display:flex; align-items:center; justify-content:center; gap:8px; flex-wrap:wrap; width:100%;">
         <div class="swipe-pill-top">
-          <span>${isImmIt ? '🏠 Immobiliare.it (Privati & Agenzie)' : (isAgenzie ? '🏢 Agenzie Concorrenti' : (isSenza ? '📭 Senza Telefono' : 'Nuovi Privati'))} • ${list.length} da vedere</span>
+          <span>${isPortaleCustom ? `${portaleLabel} (Privati & Agenzie)` : (isAgenzie ? '🏢 Agenzie Concorrenti' : (isSenza ? '📭 Senza Telefono' : 'Nuovi Privati'))} • ${list.length} da vedere</span>
           <span class="swipe-pill-badge">${list.length}</span>
         </div>
         ${!isAgenzie ? `<button type="button" id="btnSwipeMarkAllSeen" class="btn btn-outline btn-sm" style="width:auto; border-radius:999px;">✅ Segna tutti visti (15gg)</button>` : ''}
@@ -923,10 +1459,14 @@ function renderSwipeDeckVenditori(privList, agenzieList, senzaList, mem, contatt
       ${(!isAgenzie && !hasWa) ? `
         <div class="card" style="width:100%; background:#fffbeb; border:1.5px solid #f59e0b; padding:12px;">
           <strong style="font-size:12.5px; color:#92400e;">📲 Hai preso il numero di presenza (es. su ${escapeHtml(sitoFonte || 'Subito.it')})?</strong>
+          <input id="inpQuickNomePreso" type="text" value="${escapeHtml(estraiNomeCaldoInserzionista(cur).nomeCompleto || '')}" placeholder="Nome inserzionista (es. Gero, Mario Rossi)" style="margin-top:6px; background:#ffffff;">
           <input id="inpQuickPhonePreso" type="tel" placeholder="Inserisci numero (es. 320 123 4567)" style="margin-top:6px; background:#ffffff;">
           <div class="row-actions" style="margin-top:8px;">
             <button type="button" id="btnSwipeSavePhoneOnly" class="btn btn-gold btn-sm" style="flex:1;">💾 Salva &amp; Collega WhatsApp</button>
             <button type="button" id="btnSwipeSavePhoneWa" class="btn btn-emerald btn-sm" style="flex:1;">💬 Salva &amp; Invia Subito</button>
+          </div>
+          <div style="font-size:10.5px; color:#78350f; margin-top:6px;">
+            🔗 Nome e numero vengono salvati col <strong>link dell'annuncio</strong> in <strong>🔍 Trova Contatti</strong> e il nome entra nel saluto caldo WhatsApp!
           </div>
         </div>
       ` : ''}
@@ -998,11 +1538,13 @@ function renderSwipeDeckVenditori(privList, agenzieList, senzaList, mem, contatt
   if ($('#btnSwipeSavePhoneOnly')) {
     $('#btnSwipeSavePhoneOnly').onclick = () => {
       const val = $('#inpQuickPhonePreso')?.value || '';
-      if (!salvaNumeroManualeVenditore(cur.id, val, state.cacciatoriList)) {
+      const nomeInp = ($('#inpQuickNomePreso')?.value || '').trim();
+      if (nomeInp) cur.nome_privato = nomeInp;
+      if (!salvaNumeroManualeVenditore(cur.id, val, state.cacciatoriList, { item: cur, canale: 'SALVA_COLLEGA_WA' })) {
         showToast('⚠️ Inserisci un numero valido di almeno 8 cifre!');
         return;
       }
-      showToast('✅ Numero collegato al WhatsApp normale e spostato in Privati!');
+      showToast(`✅ ${nomeInp ? `${nomeInp}: ` : ''}numero collegato al link in Trova Contatti e spostato in Privati!`);
       state.vndSwipeSection = 'privati';
       state.vndSwipeIdx = 0;
       renderVenditoriAll();
@@ -1011,7 +1553,9 @@ function renderSwipeDeckVenditori(privList, agenzieList, senzaList, mem, contatt
   if ($('#btnSwipeSavePhoneWa')) {
     $('#btnSwipeSavePhoneWa').onclick = () => {
       const val = $('#inpQuickPhonePreso')?.value || '';
-      if (!salvaNumeroManualeVenditore(cur.id, val, state.cacciatoriList)) {
+      const nomeInp = ($('#inpQuickNomePreso')?.value || '').trim();
+      if (nomeInp) cur.nome_privato = nomeInp;
+      if (!salvaNumeroManualeVenditore(cur.id, val, state.cacciatoriList, { item: cur, canale: 'WHATSAPP' })) {
         showToast('⚠️ Inserisci un numero valido di almeno 8 cifre!');
         return;
       }
@@ -1077,8 +1621,11 @@ function renderSwipeDeckVenditori(privList, agenzieList, senzaList, mem, contatt
   if ($('#btnSwipeToVideo')) $('#btnSwipeToVideo').onclick = () => ponteImmobileAMontaVideo(cur);
   if ($('#btnSwipeMarkAgenzia')) {
     $('#btnSwipeMarkAgenzia').onclick = () => {
-      segnaComeAgenziaStorage(cur.id, cur.telefono, state.cacciatoriList);
-      showToast('🏢 Spostato in Agenzie!');
+      const nomeAg = prompt('Nome dell\'agenzia immobiliare? (Lascia vuoto per "Agenzia non nominata")', '');
+      if (nomeAg === null) return;
+      const savedName = segnaComeAgenziaStorage(cur.id, cur.telefono, state.cacciatoriList, nomeAg);
+      if (state.vndSwipeIdx >= list.length - 1) state.vndSwipeIdx = 0;
+      showToast(`🏢 Rimosso e spostato in Agenzie → ${savedName}!`);
       renderVenditoriAll();
     };
   }
@@ -1180,7 +1727,7 @@ export function bindVenditoriEvents() {
     box.style.display = show ? 'block' : 'none';
     if (show) {
       $('#cfgYoutubeUrl').value = localStorage.getItem('GIANCANI_YT_URL') || DEFAULT_YT_PRESENTAZIONE;
-      $('#cfgMessaggioWa').value = localStorage.getItem('GIANCANI_MSG_PRESENTAZIONE_V6') || DEFAULT_TEMPLATE_PRESENTAZIONE_WA;
+      $('#cfgMessaggioWa').value = localStorage.getItem(MSG_PRESENTAZIONE_STORAGE_KEY) || DEFAULT_TEMPLATE_PRESENTAZIONE_WA;
     }
   };
   $$('[data-msg-preset]').forEach((b) => {
@@ -1192,16 +1739,16 @@ export function bindVenditoriEvents() {
       });
       const tpl = TEMPLATES_BREVI_WA[k] || DEFAULT_TEMPLATE_PRESENTAZIONE_WA;
       $('#cfgMessaggioWa').value = tpl;
-      localStorage.setItem('GIANCANI_MSG_PRESENTAZIONE_V6', tpl);
+      localStorage.setItem(MSG_PRESENTAZIONE_STORAGE_KEY, tpl);
       renderVenditoriAll();
-      showToast(`✅ Attivato messaggio breve variante ${k.toUpperCase()}!`);
+      showToast(`✅ Attivato messaggio con riassunto immobile (variante ${k.toUpperCase()})!`);
     };
   });
   $('#btnCfgSavePresentazione').onclick = () => {
     const yt = $('#cfgYoutubeUrl').value.trim() || DEFAULT_YT_PRESENTAZIONE;
     const msg = forzaBrandingChiusura($('#cfgMessaggioWa').value.trim() || DEFAULT_TEMPLATE_PRESENTAZIONE_WA);
     localStorage.setItem('GIANCANI_YT_URL', yt);
-    localStorage.setItem('GIANCANI_MSG_PRESENTAZIONE_V6', msg);
+    localStorage.setItem(MSG_PRESENTAZIONE_STORAGE_KEY, msg);
     $('#vndConfigMsgBox').style.display = 'none';
     renderVenditoriAll();
     showToast('💾 Messaggio presentazione salvato!');
@@ -1209,7 +1756,7 @@ export function bindVenditoriEvents() {
   $('#btnCfgResetPresentazione').onclick = () => {
     $('#cfgYoutubeUrl').value = DEFAULT_YT_PRESENTAZIONE;
     $('#cfgMessaggioWa').value = DEFAULT_TEMPLATE_PRESENTAZIONE_WA;
-    localStorage.setItem('GIANCANI_MSG_PRESENTAZIONE_V6', DEFAULT_TEMPLATE_PRESENTAZIONE_WA);
+    localStorage.setItem(MSG_PRESENTAZIONE_STORAGE_KEY, DEFAULT_TEMPLATE_PRESENTAZIONE_WA);
   };
   $('#btnAddManualVendor').onclick = () => {
     const nuovo = aggiungiVenditoreCustom({
@@ -1226,151 +1773,7 @@ export function bindVenditoriEvents() {
     ponteImmobileAAcquirenti(nuovo);
   };
 
-  // Sezione Verifica Numero Proprietario (Annuncio + Data ultimo contatto)
-  const renderVerificaNumero = () => {
-    const resBox = $('#vndVerificaNumeroResult');
-    const raw = String($('#inpVerificaNumero')?.value || '').trim();
-    if (!resBox) return;
-    const digits = raw.replace(/\D/g, '');
-    const key = normalizzaTelefonoChiave(raw);
-    if (digits.length < 6) {
-      resBox.innerHTML = digits.length > 0
-        ? '<div class="muted" style="font-size:12.5px;">Inserisci almeno 6 cifre del numero da verificare...</div>'
-        : '<div class="muted" style="font-size:12.5px;">Inserisci un numero di telefono per vedere subito l\'annuncio corrispondente e quando l\'hai contattato.</div>';
-      return;
-    }
 
-    const tail = key.length >= 7 ? key.slice(-8) : digits.slice(-7);
-    const matchTel = (telVal) => {
-      const k = normalizzaTelefonoChiave(String(telVal || ''));
-      const d = String(telVal || '').replace(/\D/g, '');
-      if (!k && !d) return false;
-      return (k && key && (k === key || k.endsWith(tail) || key.endsWith(k.slice(-8))))
-        || (d && (d.endsWith(tail) || digits.endsWith(d.slice(-7))));
-    };
-
-    const allAds = Array.isArray(state.cacciatoriList) ? state.cacciatoriList : [];
-    const annunciTrovati = allAds.filter((it) => {
-      if (matchTel(it.telefono)) return true;
-      const estr = estraiTelefonoDaTesto(`${it.descrizione || ''} ${it.titolo || ''}`);
-      return estr ? matchTel(estr) : false;
-    });
-
-    const mem = caricaMemoria30Giorni(state.cacciatoriMemCloud);
-    const contattiMap = new Map();
-    Object.values(mem || {}).forEach((rec) => {
-      if (!rec || typeof rec !== 'object') return;
-      const matchByTel = matchTel(rec.telefono);
-      const matchByAd = annunciTrovati.some((ad) => ad.id && ad.id === rec.id);
-      if (matchByTel || matchByAd) {
-        const uk = `${rec.id || ''}_${rec.data_invio || ''}_${rec.canale || ''}`;
-        if (!contattiMap.has(uk)) contattiMap.set(uk, rec);
-      }
-    });
-    const contatti = Array.from(contattiMap.values()).sort((a, b) => (b.timestamp_ms || 0) - (a.timestamp_ms || 0));
-
-    let html = '';
-    if (contatti.length > 0) {
-      const last = contatti[0];
-      const gg = Number.isFinite(last.giorni_passati)
-        ? last.giorni_passati
-        : (last.timestamp_ms ? Math.max(0, Math.floor((Date.now() - last.timestamp_ms) / 86400000)) : null);
-      const statoBlocco = last.scaduto_15gg
-        ? `<span style="color:#b45309;font-weight:800;">• Blocco 15gg scaduto (${gg ?? '?'} gg fa)</span>`
-        : `<span style="color:#047857;font-weight:800;">• Contattato di recente (${gg === 0 ? 'oggi' : `${gg ?? '?'} gg fa`})</span>`;
-      html += `<div style="background:#ecfdf5;border:1.5px solid #10b981;border-radius:12px;padding:10px 12px;margin-bottom:8px;">
-        <div style="font-weight:900;color:#065f46;font-size:13.5px;">✅ GIÀ CONTATTATO — ${escapeHtml(last.data_invio || 'Data n/d')} (${escapeHtml(last.canale || 'CONTATTO')})</div>
-        <div style="font-size:12px;color:#064e3b;margin-top:3px;">${escapeHtml(last.nome || 'Proprietario')} • ${escapeHtml(last.comune || '')} ${statoBlocco}</div>
-      </div>`;
-      if (contatti.length > 1) {
-        html += `<div style="font-size:11.5px;color:#475569;margin:-4px 0 8px 2px;">Altri contatti registrati: ${contatti.slice(1, 5).map((c) => `${escapeHtml(c.data_invio || '')} (${escapeHtml(c.canale || '')})`).join(' · ')}</div>`;
-      }
-    } else {
-      html += `<div style="background:#eff6ff;border:1.5px solid #60a5fa;border-radius:12px;padding:10px 12px;margin-bottom:8px;">
-        <div style="font-weight:900;color:#1e40af;font-size:13.5px;">🆕 NON ANCORA CONTATTATO</div>
-        <div style="font-size:12px;color:#1e3a8a;margin-top:2px;">Nessun invio precedente trovato nella memoria contatti per <strong>${escapeHtml(raw)}</strong>.</div>
-      </div>`;
-    }
-
-    if (annunciTrovati.length > 0) {
-      html += `<div style="font-size:12px;font-weight:800;color:#334155;margin-bottom:6px;">🏠 Annunci trovati (${annunciTrovati.length}):</div>`;
-      annunciTrovati.forEach((ad, idx) => {
-        const descClean = String(pulisciDescrizioneAnnuncioInApp ? pulisciDescrizioneAnnuncioInApp(ad.descrizione || '') : (ad.descrizione || '')).trim();
-        const mqTxt = ad.superficie ? escapeHtml(normalizzaMetriQuadriStr(ad.superficie)) : '';
-        const catBadge = ad.cat === 'agenzia'
-          ? '<span class="badge" style="background:#fee2e2;color:#991b1b;">🏢 Agenzia</span>'
-          : (ad.cat === 'sospetto_agenzia'
-            ? '<span class="badge" style="background:#fef3c7;color:#92400e;">🕵️ Sospetto</span>'
-            : '<span class="badge" style="background:#dcfce7;color:#166534;">👤 Privato</span>');
-        const telHref = String(ad.telefono || raw).replace(/\D/g, '');
-        const urlSafe = /^https?:\/\//i.test(String(ad.url || '')) ? String(ad.url) : '';
-        html += `<div style="background:#fff;border:1px solid #cbd5e1;border-radius:12px;padding:10px 12px;margin-bottom:8px;">
-          <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:6px;flex-wrap:wrap;">
-            <strong style="font-size:13.5px;color:#0f172a;">${escapeHtml(ad.titolo || ad.tipologia || 'Immobile')}</strong>
-            ${catBadge}
-          </div>
-          <div style="font-size:12px;color:#334155;margin-top:4px;">
-            📍 ${escapeHtml(ad.comune || '')}${ad.via_zona ? ' — ' + escapeHtml(ad.via_zona) : ''}
-            ${mqTxt ? ' • 📐 ' + mqTxt : ''}
-            ${ad.prezzo ? ' • <strong>' + escapeHtml(ad.prezzo) + '</strong>' : ''}
-            ${ad.fonte ? ' • <em>' + escapeHtml(ad.fonte) + '</em>' : ''}
-          </div>
-          ${descClean ? `<div style="font-size:11.5px;color:#475569;margin-top:5px;">${escapeHtml(descClean.slice(0, 220))}${descClean.length > 220 ? '…' : ''}</div>` : ''}
-          <div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:8px;">
-            <button type="button" class="btn btn-emerald btn-sm" style="width:auto;" data-ver-wa="${idx}">💬 WhatsApp V6</button>
-            ${telHref ? `<a href="tel:${telHref}" class="btn btn-outline btn-sm" style="width:auto;text-decoration:none;">📞 Chiama</a>` : ''}
-            ${urlSafe ? `<a href="${escapeHtml(urlSafe)}" target="_blank" rel="noopener" class="btn btn-outline btn-sm" style="width:auto;text-decoration:none;">🔗 Apri Annuncio</a>` : ''}
-          </div>
-        </div>`;
-      });
-    } else {
-      html += `<div style="background:#fff;border:1px dashed #cbd5e1;border-radius:12px;padding:10px 12px;font-size:12.5px;color:#475569;">
-        Nessun annuncio trovato nel database attuale per questo numero (potrebbe essere già stato rimosso dal portale o non ancora sincronizzato).
-      </div>`;
-    }
-
-    resBox.innerHTML = html;
-    resBox.querySelectorAll('[data-ver-wa]').forEach((btn) => {
-      btn.onclick = () => {
-        const idx = Number(btn.getAttribute('data-ver-wa'));
-        const ad = annunciTrovati[idx];
-        if (ad) avviaWhatsAppVenditore(ad);
-      };
-    });
-  };
-
-  if ($('#btnOpenVerificaNumero')) {
-    $('#btnOpenVerificaNumero').onclick = () => {
-      const box = $('#vndVerificaNumeroBox');
-      if (!box) return;
-      const show = box.style.display === 'none';
-      box.style.display = show ? 'block' : 'none';
-      if (show) {
-        $('#vndConfigMsgBox').style.display = 'none';
-        renderVerificaNumero();
-        setTimeout(() => $('#inpVerificaNumero')?.focus(), 80);
-      }
-    };
-  }
-  if ($('#btnCloseVerificaNumero')) {
-    $('#btnCloseVerificaNumero').onclick = () => {
-      if ($('#vndVerificaNumeroBox')) $('#vndVerificaNumeroBox').style.display = 'none';
-    };
-  }
-  if ($('#btnRunVerificaNumero')) $('#btnRunVerificaNumero').onclick = renderVerificaNumero;
-  if ($('#btnClearVerificaNumero')) {
-    $('#btnClearVerificaNumero').onclick = () => {
-      if ($('#inpVerificaNumero')) $('#inpVerificaNumero').value = '';
-      renderVerificaNumero();
-      $('#inpVerificaNumero')?.focus();
-    };
-  }
-  if ($('#inpVerificaNumero')) {
-    $('#inpVerificaNumero').oninput = renderVerificaNumero;
-    $('#inpVerificaNumero').onkeydown = (e) => {
-      if (e.key === 'Enter') { e.preventDefault(); renderVerificaNumero(); }
-    };
-  }
 }
 
 export { renderVenditoriAll, selezionaVndSubTab, ponteVenditoreAInserzione };

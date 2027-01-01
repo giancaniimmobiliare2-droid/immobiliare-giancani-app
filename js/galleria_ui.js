@@ -2068,6 +2068,7 @@ const STILI_BOT_10 = [
   { id: 'fascia_bassa_ambiente', label: '🛋️ Fascia Bassa Ambiente' },
   { id: 'banda_laterale_prezzo', label: '📌 Banda Laterale Prezzo' },
   { id: 'scheda_agenzia_colonna', label: '🏛️ Scheda Agenzia Colonna' },
+  { id: 'vendesi_onda_diagonale', label: '🌊 Vendesi Onda Diagonale' },
   { id: 'tempocasa_multiphoto', label: '🖼️ Multi-Foto Galleria' },
   { id: 'al_tuo_fianco_passo_dopo_passo', label: '🤝 Al Tuo Fianco' },
   { id: 'servizi_360', label: '⭐ Servizi 360° Giancani' }

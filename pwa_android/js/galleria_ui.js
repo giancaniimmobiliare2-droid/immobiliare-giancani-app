@@ -2066,6 +2066,7 @@ const STILI_BOT_10 = [
   { id: 'nuova_acquisizione_scheda', label: '🆕 Scheda Nuova Acquisizione' },
   { id: 'pellicola_6foto_stagger', label: '🎞️ Pellicola 6 Foto Sfalsate' },
   { id: 'fascia_bassa_ambiente', label: '🛋️ Fascia Bassa Ambiente' },
+  { id: 'banda_laterale_prezzo', label: '📌 Banda Laterale Prezzo' },
   { id: 'tempocasa_multiphoto', label: '🖼️ Multi-Foto Galleria' },
   { id: 'al_tuo_fianco_passo_dopo_passo', label: '🤝 Al Tuo Fianco' },
   { id: 'servizi_360', label: '⭐ Servizi 360° Giancani' }

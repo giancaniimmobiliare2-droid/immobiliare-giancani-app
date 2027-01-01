@@ -2,7 +2,7 @@
 <html lang="it">
 <head>
   <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
   <meta name="theme-color" content="#f8fafc">
   <title>Immobiliare Giancani Master</title>
   <link rel="manifest" href="./manifest.json">
@@ -10,6 +10,7 @@
   <link rel="apple-touch-icon" href="./assets/icon-192.png">
   <link rel="stylesheet" href="./css/app.css?v=16">
   <link rel="stylesheet" href="./css/home_scompartimenti.css?v=1">
+  <link rel="stylesheet" href="./css/home_v2.css?v=1">
   <link rel="stylesheet" href="./js/vendor/leaflet/leaflet.css">
   <link rel="stylesheet" href="./css/favara_maps.css?v=14">
   <link rel="stylesheet" href="./css/openclaw_chat.css?v=1">
@@ -231,40 +232,8 @@
          STEP 0: MENU PRINCIPALE OPZIONE 3 — CRUSCOTTO A 6 PIASTRELLE GRANDI
          ════════════════════════════════════════════════════════════════════════ -->
     <section class="step-panel active" data-step="0" id="tab-home-aree">
-      <div class="six-tiles-header">
-        <h1>Immobiliare Giancani Master</h1>
-        <p>Tutto subito a portata di tocco • Mappe, Annunci Scorrevoli &amp; Sala Sosta</p>
-      </div>
-      <div class="ig-hero-quick-dock" id="igHeroQuickDock">
-        <button type="button" class="ig-hero-pill emerald-accent" data-tile-step="10">
-          <span class="ig-hero-pill-ico">🗺️</span>
-          <span class="ig-hero-pill-txt">
-            <strong>Sezione Mappe</strong>
-            <small>80 Fogli, Immobili &amp; GPS Favara</small>
-          </span>
-        </button>
-        <button type="button" class="ig-hero-pill gold-accent" data-tile-step="1" data-tile-sub="privati">
-          <span class="ig-hero-pill-ico">🃏</span>
-          <span class="ig-hero-pill-txt">
-            <strong>Annunci ⬅️ / ➡️</strong>
-            <small>Vai avanti e indietro 1-mano</small>
-          </span>
-        </button>
-        <button type="button" class="ig-hero-pill" onclick="window.uiGoStep && window.uiGoStep(6); if(window.caricaAnnunciPubblicatiXML) window.caricaAnnunciPubblicatiXML(false);">
-          <span class="ig-hero-pill-ico">🏠</span>
-          <span class="ig-hero-pill-txt">
-            <strong>Vetrina Agenzia</strong>
-            <small>Schede scorrevoli &amp; Mappa</small>
-          </span>
-        </button>
-        <button type="button" class="ig-hero-pill kids-accent" data-tile-step="3">
-          <span class="ig-hero-pill-ico">☁️</span>
-          <span class="ig-hero-pill-txt">
-            <strong>Drive &amp; Galleria</strong>
-            <small>Cartelle clienti, foto &amp; grafiche</small>
-          </span>
-        </button>
-      </div>
+      <div id="hv2Root"></div>
+      <details class="hv2-all" id="hv2All" open><summary>Vista completa • tutte le funzioni</summary>
 
       <!-- SCOMPARTIMENTO 1: DOCUMENTI, CONTRATTI & ANALISI LEGALE -->
       <div class="ig-scomp-section">
@@ -409,6 +378,7 @@
           <button type="button" class="btn btn-sm" data-tile-step="10" style="width:auto; background:#b45309; border-color:#b45309; color:#fff;">🗺️ Giancani Maps</button>
         </div>
       </div>
+      </details>
     </section>
 
     <!-- ════════════════════════════════════════════════════════════════════════
@@ -432,14 +402,15 @@
           <button type="button" class="annunci-top-pill" data-ann-top="senza_numero">📭 Senza Tel <span class="sub-badge" id="badgeVndSenzaSwipe">0</span></button>
           <button type="button" class="annunci-top-pill" data-ann-top="agenzie">🏢 Agenzie <span class="sub-badge" id="badgeVndAgenzieSwipe">0</span></button>
           <button type="button" class="annunci-top-pill" data-ann-top="immobiliare_it">🏠 Immobiliare.it <span class="sub-badge" id="badgeVndImmobiliareItSwipe">0</span></button>
-          <button type="button" class="annunci-top-pill" data-ann-top="idealista_it">🏡 Idealista.it <span class="sub-badge" id="badgeVndIdealistaItSwipe">0</span></button>
-          <button type="button" class="annunci-top-pill" data-ann-top="casa_it">🏘️ Casa.it <span class="sub-badge" id="badgeVndCasaItSwipe">0</span></button>
+          <button type="button" class="annunci-top-pill" data-ann-top="casa_it">🏡 Casa.it <span class="sub-badge" id="badgeVndCasaItSwipe">0</span></button>
+          <button type="button" class="annunci-top-pill" data-ann-top="idealista_it">🟢 Idealista.it <span class="sub-badge" id="badgeVndIdealistaItSwipe">0</span></button>
           <button type="button" class="annunci-top-pill" data-ann-top="contattati">✅ Contattati <span class="sub-badge" id="badgeVndContattatiSwipe">0</span></button>
-          <button type="button" class="annunci-top-pill" id="btnOpenVerificaNumero">📞 Verifica Tel</button>
+          <button type="button" class="annunci-top-pill" data-ann-top="trova_contatti">🔍 Trova Contatti <span class="sub-badge" id="badgeVndTrovaSwipe">0</span></button>
           <button type="button" class="annunci-top-pill" data-home-vnd-sub="fogli_visita">📝 Foglio Visita</button>
           <button type="button" class="annunci-top-pill" data-home-vnd-sub="incarico">📄 Incarico</button>
           <button type="button" class="annunci-top-pill" data-home-vnd-sub="documenti_clienti">📂 Documenti Clienti</button>
           <button type="button" class="annunci-top-pill" data-home-vnd-sub="analisi_ag">🏛️ Analisi AG</button>
+          <button type="button" class="annunci-top-pill" onclick="window.openValutazioneVisuraPdf && window.openValutazioneVisuraPdf();">📊 Valutazione PDF</button>
           <button type="button" class="annunci-top-pill" onclick="window.caricaAnnunciPubblicatiXML(false); if(window.renderPortaliMonitorPublic) window.renderPortaliMonitorPublic(); document.querySelectorAll('.step-panel').forEach(e=>{e.classList.remove('active'); if(e.id==='step-annunci-pubblicati'){e.classList.add('active'); e.style.display='block';}});">📡 Miei XML</button>
         </div>
 
@@ -463,9 +434,9 @@
         <div id="vndConfigMsgBox" style="display:none; background:#fffbeb; border:1px solid #fde68a; border-radius:12px; padding:12px; margin-top:10px;">
           <label style="margin-top:0;">✨ Scegli Modello Veloce con Emoticon</label>
           <div style="display:flex; gap:6px; flex-wrap:wrap; margin-bottom:8px;">
-            <button type="button" class="btn btn-outline btn-sm" data-msg-preset="v1">1️⃣ Diretto &amp; Completo</button>
-            <button type="button" class="btn btn-gold btn-sm" data-msg-preset="v2">2️⃣ Ultra-Veloce</button>
-            <button type="button" class="btn btn-outline btn-sm" data-msg-preset="v3">3️⃣ Con Comune &amp; Metri Quadri</button>
+            <button type="button" class="btn btn-outline btn-sm" data-msg-preset="v1">1️⃣ Completo + Riassunto</button>
+            <button type="button" class="btn btn-gold btn-sm" data-msg-preset="v2">2️⃣ Bilanciato + Riassunto</button>
+            <button type="button" class="btn btn-outline btn-sm" data-msg-preset="v3">3️⃣ Rapido + Riassunto</button>
           </div>
           <label style="margin-top:0;">🎥 Link Video YouTube Presentazione Antonio Giancani</label>
           <input id="cfgYoutubeUrl" type="text" placeholder="https://www.youtube.com/watch?v=...">
@@ -475,20 +446,6 @@
             <button id="btnCfgSavePresentazione" type="button" class="btn btn-gold" style="flex:2;">💾 Salva Messaggio in Memoria</button>
             <button id="btnCfgResetPresentazione" type="button" class="btn btn-outline btn-sm" style="flex:1;">↺ Default</button>
           </div>
-        </div>
-
-        <!-- Sezione Verifica Numero Proprietario (Annuncio + Data ultimo contatto) -->
-        <div id="vndVerificaNumeroBox" style="display:none; background:#f8fafc; border:1.5px solid #cbd5e1; border-radius:14px; padding:12px; margin-top:10px;">
-          <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; margin-bottom:8px;">
-            <strong style="font-size:14px; color:#0f172a;">📞 Verifica Numero Proprietario</strong>
-            <button id="btnCloseVerificaNumero" type="button" class="btn btn-outline btn-sm" style="width:auto; padding:4px 10px;">✕ Chiudi</button>
-          </div>
-          <div style="display:flex; gap:6px; flex-wrap:wrap; align-items:center;">
-            <input id="inpVerificaNumero" type="tel" placeholder="Inserisci o incolla telefono (es. 320 166 7156)" style="flex:1; min-width:190px; margin:0; font-weight:700;">
-            <button id="btnRunVerificaNumero" type="button" class="btn btn-gold btn-sm" style="width:auto;">🔍 Cerca</button>
-            <button id="btnClearVerificaNumero" type="button" class="btn btn-outline btn-sm" style="width:auto;">↺</button>
-          </div>
-          <div id="vndVerificaNumeroResult" style="margin-top:10px;"></div>
         </div>
       </div>
 
@@ -1579,25 +1536,6 @@
                 <option value="editorial">📰 Editorial Magazine Chic</option>
                 <option value="marketing_banner">📢 Marketing Banner 3D</option>
                 <option value="cam_hero_badge">🎯 Hero Badge Prestige</option>
-                <option value="visibilita_portali">🌐 Più Visibilità Portali</option>
-                <option value="terrazzo_prezzo_badge">🏡 Terrazzo &amp; Prezzo Hero</option>
-                <option value="appartamento_palazzina_trapezio">🏢 Palazzina Trapezio Prezzo</option>
-                <option value="immobile_al_meglio_scatto">📸 Al Meglio in Ogni Scatto</option>
-                <option value="valutazione_gratuita_modern">📊 Valutazione Gratuita Modern</option>
-                <option value="cornice_zona_pin">📍 Cornice Zona &amp; Pin</option>
-                <option value="editorial_copertina_minimal">🏛️ Editorial Copertina Minimal</option>
-                <option value="doppia_foto_split_etichette">🖼️ Doppia Foto Split Etichette</option>
-                <option value="sidebar_vetro_dettagli">🪟 Sidebar Vetro Dettagli</option>
-                <option value="footer_brand_panorama">🌄 Footer Brand Panorama</option>
-                <option value="nuova_costruzione_pillole">🏗️ Vendesi Pillole Hero</option>
-                <option value="in_vendita_banner_tab">🏷️ In Vendita Banner Tab</option>
-                <option value="sicilia_collage_curva">🌴 Collage Curva Sicilia</option>
-                <option value="nuova_acquisizione_scheda">🆕 Scheda Nuova Acquisizione</option>
-                <option value="pellicola_6foto_stagger">🎞️ Pellicola 6 Foto Sfalsate</option>
-                <option value="fascia_bassa_ambiente">🛋️ Fascia Bassa Ambiente</option>
-                <option value="banda_laterale_prezzo">📌 Banda Laterale Prezzo</option>
-                <option value="scheda_agenzia_colonna">🏛️ Scheda Agenzia Colonna</option>
-                <option value="vendesi_onda_diagonale">🌊 Vendesi Onda Diagonale</option>
                 <option value="tempocasa_multiphoto">🖼️ Multi-Foto Galleria</option>
                 <option value="al_tuo_fianco_passo_dopo_passo">🤝 Al Tuo Fianco Passo Dopo Passo</option>
                 <option value="servizi_360">⭐ Servizi 360° Immobiliare Giancani</option>
@@ -1633,12 +1571,6 @@
                   <option value="./assets/musica/cinematic_emozione.mp3">🎻 Cinematic Emozione</option>
                   <option value="./assets/musica/ambient_calma.mp3">🌊 Ambient Calma &amp; Relax</option>
                   <option value="./assets/musica/electronic_modern.mp3">⚡ Electronic Modern House</option>
-                  <option value="./assets/musica/sole_di_sicilia.mp3">☀️ Sole di Sicilia (Allegra Pop)</option>
-                  <option value="./assets/musica/casa_felice.mp3">🎸 Casa Felice (Sunny Folk &amp; Archi)</option>
-                  <option value="./assets/musica/nuova_vita.mp3">🎉 Nuova Vita (Upbeat Piano &amp; Marimba)</option>
-                  <option value="./assets/musica/chiavi_in_mano.mp3">🎺 Chiavi in Mano (Brass Funk &amp; Piano)</option>
-                  <option value="./assets/musica/festa_in_terrazza.mp3">🥂 Festa in Terrazza (Acoustic &amp; Vibrafono)</option>
-                  <option value="./assets/musica/vendita_record.mp3">🚀 Vendita Record (Fanfara Pop Energetica)</option>
                   <option value="custom_file">📁 Carica MP3 dal Telefono...</option>
                 </select>
                 <button id="btnGrafichePlayMusicPreview" type="button" class="btn btn-outline btn-sm" style="width:auto; white-space:nowrap;">🎵 Ascolta Musica</button>
@@ -3202,8 +3134,19 @@
                   '<div style="font-size:15px;font-weight:900;color:#047857;">' + priceFmt + '</div>' +
                   '<div style="font-size:11.5px;color:#64748b;font-weight:700;">📍 ' + city + (mq ? ' • 📐 ' + mq + ' metri quadri' : '') + '</div>' +
                   '<div style="font-size:11.5px;color:#334155;line-height:1.4;max-height:54px;overflow:hidden;">' + content.substring(0, 130) + '...</div>' +
-                  '<a href="' + url + '" target="_blank" style="margin-top:auto;display:inline-block;text-align:center;background:#d97706;color:#ffffff;font-weight:800;font-size:12px;padding:8px 10px;border-radius:10px;text-decoration:none;">Apri Scheda Immobile →</a>' +
+                  '<div style="display:flex;gap:6px;margin-top:auto;">' +
+                    '<button type="button" class="btn-xml-edit-ad" style="flex:1;background:#0f172a;color:#fde047;border:1.5px solid #f59e0b;font-weight:800;font-size:12px;padding:8px 8px;border-radius:10px;cursor:pointer;">✏️ Modifica Dati</button>' +
+                    '<a href="' + url + '" target="_blank" style="flex:1;display:inline-block;text-align:center;background:#d97706;color:#ffffff;font-weight:800;font-size:12px;padding:8px 8px;border-radius:10px;text-decoration:none;">Apri Scheda →</a>' +
+                  '</div>' +
                 '</div>';
+              var editBtn = card.querySelector('.btn-xml-edit-ad');
+              if (editBtn) {
+                editBtn.onclick = function() {
+                  if (window.apriModificaImmobilePubblicato) {
+                    window.apriModificaImmobilePubblicato({ title: title, url: url, price: price, area: mq, city: city, content: content });
+                  }
+                };
+              }
               grid.appendChild(card);
             });
           })
@@ -4057,6 +4000,8 @@
   <script src="./js/reels_subtitles_editor.js?v=1"></script>
   <script src="./js/reels_subtitles_export.js?v=1"></script>
 
+  <script src="./js/home_v2.js?v=1"></script>
+  <script src="./js/valutazione_visura_pdf.js?v=1"></script>
   <script id="ig-mappe-carousel-kids-upgrade">
     (function() {
       var xmlItems = [];
@@ -4084,7 +4029,11 @@
           '<div style="font-size:16px;font-weight:900;color:#ffffff;margin-bottom:4px;">' + it.title + '</div>' +
           '<div style="font-size:14px;font-weight:800;color:#4ade80;margin-bottom:6px;">' + it.priceFmt + (it.area ? ' • ' + it.area + ' metri quadri' : '') + (it.city ? ' • ' + it.city : '') + '</div>' +
           '<div style="font-size:12.5px;color:#e2e8f0;line-height:1.45;margin-bottom:10px;">' + normMetriQuadri(it.content) + '</div>' +
-          '<a href="' + it.url + '" target="_blank" rel="noopener" class="btn btn-cyan btn-sm" style="display:inline-block;width:auto;text-decoration:none;">🌐 Apri Scheda Completa</a>';
+          '<div style="display:flex;gap:8px;flex-wrap:wrap;">' +
+            '<button type="button" class="btn btn-gold btn-sm" style="width:auto;font-weight:900;" onclick="window.apriModificaImmobilePubblicato && window.apriModificaImmobilePubblicato(window.__igCurrentXmlSlide)">✏️ Modifica Prezzo / Dati</button>' +
+            '<a href="' + it.url + '" target="_blank" rel="noopener" class="btn btn-cyan btn-sm" style="display:inline-block;width:auto;text-decoration:none;">🌐 Apri Scheda Completa</a>' +
+          '</div>';
+        window.__igCurrentXmlSlide = { title: it.title, url: it.url, price: it.rawPrice || it.priceFmt, area: it.area, city: it.city, content: it.content };
       };
       window.stepXmlSlide = function(delta) {
         if (!xmlItems.length) return;
@@ -4108,6 +4057,7 @@
                 title: g('title') || 'Immobile',
                 url: g('url') || 'https://www.immobiliaregiancani.it/',
                 priceFmt: pr ? ('€ ' + Number(pr).toLocaleString('it-IT')) : 'Trattativa riservata',
+                rawPrice: pr,
                 area: g('floor_area'),
                 city: g('city'),
                 content: g('content'),
